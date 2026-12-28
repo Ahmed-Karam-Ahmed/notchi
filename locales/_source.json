@@ -1,0 +1,7126 @@
+{
+  "00502f2b": {
+    "en": "The file is from a newer Notchi",
+    "files": [
+      "core/src/unsaved.rs"
+    ]
+  },
+  "0084cfd4": {
+    "en": "Nothing",
+    "files": [
+      "core/src/actions.rs",
+      "core/src/closed_layout.rs"
+    ]
+  },
+  "00989e64": {
+    "en": "Saved “{name}”.",
+    "files": [
+      "app/src/app.rs"
+    ]
+  },
+  "00bde787": {
+    "en": "How the page looks",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "01431392": {
+    "en": "By tag",
+    "files": [
+      "core/src/todo.rs"
+    ]
+  },
+  "0162537e": {
+    "en": "Related",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "016b6c87": {
+    "en": "In {section}",
+    "files": [
+      "app/src/settings_window/sections.rs"
+    ]
+  },
+  "018b3fb5": {
+    "en": "Third size",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "01ce9931": {
+    "en": "Frosted · Transparency",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "02835e9e": {
+    "en": "Alert ahead",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "02bab3da": {
+    "en": "Empty: the Windows format is used",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "034cf4a6": {
+    "en": "Add a phase",
+    "files": [
+      "app/src/settings_window/sections/phases.rs"
+    ]
+  },
+  "03933c9f": {
+    "en": "New rule",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "03b12fdf": {
+    "en": "Keep measuring uses little power, but it doesn't stop while the PC is plugged in. On battery, the battery saver stops it. If the chart shows the graphics, it also takes some 7 MB of memory.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "03d7c488": {
+    "en": "Below",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "041ff22a": {
+    "en": "Reopen",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "0449b28c": {
+    "en": "services usage consumption battery cpu",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "04869962": {
+    "en": "Thai Buddhist",
+    "files": [
+      "core/src/format_prefs.rs"
+    ]
+  },
+  "04a689a7": {
+    "en": "First day of the week",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "04d43cce": {
+    "en": "{size}/s",
+    "files": [
+      "core/src/resources.rs"
+    ]
+  },
+  "04e9d9ea": {
+    "en": "With the Rusty Files style, Notchi follows its theme, colours, material, accent, font and language. It needs Rusty Files 1.3.4 or later.",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "050a33ff": {
+    "en": "30 min before",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "052e3115": {
+    "en": "Detected",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "05b16791": {
+    "en": "Durations, names and what starts on its own",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "05e856ab": {
+    "en": "Last new look offered",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "06071978": {
+    "en": "Song title",
+    "files": [
+      "core/src/closed_formats.rs"
+    ]
+  },
+  "0621d34e": {
+    "en": "Accents",
+    "files": [
+      "core/src/settings_schema.rs",
+      "core/src/welcome.rs"
+    ]
+  },
+  "063a2d5c": {
+    "en": "Quit",
+    "files": [
+      "app/src/tray.rs"
+    ]
+  },
+  "069c7ea3": {
+    "en": "Pomodoro break",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "06ac02b2": {
+    "en": "Reset",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "06e87c47": {
+    "en": "Changes aren't being saved",
+    "files": [
+      "core/src/unsaved.rs"
+    ]
+  },
+  "071b316a": {
+    "en": "Seconds: the clock piece with seconds",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "073b0b39": {
+    "en": "Open System resources",
+    "files": [
+      "core/src/actions.rs"
+    ]
+  },
+  "076d6f37": {
+    "en": "Amount",
+    "files": [
+      "app/src/settings_window/sections/rules.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "07d4c5bc": {
+    "en": "Normal",
+    "files": [
+      "core/src/closed_layout.rs",
+      "core/src/notify.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "080018db": {
+    "en": "Times",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "093de732": {
+    "en": "Water",
+    "files": [
+      "app/src/pages/mod.rs",
+      "core/src/closed_layout.rs",
+      "core/src/counter.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "09584656": {
+    "en": "Graphics",
+    "files": [
+      "core/src/resources.rs"
+    ]
+  },
+  "099aad2a": {
+    "en": "Notchi speaks your language",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "0a02ce41": {
+    "en": "Minutes ahead",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "0a1439be": {
+    "en": "Freeze when idle",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs"
+    ]
+  },
+  "0a31e5f4": {
+    "en": "Low battery alert",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "0a39e26b": {
+    "en": "Liquid",
+    "files": [
+      "app/src/settings_window/sections/styles.rs",
+      "core/src/settings_edit.rs"
+    ]
+  },
+  "0a558f6c": {
+    "en": "Language and region",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "0a599c16": {
+    "en": "Start with Windows",
+    "files": [
+      "app/src/activities.rs",
+      "app/src/tray.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "0a7fed95": {
+    "en": "Liquid · Mode",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "0aae6959": {
+    "en": "delay speed hover pointer mouse",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "0acb6dbc": {
+    "en": "Notchi-settings.json",
+    "files": [
+      "app/src/file_dialog.rs"
+    ]
+  },
+  "0b441452": {
+    "en": "Icon",
+    "files": [
+      "app/src/settings_window/sections/counters.rs",
+      "core/src/closed_formats.rs",
+      "core/src/shown_as.rs"
+    ]
+  },
+  "0b53c08a": {
+    "en": "Last version whose news were shown",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "0ba80a28": {
+    "en": "Play or pause",
+    "files": [
+      "core/src/actions.rs",
+      "core/src/rules.rs"
+    ]
+  },
+  "0baef76c": {
+    "en": "Otherwise it's cleared when Notchi closes",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "0c0a1593": {
+    "en": "A task is due",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "0c298d58": {
+    "en": "Turn Do not disturb on or off",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "0c4eb8e1": {
+    "ctx": "colour",
+    "en": "Plum",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "0c549ec3": {
+    "en": "The skin couldn't be saved.",
+    "files": [
+      "app/src/app.rs"
+    ]
+  },
+  "0c57c075": {
+    "en": "With Caps Lock and Keyboard language off, Notchi stops watching the keyboard.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "0c791a00": {
+    "en": "Same as all",
+    "files": [
+      "core/src/notify.rs"
+    ]
+  },
+  "0c7dd4a3": {
+    "en": "country locale",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "0cb9f8a1": {
+    "en": "Desktop",
+    "files": [
+      "app/src/pages/desktops.rs"
+    ]
+  },
+  "0cc36c8f": {
+    "en": "Choose one of your presets to delete it",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "0d19dcf8": {
+    "en": "Brightness",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "0d41c077": {
+    "en": "Browse…",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "0d52042b": {
+    "en": "Time left",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "0d9fc0da": {
+    "en": "Also with a presentation or a full-screen app",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "0e3b1e07": {
+    "en": "minutes hours",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "0e5040e5": {
+    "en": "Border",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "0e78d4b5": {
+    "en": "Settings exported.",
+    "files": [
+      "app/src/app.rs"
+    ]
+  },
+  "0ef25798": {
+    "ctx": "first day of the week",
+    "en": "Saturday",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "0f087477": {
+    "en": "Your permission",
+    "files": [
+      "core/src/welcome.rs"
+    ]
+  },
+  "0f3f175f": {
+    "en": "Liquid · Blur",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "0fd6225f": {
+    "en": "The notch's background is your own style; the rest still follows Rusty Files. Choose Rusty Files to use its background again, or turn everything off below to stop following it.",
+    "files": [
+      "app/src/settings_window/sections/styles.rs"
+    ]
+  },
+  "102a1f3e": {
+    "en": "Turn off: {name}",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "103ea277": {
+    "en": "Open the notch when it ends",
+    "files": [
+      "app/src/settings_window/sections/phases.rs"
+    ]
+  },
+  "10cae8ff": {
+    "en": "Shows it in its folder",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "11cc1083": {
+    "en": "Song titles you can read whole",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "12125ea9": {
+    "en": "yesterday",
+    "files": [
+      "core/src/cliphist.rs",
+      "core/src/todo.rs"
+    ]
+  },
+  "12820a4c": {
+    "en": "Notification",
+    "files": [
+      "core/src/notify.rs"
+    ]
+  },
+  "128cce34": {
+    "en": "Shelf page",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "12ca8e46": {
+    "en": "The curves that join the notch to the top edge",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "130253dc": {
+    "en": "The file is read-only or protected",
+    "files": [
+      "core/src/unsaved.rs"
+    ]
+  },
+  "13544282": {
+    "en": "Keyboard language: length",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "137da4dc": {
+    "files": [
+      "core/src/todo.rs"
+    ],
+    "one": "{n} day ago",
+    "other": "{n} days ago"
+  },
+  "13c0fe4a": {
+    "en": "Next",
+    "files": [
+      "app/src/settings_window/sections/guide.rs"
+    ]
+  },
+  "13fd47c0": {
+    "en": "An app goes full screen",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "140bed9b": {
+    "en": "A focus session starts",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "144a3c16": {
+    "en": "Every {n}",
+    "files": [
+      "core/src/rules.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "14593e9f": {
+    "en": "Maximum open tasks",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "1501c3a4": {
+    "en": "Tomorrow",
+    "files": [
+      "core/src/todo.rs"
+    ]
+  },
+  "152240a1": {
+    "en": "Snooze",
+    "files": [
+      "app/src/activities.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "15ac6c06": {
+    "en": "Until you turn it off; also in the tray menu",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "163cc5b0": {
+    "en": "Off",
+    "files": [
+      "core/src/notify.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "16e873e6": {
+    "en": "Jump in a video",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "17671326": {
+    "en": "No resource chosen",
+    "files": [
+      "app/src/pages/resources.rs"
+    ]
+  },
+  "17ca320e": {
+    "en": "Drop to keep 1 item",
+    "files": [
+      "core/src/shelf.rs"
+    ]
+  },
+  "181b7015": {
+    "en": "Today and overdue",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "182742f8": {
+    "en": "It doesn't work as a pattern: the Windows format is used",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "183f027a": {
+    "files": [
+      "core/src/todo.rs"
+    ],
+    "one": "{n} time left",
+    "other": "{n} times left"
+  },
+  "185292d1": {
+    "en": "Tag",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "18f22363": {
+    "en": "Another lead time…",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "199b89e7": {
+    "en": "Your rules",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "19acef1b": {
+    "en": "AM and PM",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "19c49317": {
+    "en": "clock",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "19e145fb": {
+    "en": "Looking for lyrics…",
+    "files": [
+      "app/src/pages/lyrics.rs"
+    ]
+  },
+  "1a7a0bcc": {
+    "en": "Time to drink some water",
+    "files": [
+      "core/src/counter.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "1a93d8ff": {
+    "en": "Only the ones you saved",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "1b1fc883": {
+    "en": "Charger",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "1b500c9c": {
+    "en": "Screen copy for the glass",
+    "files": [
+      "core/src/running.rs"
+    ]
+  },
+  "1bb192e2": {
+    "en": "Profile “{name}” in use.",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "1bd83cc9": {
+    "ctx": "first day of the week",
+    "en": "Thursday",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "1d2048b6": {
+    "en": "The song changes",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "1d52ff49": {
+    "en": "Yesterday",
+    "files": [
+      "core/src/todo.rs"
+    ]
+  },
+  "1d67fc9e": {
+    "en": "By priority",
+    "files": [
+      "core/src/todo.rs"
+    ]
+  },
+  "1e445e5c": {
+    "en": "Artist",
+    "files": [
+      "core/src/closed_formats.rs"
+    ]
+  },
+  "1eee29e1": {
+    "en": "Middle-click on the notch",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "1f0bb14f": {
+    "en": "Asterisk",
+    "files": [
+      "core/src/notify.rs"
+    ]
+  },
+  "20230256": {
+    "en": "Choose",
+    "files": [
+      "app/src/pages/resources.rs"
+    ]
+  },
+  "2040c0f6": {
+    "en": "The only thing Notchi sends over the internet: the song's title, artist, album and length, to LRCLIB.",
+    "files": [
+      "core/src/settings_schema.rs",
+      "core/src/welcome.rs"
+    ]
+  },
+  "20496af4": {
+    "en": "Reminder text",
+    "files": [
+      "app/src/settings_window/sections/counters.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "204f9a1a": {
+    "en": "Copy",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "2059e3b3": {
+    "en": "Productivity",
+    "files": [
+      "core/src/profiles.rs"
+    ]
+  },
+  "20caafdd": {
+    "en": "Set all the formats",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "2102165d": {
+    "en": "now",
+    "files": [
+      "core/src/cliphist.rs"
+    ]
+  },
+  "2106cda3": {
+    "en": "With a video",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "2144622b": {
+    "en": "{n} of {total} today",
+    "files": [
+      "core/src/counter.rs"
+    ]
+  },
+  "21670e05": {
+    "en": "Windows sounds, at Windows' volume",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "21c99ebd": {
+    "en": "During Pomodoro focus",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "21d70d23": {
+    "en": "On battery",
+    "files": [
+      "app/src/activities.rs",
+      "core/src/rules.rs"
+    ]
+  },
+  "21e1bf70": {
+    "en": "Delete",
+    "files": [
+      "app/src/pages/planner.rs",
+      "app/src/settings_window/sections/rules.rs",
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "21ebb449": {
+    "en": "Appears after",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "21ee9f21": {
+    "en": "The figure turns orange, with a triangle",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "21f06a47": {
+    "en": "Reset: {n} settings are back to their defaults.",
+    "files": [
+      "app/src/settings_window/sections.rs"
+    ]
+  },
+  "21f237ec": {
+    "en": "Hidden on battery power",
+    "files": [
+      "app/src/settings_window/sections.rs"
+    ]
+  },
+  "21f2ef12": {
+    "en": "When something happens, Notchi does what you say",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "21f87d1a": {
+    "en": "Notchi only connects to the internet to look up lyrics, on LRCLIB.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "2210079d": {
+    "en": "Song cover",
+    "files": [
+      "core/src/closed_layout.rs"
+    ]
+  },
+  "224a14f9": {
+    "en": "cycle timer countdown stopwatch steps order",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "224cdbca": {
+    "en": "Frosted · Smoothness",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "225d4203": {
+    "en": "Drop files or folders here",
+    "files": [
+      "app/src/pages/shelf.rs"
+    ]
+  },
+  "228291bb": {
+    "en": "The closed notch shrinks to a thin line",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "22a64e71": {
+    "en": "Opens it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "22c20c64": {
+    "files": [
+      "core/src/shelf.rs"
+    ],
+    "one": "{n} item",
+    "other": "{n} items"
+  },
+  "22ce462c": {
+    "en": "Japanese",
+    "files": [
+      "core/src/format_prefs.rs"
+    ]
+  },
+  "22f779fd": {
+    "en": "The one with the cursor",
+    "files": [
+      "app/src/settings_window/sections/special.rs",
+      "core/src/settings_edit.rs"
+    ]
+  },
+  "2352e7e1": {
+    "en": "US (fl oz)",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "23a17588": {
+    "en": "Settings file version",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "23c438b5": {
+    "en": "Turn off the mascot",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "245fc44e": {
+    "en": "Units",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "2475a534": {
+    "ctx": "colour",
+    "en": "White",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "24b688cb": {
+    "en": "Type",
+    "files": [
+      "app/src/settings_window/sections/phases.rs"
+    ]
+  },
+  "24c3cdfb": {
+    "en": "Network",
+    "files": [
+      "core/src/closed_layout.rs",
+      "core/src/resources.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "24fa327e": {
+    "en": "seen {m} min ago",
+    "files": [
+      "core/src/devices/mod.rs"
+    ]
+  },
+  "25470085": {
+    "en": "Add a note…",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "25aa69d3": {
+    "en": "Not imported: the file is too big to be Notchi settings.",
+    "files": [
+      "core/src/settings_edit.rs"
+    ]
+  },
+  "25b694d2": {
+    "en": "Duplicated “{name}”.",
+    "files": [
+      "app/src/app.rs"
+    ]
+  },
+  "25e94b52": {
+    "en": "Usage",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "265e4405": {
+    "en": "Nothing on this day",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "2699f7cf": {
+    "en": "Next song",
+    "files": [
+      "core/src/actions.rs",
+      "core/src/rules.rs"
+    ]
+  },
+  "270ac7d7": {
+    "en": "Notchi starts",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "274b4871": {
+    "en": "skin save export import share notchiskin",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "279eb47b": {
+    "en": "To open Settings, right-click the Notchi icon next to the clock, or click the gear in the open notch.",
+    "files": [
+      "core/src/welcome.rs"
+    ]
+  },
+  "27f2ae58": {
+    "en": "Figures and dates, your way",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "27f492d4": {
+    "en": "Every month",
+    "files": [
+      "core/src/todo.rs"
+    ]
+  },
+  "28482594": {
+    "en": "More files to check each time",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "2855c877": {
+    "en": "As in Settings",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "2872e023": {
+    "en": "Otherwise it shares the page of the water",
+    "files": [
+      "app/src/settings_window/sections/counters.rs"
+    ]
+  },
+  "2878b500": {
+    "en": "No change",
+    "files": [
+      "core/src/closed_layout.rs"
+    ]
+  },
+  "28f48b08": {
+    "en": "Not imported: it's from a newer version of Notchi (file {file}, this one {this}).",
+    "files": [
+      "core/src/settings_edit.rs"
+    ]
+  },
+  "28f8eb0e": {
+    "en": "To use it, show the battery, or nothing on the left",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "290efaab": {
+    "en": "Slower to save",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "292eabe5": {
+    "en": "Do something else too",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "295476a8": {
+    "en": "No devices with a battery connected",
+    "files": [
+      "app/src/pages/devices.rs"
+    ]
+  },
+  "296c02ed": {
+    "en": "While something happens",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "2984ee56": {
+    "en": "Countdown on the closed notch",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "29bdaffe": {
+    "en": "Video thumbnail on the closed notch",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "2a080673": {
+    "en": "Zero before the hour",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "2a0f04b8": {
+    "en": "In screenshots and screen sharing",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "2a8366a5": {
+    "en": "Programs (*.exe)",
+    "files": [
+      "app/src/file_dialog.rs"
+    ]
+  },
+  "2a858c38": {
+    "en": "Build your cycle phase by phase, each with its time, colour and sound. There's also a countdown and a stopwatch, and they carry on after a restart.",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "2afe717b": {
+    "en": "Copied",
+    "files": [
+      "app/src/pages/clipboard.rs"
+    ]
+  },
+  "2b15f511": {
+    "en": "duration time seconds",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "2b5b711b": {
+    "en": "Save as my preset",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "2c4bdb1d": {
+    "en": "Whether they show is set in their own section; here, their sound.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "2c62b06a": {
+    "en": "Remember: point at the page dots; the gear opens Settings.",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "2ca33f76": {
+    "en": "Notchi doesn't open a program that needs administrator rights, or a downloaded one until you unblock it in its Properties.",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "2ce952ba": {
+    "en": "The pages of the notch",
+    "files": [
+      "core/src/welcome.rs"
+    ]
+  },
+  "2cff253d": {
+    "en": "Filter",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "2dfb11bb": {
+    "en": "Pause notifications",
+    "files": [
+      "app/src/tray.rs",
+      "core/src/actions.rs",
+      "core/src/rules.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "2e1156e3": {
+    "en": "Where the calendar's weeks begin",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "2e984461": {
+    "en": "See the welcome again",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "2eea8e3e": {
+    "files": [
+      "core/src/todo.rs"
+    ],
+    "one": "Every {n} month",
+    "other": "Every {n} months"
+  },
+  "2efe97e9": {
+    "en": "Change the style",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "2f62e48c": {
+    "en": "US (week 1 has January 1)",
+    "files": [
+      "core/src/format_prefs.rs"
+    ]
+  },
+  "2fa82ed2": {
+    "en": "Screen brightness",
+    "files": [
+      "core/src/running.rs"
+    ]
+  },
+  "2fca9a64": {
+    "en": "Weekdays",
+    "files": [
+      "core/src/todo.rs"
+    ]
+  },
+  "2fe746d2": {
+    "en": "Wherever there's a notch",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "2ff95fd0": {
+    "en": "Page when opening",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "302f837d": {
+    "en": "Nothing changes until you press Apply, and what you set yourself stays as it is.",
+    "files": [
+      "app/src/settings_window/sections/guide.rs"
+    ]
+  },
+  "305257ea": {
+    "en": "Import…",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "30d0511f": {
+    "en": "Version {version}",
+    "files": [
+      "app/src/settings_window/sections/news.rs"
+    ]
+  },
+  "310d9403": {
+    "en": "Same as all ({n})",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "312642ca": {
+    "en": "No lyrics for this song",
+    "files": [
+      "app/src/pages/lyrics.rs"
+    ]
+  },
+  "3155163c": {
+    "en": "Notchi couldn't do it now.",
+    "files": [
+      "app/src/command.rs"
+    ]
+  },
+  "3183a84a": {
+    "en": "Switch profile",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "31a3dfba": {
+    "en": "How many there are",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "31b7162a": {
+    "en": "Mute",
+    "files": [
+      "app/src/activities.rs",
+      "core/src/settings_schema.rs",
+      "core/src/shown_as.rs"
+    ]
+  },
+  "31b72d80": {
+    "en": "Hebrew",
+    "files": [
+      "core/src/format_prefs.rs"
+    ]
+  },
+  "31c72a14": {
+    "en": "The arrows change the order of the pages and › opens their options. At least one page always stays on.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "31c7549e": {
+    "en": "Headphones: length",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "31e0a0cf": {
+    "en": "What the page shows",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "320c3c98": {
+    "en": "It can look like Rusty Files",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "323587ef": {
+    "en": "Balanced",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "32cdf13d": {
+    "en": "Fast",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "33a80e70": {
+    "en": "Calm",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "33d0a3b2": {
+    "en": "Go to the browser tab",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "33d66845": {
+    "en": "Turned on by: {causes}",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "3441a371": {
+    "en": "Calendar",
+    "files": [
+      "app/src/pages/todo.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "34529ca4": {
+    "en": "Liquid · Transparency",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "34dad1d2": {
+    "ctx": "colour",
+    "en": "Black",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "34fc176a": {
+    "en": "To undo it all: Settings > Privacy and data > Reset all settings. To see these steps again: Settings > General.",
+    "files": [
+      "core/src/welcome.rs"
+    ]
+  },
+  "35086e83": {
+    "en": "Maximum pinned items",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "3533eb5f": {
+    "en": "The year",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "35356241": {
+    "en": "Couldn't show that window",
+    "files": [
+      "app/src/pages/desktops.rs"
+    ]
+  },
+  "354d4ffd": {
+    "en": "Tasks left today",
+    "files": [
+      "core/src/closed_layout.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "3562c3d7": {
+    "en": "Korean",
+    "files": [
+      "core/src/format_prefs.rs"
+    ]
+  },
+  "357da4d1": {
+    "en": "Water reminders",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "35940315": {
+    "en": "For example, connecting your headphones opens the music, or Notchi saves power when unplugged. It comes with six examples, turned off.",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "35b2b07e": {
+    "en": "Month, day, year",
+    "files": [
+      "core/src/format_prefs.rs"
+    ]
+  },
+  "35dfe5b0": {
+    "en": "12 h morning afternoon",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "363a3f3a": {
+    "en": "Like its region",
+    "files": [
+      "app/src/settings_window/sections/formats.rs"
+    ]
+  },
+  "368ff0ae": {
+    "en": "Next 7 days",
+    "files": [
+      "app/src/pages/planner.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "36c8ed8c": {
+    "en": "Notch size",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "373a9f35": {
+    "en": "What's new in Notchi",
+    "files": [
+      "app/src/settings_window/sections/guide.rs"
+    ]
+  },
+  "37414a81": {
+    "en": "Frosted and Liquid copy the screen behind the notch: they use more memory and graphics power. The others hardly use any.",
+    "files": [
+      "core/src/welcome.rs"
+    ]
+  },
+  "375e5718": {
+    "en": "Percentages",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "37625706": {
+    "en": "Edge lens",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs"
+    ]
+  },
+  "382e1a23": {
+    "en": "Follow Windows' Do not disturb",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "383538c2": {
+    "en": "Only {k} more fit",
+    "files": [
+      "core/src/shelf.rs"
+    ]
+  },
+  "3851dae3": {
+    "ctx": "first day of the week",
+    "en": "Sunday",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "390d43e7": {
+    "en": "Turn on battery reading to use it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "3910b552": {
+    "en": "Pinned items stay",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "394b99a9": {
+    "en": "Notchi's blue: buttons, Music and Clipboard",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "397bbb3a": {
+    "en": "There are already {n}: delete one to make room.",
+    "files": [
+      "app/src/settings_window/sections.rs",
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "39d0117a": {
+    "files": [
+      "core/src/todo.rs"
+    ],
+    "one": "{n} hour before",
+    "other": "{n} hours before"
+  },
+  "3a5c21b3": {
+    "en": "Doesn't touch your tasks, water, Shelf or clipboard",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "3aa54f93": {
+    "en": "Music stops",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "3ad37e47": {
+    "en": "Tasks that repeat on workdays follow them",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "3ae02285": {
+    "en": "Width",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "3b65699e": {
+    "en": "Focus color",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "3ba89349": {
+    "en": "Unit",
+    "files": [
+      "app/src/settings_window/sections/counters.rs"
+    ]
+  },
+  "3bdc6888": {
+    "en": "Until this is fixed, what you change is lost when Notchi closes.",
+    "files": [
+      "app/src/settings_window/sections.rs"
+    ]
+  },
+  "3c2d119a": {
+    "en": "Font",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "3cc1bf09": {
+    "en": "General",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "3cc35cac": {
+    "en": "Time pattern",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "3d7993de": {
+    "en": "Tags, with commas…",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "3ddc2d78": {
+    "en": "Battery",
+    "files": [
+      "core/src/resources.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "3debf85b": {
+    "ctx": "colour",
+    "en": "Graphite",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "3e0dc1c4": {
+    "en": "An alert when a task's time comes",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "3f383e1c": {
+    "en": "Exclamation",
+    "files": [
+      "core/src/notify.rs"
+    ]
+  },
+  "3f893ecb": {
+    "ctx": "close the editor",
+    "en": "Done",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "4029863c": {
+    "en": "Hidden devices",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "40892b9f": {
+    "en": "Welcome to Notchi",
+    "files": [
+      "app/src/activities.rs",
+      "core/src/welcome.rs"
+    ]
+  },
+  "40b43a7a": {
+    "en": "Export skin",
+    "files": [
+      "app/src/file_dialog.rs"
+    ]
+  },
+  "40cf62f1": {
+    "en": "What is kept",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "412ac30d": {
+    "en": "Sound and length",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "413dc37b": {
+    "en": "A notch to your taste",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "4172ab11": {
+    "en": "Digit grouping",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "417442b8": {
+    "en": "Clear…",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "4230a457": {
+    "en": "Characters in a phase's name",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "42383023": {
+    "en": "Style: {name}",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "42452e26": {
+    "ctx": "short",
+    "en": "Reminders",
+    "files": [
+      "app/src/pages/water.rs"
+    ]
+  },
+  "4258e91e": {
+    "en": "Day, month, year",
+    "files": [
+      "core/src/format_prefs.rs"
+    ]
+  },
+  "42b63909": {
+    "en": "Previous page",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "431bec85": {
+    "en": "Caps Lock",
+    "files": [
+      "app/src/activities.rs",
+      "core/src/settings_schema.rs",
+      "core/src/shown_as.rs"
+    ]
+  },
+  "432e2391": {
+    "en": "Music page",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "43a83199": {
+    "en": "Open Clipboard",
+    "files": [
+      "core/src/actions.rs"
+    ]
+  },
+  "43d620c9": {
+    "en": "Equalizer",
+    "files": [
+      "core/src/closed_layout.rs"
+    ]
+  },
+  "446dd27d": {
+    "en": "shape ears",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "448768f1": {
+    "en": "Border width",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "452d89be": {
+    "en": "{amount} to go",
+    "files": [
+      "core/src/counter.rs"
+    ]
+  },
+  "4556a955": {
+    "en": "mouse headset keyboard controller Bluetooth",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "45f875cd": {
+    "en": "Sound: {name}",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "46036a19": {
+    "en": "What it looks like",
+    "files": [
+      "core/src/welcome.rs"
+    ]
+  },
+  "4606bf5f": {
+    "en": "Export…",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "46b55826": {
+    "en": "Water reminder: length",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "47275f26": {
+    "en": "Rest your eyes",
+    "files": [
+      "core/src/pomodoro.rs"
+    ]
+  },
+  "47b2cb32": {
+    "en": "Video thumbnail",
+    "files": [
+      "core/src/closed_layout.rs"
+    ]
+  },
+  "47d8c931": {
+    "en": "Play a sound",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "47da59f1": {
+    "en": "The PC is locked",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "48cfbc5e": {
+    "en": "Background opacity",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "48e5e8b7": {
+    "ctx": "colour",
+    "en": "Navy",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "48f54f0f": {
+    "en": "until {date}",
+    "files": [
+      "core/src/todo.rs"
+    ]
+  },
+  "49024863": {
+    "en": "Volume down",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "4938a82d": {
+    "en": "Liquid · Edge lens",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "496f950e": {
+    "en": "Task order",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "49b9e28c": {
+    "en": "size narrow wide",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "49dc6960": {
+    "en": "While a song plays, its cover takes the battery's place. Pause it and the battery is back.",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "49fe4582": {
+    "en": "25 min",
+    "files": [
+      "core/src/format_prefs.rs"
+    ]
+  },
+  "49fe641d": {
+    "en": "Long break name",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "4a2c73cc": {
+    "en": "Today",
+    "files": [
+      "app/src/pages/planner.rs",
+      "core/src/settings_schema.rs",
+      "core/src/todo.rs"
+    ]
+  },
+  "4a2e863d": {
+    "en": "Workdays",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "4a9724cb": {
+    "en": "Time is up",
+    "files": [
+      "app/src/pages/pomodoro.rs"
+    ]
+  },
+  "4a9ff9a7": {
+    "en": "Glass performance",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs"
+    ]
+  },
+  "4ab16f9c": {
+    "en": "Remove all",
+    "files": [
+      "app/src/pages/shelf.rs"
+    ]
+  },
+  "4aecf87c": {
+    "en": "Durations",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "4b9f0f82": {
+    "en": "Open Music and video",
+    "files": [
+      "core/src/actions.rs"
+    ]
+  },
+  "4c3d35c4": {
+    "en": "Commands from outside",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "4cbf2a66": {
+    "en": "Break",
+    "files": [
+      "core/src/pomodoro.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "4ccf3827": {
+    "en": "The shelf is full",
+    "files": [
+      "core/src/shelf.rs"
+    ]
+  },
+  "4d27b4ea": {
+    "en": "Click the song to go to its app",
+    "files": [
+      "core/src/news.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "4d36ea29": {
+    "en": "Too long: only the first 40 characters are used",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "4d761b43": {
+    "en": "Frosted · Blur quality",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "4db2a754": {
+    "en": "The new look is on.",
+    "files": [
+      "app/src/settings_window/mod.rs"
+    ]
+  },
+  "4db7544e": {
+    "en": "Notchi skin (*.notchiskin)",
+    "files": [
+      "app/src/file_dialog.rs"
+    ]
+  },
+  "4dd87b57": {
+    "en": "The processor may not match Task Manager, which also counts its speed. Shutting down with fast startup doesn't reset the uptime. Temperatures don't show: Windows only gives them to an administrator.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "4ddb2174": {
+    "en": "Plugged in",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "4df7ea26": {
+    "en": "Change page",
+    "files": [
+      "core/src/actions.rs"
+    ]
+  },
+  "4e07745f": {
+    "en": "When",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "4e30f9f3": {
+    "en": "Dark",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "4e400e4a": {
+    "en": "Left",
+    "files": [
+      "core/src/closed_layout.rs"
+    ]
+  },
+  "4e763472": {
+    "files": [
+      "core/src/todo.rs"
+    ],
+    "one": "Every {n} day",
+    "other": "Every {n} days"
+  },
+  "4e9eab96": {
+    "en": "Deleted “{name}”.",
+    "files": [
+      "app/src/app.rs"
+    ]
+  },
+  "4eb25f49": {
+    "en": "Filter by name or key",
+    "files": [
+      "app/src/settings_window/sections/all_settings.rs"
+    ]
+  },
+  "4f075903": {
+    "en": "Maximum",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "4f14a98a": {
+    "en": "Nothing playing",
+    "files": [
+      "app/src/pages/music.rs"
+    ]
+  },
+  "4f2f818d": {
+    "en": "The skin couldn't be deleted.",
+    "files": [
+      "app/src/app.rs"
+    ]
+  },
+  "4f9980a6": {
+    "en": "Windows accent",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "4fbe410c": {
+    "en": "Focus name",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "503615b5": {
+    "en": "Order",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "505ae5b4": {
+    "en": "Results ({n})",
+    "files": [
+      "app/src/settings_window/sections.rs"
+    ]
+  },
+  "508860ad": {
+    "en": "Undo",
+    "files": [
+      "app/src/settings_window/sections.rs"
+    ]
+  },
+  "50aefa03": {
+    "en": "seen {h} h ago",
+    "files": [
+      "core/src/devices/mod.rs"
+    ]
+  },
+  "50e357d1": {
+    "en": "Missing",
+    "files": [
+      "app/src/pages/shelf.rs"
+    ]
+  },
+  "510a127a": {
+    "ctx": "days",
+    "en": "{n} d",
+    "files": [
+      "core/src/cliphist.rs",
+      "core/src/resources.rs",
+      "core/src/todo.rs"
+    ]
+  },
+  "512dcf01": {
+    "en": "Fully charged",
+    "files": [
+      "app/src/activities.rs"
+    ]
+  },
+  "5150beb9": {
+    "en": "The notch changes size without bouncing",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "5177ff18": {
+    "en": "Turned off, only the icons show",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "51ff38f8": {
+    "en": "Keep measuring while closed",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "521bc81b": {
+    "en": "Monday to Friday",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "52212353": {
+    "en": "Date and time",
+    "files": [
+      "core/src/closed_layout.rs"
+    ]
+  },
+  "5249f9d6": {
+    "en": "Text of the notice",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "52a66e42": {
+    "en": "Reset…",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "52c63eb0": {
+    "ctx": "colour",
+    "en": "Sky",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "53573ada": {
+    "en": "At the time",
+    "files": [
+      "core/src/settings_schema.rs",
+      "core/src/todo.rs"
+    ]
+  },
+  "53690e7d": {
+    "en": "big small scale zoom",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "536e3ad3": {
+    "en": "privacy record share hide",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "538ecf71": {
+    "en": "Read the battery of wireless devices",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "5397bbfb": {
+    "en": "Priority",
+    "files": [
+      "app/src/pages/planner.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "53c4ec63": {
+    "en": "Thesis",
+    "files": [
+      "app/src/settings_window/sections/news.rs"
+    ]
+  },
+  "5430a33d": {
+    "en": "Open or close the notch",
+    "files": [
+      "core/src/actions.rs",
+      "core/src/rules.rs"
+    ]
+  },
+  "5434e8cd": {
+    "en": "Edit the skin",
+    "files": [
+      "core/src/settings_schema.rs",
+      "core/src/welcome.rs"
+    ]
+  },
+  "5479b65f": {
+    "en": "Nothing in the next 7 days",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "548f9ad2": {
+    "en": "Color",
+    "files": [
+      "app/src/settings_window/sections/counters.rs",
+      "app/src/settings_window/sections/glass_controls.rs",
+      "app/src/settings_window/sections/phases.rs"
+    ]
+  },
+  "54e3e860": {
+    "en": "Weeks",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "54e3fbde": {
+    "en": "Blur",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs"
+    ]
+  },
+  "54ee1f09": {
+    "en": "Metric (ml, L)",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "54ef84ee": {
+    "en": "Liquid · Shadow",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "55ad0df5": {
+    "en": "No setting matches.",
+    "files": [
+      "app/src/settings_window/sections/all_settings.rs"
+    ]
+  },
+  "56c05adf": {
+    "en": "Remove",
+    "files": [
+      "app/src/pages/shelf.rs",
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "5748a47e": {
+    "en": "Every week",
+    "files": [
+      "core/src/todo.rs"
+    ]
+  },
+  "5777808c": {
+    "en": "week monday sunday saturday calendar start",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "57805d82": {
+    "ctx": "first day of the week",
+    "en": "Tuesday",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "58121179": {
+    "en": "What",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "581bfd41": {
+    "en": "Reminder",
+    "files": [
+      "core/src/notify.rs"
+    ]
+  },
+  "5844dd10": {
+    "en": "Smoked",
+    "files": [
+      "app/src/settings_window/sections/styles.rs",
+      "core/src/settings_edit.rs"
+    ]
+  },
+  "58a91525": {
+    "en": "custom clock separator",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "58b2a268": {
+    "en": "Internet is lost",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "592898d8": {
+    "en": "Graphics card",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "59a8c766": {
+    "en": "Pomodoro phase end",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "59fce1d1": {
+    "en": "{n} min",
+    "files": [
+      "core/src/i18n.rs"
+    ]
+  },
+  "5a210e29": {
+    "en": "Internet is back",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "5a27277b": {
+    "en": "That value isn't valid. --list-actions shows the ones that are.",
+    "files": [
+      "app/src/command.rs"
+    ]
+  },
+  "5a639eb6": {
+    "en": "Yes",
+    "files": [
+      "app/src/activities.rs"
+    ]
+  },
+  "5a68ae72": {
+    "en": "Always",
+    "files": [
+      "app/src/pages/planner.rs",
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "5b1d38ea": {
+    "en": "Time",
+    "files": [
+      "app/src/pages/planner.rs",
+      "app/src/settings_window/sections/rules.rs",
+      "core/src/closed_layout.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "5b2c4574": {
+    "en": "Not imported: the skin is from a newer version of Notchi.",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "5b7b6b15": {
+    "en": "Something is dropped on the Shelf",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "5b8cad8e": {
+    "en": "theme skin color glass",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "5c06de94": {
+    "en": "Not now",
+    "files": [
+      "app/src/activities.rs",
+      "app/src/settings_window/sections/guide.rs"
+    ]
+  },
+  "5c1d47c2": {
+    "en": "Turn on: {name}",
+    "files": [
+      "core/src/rules.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "5ca42be8": {
+    "en": "Open Water",
+    "files": [
+      "core/src/actions.rs"
+    ]
+  },
+  "5cdb7fa7": {
+    "en": "Applies the settings from an exported file",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "5ceed3ae": {
+    "en": "History size",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "5d71c88f": {
+    "en": "Coffee",
+    "files": [
+      "app/src/settings_window/sections/news.rs"
+    ]
+  },
+  "5db812b3": {
+    "en": "Bluetooth",
+    "files": [
+      "core/src/running.rs"
+    ]
+  },
+  "5ddde86a": {
+    "en": "The song's cover on the closed notch",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "5e44f940": {
+    "en": "Device battery",
+    "files": [
+      "core/src/closed_layout.rs"
+    ]
+  },
+  "5e674e45": {
+    "en": "Language",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "5ef2ab61": {
+    "ctx": "first day of the week",
+    "en": "Wednesday",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "5f0754dd": {
+    "en": "Turn on battery reading in Settings > Devices",
+    "files": [
+      "app/src/pages/devices.rs"
+    ]
+  },
+  "5f1894a3": {
+    "en": "It doesn't appear while music is playing, in full screen or in minimal mode.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "5f516f18": {
+    "en": "New task",
+    "files": [
+      "core/src/actions.rs"
+    ]
+  },
+  "5f5e798b": {
+    "en": "Pomodoro phase end: open for",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "5fa67439": {
+    "en": "System ({lang})",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "5fc92d7c": {
+    "en": "Mail",
+    "files": [
+      "core/src/notify.rs"
+    ]
+  },
+  "5fcef1fe": {
+    "en": "Threshold",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "5ffe9e08": {
+    "en": "outline edge stroke",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "600b3bc7": {
+    "en": "The least usage: Classic, no equalizer, mascot, devices or keyboard HUDs",
+    "files": [
+      "core/src/profiles.rs"
+    ]
+  },
+  "602e7df1": {
+    "en": "The busiest one",
+    "files": [
+      "core/src/resource_prefs.rs"
+    ]
+  },
+  "60f303c2": {
+    "en": "Frosted · Blur",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "60fc2468": {
+    "en": "Privacy and data",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "61097034": {
+    "en": "Add {amount} of water",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "6180f07b": {
+    "ctx": "view",
+    "en": "Mixed",
+    "files": [
+      "core/src/resources.rs"
+    ]
+  },
+  "61a01989": {
+    "en": "Desktops page",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "61b6212d": {
+    "en": "Notifications",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "61c930a2": {
+    "en": "Main",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "623bb255": {
+    "en": "A timer with its own phases",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "624947dd": {
+    "en": "Sets everything at once",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "626d79f2": {
+    "en": "Slow",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6276325d": {
+    "en": "Add a counter",
+    "files": [
+      "app/src/settings_window/sections/counters.rs"
+    ]
+  },
+  "6284fdee": {
+    "files": [
+      "core/src/shown_as.rs"
+    ],
+    "one": "{n} desktop",
+    "other": "{n} desktops"
+  },
+  "634dae7d": {
+    "en": "Advanced",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "636eac35": {
+    "en": "Play something and its app will show up here.",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "63c214b4": {
+    "en": "Saver",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "63eb432a": {
+    "en": "Add a task…",
+    "files": [
+      "app/src/pages/todo.rs"
+    ]
+  },
+  "641d5a96": {
+    "en": "Center",
+    "files": [
+      "core/src/closed_layout.rs"
+    ]
+  },
+  "643a9ff3": {
+    "en": "Delete this preset",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "65412e8c": {
+    "en": "Pomodoro focus",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "65953848": {
+    "en": "A profile only changes the look and what runs. Your language, pages, water, Pomodoro and tasks stay as they are.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "66373a39": {
+    "en": "of {liters} · {share}",
+    "files": [
+      "core/src/counter.rs"
+    ]
+  },
+  "665c8507": {
+    "en": "Never",
+    "files": [
+      "core/src/players.rs",
+      "core/src/settings_schema.rs",
+      "core/src/todo.rs"
+    ]
+  },
+  "66c19717": {
+    "ctx": "list full",
+    "en": "Full",
+    "files": [
+      "app/src/pages/todo.rs"
+    ]
+  },
+  "66c8a4c0": {
+    "en": "Task title",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "66e8be78": {
+    "en": "Watches Bluetooth",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "670b6367": {
+    "en": "Duration",
+    "files": [
+      "app/src/settings_window/sections/phases.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6724c289": {
+    "en": "Something is copied",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "67295fe0": {
+    "en": "Coffee, breaks, pills… whatever you want to count",
+    "files": [
+      "app/src/settings_window/sections/counters.rs"
+    ]
+  },
+  "67844eb7": {
+    "en": "Folder",
+    "files": [
+      "app/src/pages/shelf.rs"
+    ]
+  },
+  "67bc16b9": {
+    "en": "Skin exported.",
+    "files": [
+      "app/src/app.rs"
+    ]
+  },
+  "67dd9dbc": {
+    "files": [
+      "core/src/todo.rs"
+    ],
+    "one": "Every {n} week",
+    "other": "Every {n} weeks"
+  },
+  "67fcd57e": {
+    "en": "Turn on Scroll long titles and a title that doesn't fit moves once so you can read it. And emoji now come in colour.",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "680bcd49": {
+    "en": "Unplugged, what you mark turns off; it comes back when you plug in. Your settings don't change.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "68c5c00c": {
+    "en": "Watches what's playing",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "68cf3990": {
+    "en": "Imperial (fl oz)",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6917b8b5": {
+    "en": "The closed notch grows a little under the pointer",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "694f8563": {
+    "en": "Licenses",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "696656a5": {
+    "en": "Media",
+    "files": [
+      "app/src/services/media.rs"
+    ]
+  },
+  "696ba8f3": {
+    "en": "Volume, music times, notices and every page: choose how each figure or date is written, from real examples.",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "69703110": {
+    "en": "Headphones",
+    "files": [
+      "app/src/settings_window/sections/news.rs",
+      "core/src/closed_formats.rs",
+      "core/src/settings_schema.rs",
+      "core/src/shown_as.rs"
+    ]
+  },
+  "6983c84f": {
+    "en": "Clear all",
+    "files": [
+      "app/src/pages/clipboard.rs"
+    ]
+  },
+  "69869dc0": {
+    "en": "Custom",
+    "files": [
+      "core/src/notify.rs",
+      "core/src/pomodoro.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "69b7585b": {
+    "ctx": "colour",
+    "en": "Sun",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "69bf19d8": {
+    "en": "Choose a style and adjust it below. You can also do it later, in Settings > Appearance.",
+    "files": [
+      "core/src/welcome.rs"
+    ]
+  },
+  "6a373253": {
+    "en": "Week",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6a51736a": {
+    "en": "{name} (copy)",
+    "files": [
+      "app/src/app.rs"
+    ]
+  },
+  "6a5ce775": {
+    "en": "Processor",
+    "files": [
+      "core/src/closed_layout.rs",
+      "core/src/resources.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6a70ed3e": {
+    "en": "Phase",
+    "files": [
+      "app/src/settings_window/sections/phases.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6a7b1f30": {
+    "en": "Open Settings",
+    "files": [
+      "app/src/settings_window/sections/guide.rs",
+      "core/src/actions.rs"
+    ]
+  },
+  "6a8670e8": {
+    "en": "Drop to keep {n} items",
+    "files": [
+      "core/src/shelf.rs"
+    ]
+  },
+  "6ad170c5": {
+    "en": "No internet",
+    "files": [
+      "app/src/activities.rs"
+    ]
+  },
+  "6b4af8be": {
+    "en": "The PC is unlocked",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "6b5a725e": {
+    "en": "To",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6b884c4f": {
+    "en": "The rules file couldn't be read, so no rule runs.",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "6b908c58": {
+    "en": "No",
+    "files": [
+      "app/src/activities.rs"
+    ]
+  },
+  "6b9d1407": {
+    "en": "Bluetooth device",
+    "files": [
+      "app/src/services/bluetooth.rs"
+    ]
+  },
+  "6ba52155": {
+    "en": "Reduce motion",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6bbfe2a5": {
+    "en": "Your counters",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6bf29b3b": {
+    "en": "Brings its window to the front, with a video too",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6bfa5eed": {
+    "en": "The default look: style, closed notch and mascot as they come",
+    "files": [
+      "core/src/profiles.rs"
+    ]
+  },
+  "6c0714cc": {
+    "en": "Each piece, your way",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "6c107865": {
+    "en": "Apply",
+    "files": [
+      "app/src/settings_window/sections/guide.rs"
+    ]
+  },
+  "6c16bf07": {
+    "en": "No sound",
+    "files": [
+      "core/src/notify.rs"
+    ]
+  },
+  "6c8b446f": {
+    "en": "comma point separator",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6ca595c8": {
+    "ctx": "task",
+    "en": "Done",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "6d03cf70": {
+    "en": "Page order",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6d240b1e": {
+    "en": "Import a skin",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "6d2a01f3": {
+    "en": "Its folder is missing",
+    "files": [
+      "core/src/unsaved.rs"
+    ]
+  },
+  "6d74b901": {
+    "en": "AM",
+    "files": [
+      "core/src/locale.rs"
+    ]
+  },
+  "6de6bab4": {
+    "en": "Preset",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6df49286": {
+    "en": "Not imported: the file is too big to be a Notchi skin.",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "6e1b6604": {
+    "en": "Days",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "6e1ce073": {
+    "en": "Tasks",
+    "files": [
+      "app/src/pages/mod.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6e555637": {
+    "en": "backup copy save file",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6e6f1ce7": {
+    "en": "Connection lost",
+    "files": [
+      "app/src/activities.rs"
+    ]
+  },
+  "6e87fbbd": {
+    "en": "My presets",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6ed9c8a3": {
+    "en": "Details",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6f27866b": {
+    "en": "Monday to Saturday",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6f812715": {
+    "en": "A new page with processor, memory, graphics, network, disk and more, in five views. It comes turned off and, by default, only measures while you look.",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "6fd2f9e3": {
+    "en": "islamic persian hebrew thai japanese",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "6ff6edff": {
+    "en": "Uptime",
+    "files": [
+      "core/src/resources.rs"
+    ]
+  },
+  "700c3fa6": {
+    "en": "Headphones connect",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "70160024": {
+    "en": "charging",
+    "files": [
+      "app/src/pages/devices.rs"
+    ]
+  },
+  "70c3c05b": {
+    "ctx": "priority",
+    "en": "High",
+    "files": [
+      "core/src/todo.rs"
+    ]
+  },
+  "714c2b72": {
+    "en": "Date format",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "715acfdb": {
+    "en": "Decimals",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "71ac7e6b": {
+    "en": "islamic persian hebrew thai japanese gregorian",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "71c4d2b3": {
+    "en": "Turn on \"It's time\" alerts to choose it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "71cfedab": {
+    "en": "Where notifications show",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "71f3e7a2": {
+    "en": "Maximum lists",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "72234486": {
+    "en": "Edge highlight",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs"
+    ]
+  },
+  "72a9386a": {
+    "en": "My skin",
+    "files": [
+      "core/src/settings_schema.rs",
+      "core/src/skin.rs"
+    ]
+  },
+  "72de9eef": {
+    "en": "app browser ignore block favorite preferred source",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "72f9b101": {
+    "en": "shape radius round square",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "73377298": {
+    "en": "There is no room for more rules.",
+    "files": [
+      "app/src/app/rules_run.rs"
+    ]
+  },
+  "737d8a43": {
+    "en": "New",
+    "files": [
+      "app/src/settings_window/sections/guide.rs"
+    ]
+  },
+  "73a93b17": {
+    "en": "Month",
+    "files": [
+      "app/src/pages/planner.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "7410d48b": {
+    "en": "Start with Windows?",
+    "files": [
+      "app/src/activities.rs"
+    ]
+  },
+  "745382ba": {
+    "en": "And when a countdown ends",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "7458dfdf": {
+    "en": "{n} KiB",
+    "files": [
+      "core/src/shelf.rs"
+    ]
+  },
+  "74759428": {
+    "ctx": "colour",
+    "en": "Custom",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "74a0e19f": {
+    "en": "Like Windows follows Animation effects in the Windows settings. Fades stay.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "74a8cb92": {
+    "en": "Sound",
+    "files": [
+      "app/src/settings_window/sections/rules.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "75406b7c": {
+    "en": "Turn on the mascot to choose it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "7552541f": {
+    "en": "In the battery's place",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "759566e3": {
+    "en": "Select",
+    "files": [
+      "app/src/pages/shelf.rs"
+    ]
+  },
+  "75cd89d2": {
+    "en": "For the water",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "75d60417": {
+    "en": "What's playing (media sessions)",
+    "files": [
+      "core/src/running.rs"
+    ]
+  },
+  "76155819": {
+    "en": "Glass",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "7638a37f": {
+    "en": "System resources",
+    "files": [
+      "app/src/pages/mod.rs",
+      "core/src/news.rs",
+      "core/src/running.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "766d668b": {
+    "en": "By time",
+    "files": [
+      "core/src/todo.rs"
+    ]
+  },
+  "7688b030": {
+    "en": "backup copy load open file",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "77003ae7": {
+    "en": "69 languages, right-to-left ones included. Dates and times follow your Windows region, or any format you choose.",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "770a5dfd": {
+    "en": "Below each file",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "7735d164": {
+    "en": "With the Pomodoro running",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "77573b86": {
+    "en": "When what's playing is in a tab you're not looking at",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "77687e6c": {
+    "en": "Months",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "77987b75": {
+    "en": "Battery saver",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "780f5c30": {
+    "en": "notification alert sound chime do not disturb",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "78223187": {
+    "en": "Date",
+    "files": [
+      "core/src/closed_layout.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "7831f12c": {
+    "en": "today",
+    "files": [
+      "app/src/pages/water.rs",
+      "core/src/todo.rs"
+    ]
+  },
+  "78655c32": {
+    "en": "Games, videos and presentations",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "78e1a2e2": {
+    "en": "Low battery",
+    "files": [
+      "app/src/activities.rs",
+      "core/src/shown_as.rs"
+    ]
+  },
+  "7941c0af": {
+    "en": "No alerts",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "795ba514": {
+    "en": "The month",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "79672369": {
+    "en": "Windows or your antivirus didn't allow it",
+    "files": [
+      "app/src/activities.rs"
+    ]
+  },
+  "796f0705": {
+    "en": "Best",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "79962aff": {
+    "en": "Which days",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "7a0635d8": {
+    "en": "With glass, the glass paints it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "7a50e11e": {
+    "en": "Sunday to Thursday",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "7a5e138f": {
+    "en": "{n} B",
+    "files": [
+      "core/src/shelf.rs"
+    ]
+  },
+  "7ac267cd": {
+    "en": "Turn on reminders to choose it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "7aeb6b02": {
+    "en": "seen {time} ago",
+    "files": [
+      "core/src/devices/mod.rs"
+    ]
+  },
+  "7b87348a": {
+    "en": "{size} free",
+    "files": [
+      "core/src/resources.rs"
+    ]
+  },
+  "7ba303bd": {
+    "en": "Bolitas",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "7c04872f": {
+    "en": "Liquid glass",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs"
+    ]
+  },
+  "7c9a0d8d": {
+    "en": "Asks the devices every few minutes",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "7ced0e1b": {
+    "en": "Editing “{name}”",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "7d2a8ae2": {
+    "en": "{n} KB",
+    "files": [
+      "core/src/shelf.rs"
+    ]
+  },
+  "7d998f06": {
+    "en": "Frosted · Color",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "7dfe80bc": {
+    "en": "You can't switch desktops here",
+    "files": [
+      "app/src/pages/desktops.rs"
+    ]
+  },
+  "7e316b7d": {
+    "en": "Each tap adds",
+    "files": [
+      "app/src/settings_window/sections/counters.rs"
+    ]
+  },
+  "7e4cd0fc": {
+    "en": "Every so often",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "7e6e3ef3": {
+    "en": "Note",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "7e904046": {
+    "en": "The notch follows Rusty Files' theme, accent colour and backdrop (glass, acrylic or solid). Your own style and glass here are kept for when you pick another one.",
+    "files": [
+      "app/src/settings_window/sections/styles.rs"
+    ]
+  },
+  "7ea2cd1b": {
+    "en": "disk save",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "7eb886f7": {
+    "en": "Music & video",
+    "files": [
+      "app/src/pages/mod.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "7efec08e": {
+    "en": "Liquid · Blur quality",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "7f014ee2": {
+    "en": "All set",
+    "files": [
+      "core/src/welcome.rs"
+    ]
+  },
+  "7f4842c4": {
+    "en": "Lyrics from the internet (LRCLIB)",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "7fa746c4": {
+    "en": "Repeat",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "80156b8c": {
+    "en": "Next display",
+    "files": [
+      "core/src/actions.rs",
+      "core/src/rules.rs"
+    ]
+  },
+  "807ea526": {
+    "en": "Start with Windows already asked",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "80eaa79b": {
+    "en": "{n} GiB",
+    "files": [
+      "core/src/shelf.rs"
+    ]
+  },
+  "80f8edb1": {
+    "en": "One desktop",
+    "files": [
+      "app/src/pages/desktops.rs"
+    ]
+  },
+  "8140d9df": {
+    "en": "Show in the bar",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "81616cd8": {
+    "en": "Water and counters",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "816663fc": {
+    "en": "Song cover with music",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "81cc849f": {
+    "en": "All of them",
+    "files": [
+      "app/src/settings_window/sections/special.rs",
+      "core/src/settings_edit.rs"
+    ]
+  },
+  "827fcc4a": {
+    "files": [
+      "core/src/pomodoro.rs"
+    ],
+    "one": "{n} phase",
+    "other": "{n} phases"
+  },
+  "8287dd25": {
+    "en": "None",
+    "files": [
+      "app/src/settings_window/sections/counters.rs",
+      "core/src/format_prefs.rs",
+      "core/src/settings_edit.rs",
+      "core/src/settings_schema.rs",
+      "core/src/shown_as.rs"
+    ]
+  },
+  "82b26a00": {
+    "en": "About",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "82e6668c": {
+    "en": "Caps Lock off",
+    "files": [
+      "app/src/activities.rs"
+    ]
+  },
+  "8300ee0c": {
+    "en": "Device low battery: length",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "838cadfd": {
+    "en": "Now",
+    "files": [
+      "app/src/settings_window/sections/guide.rs"
+    ]
+  },
+  "83ace0e4": {
+    "en": "Style",
+    "files": [
+      "app/src/settings_window/sections/rules.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "84174100": {
+    "en": "It's already a preset.",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "8423b67e": {
+    "en": "Frosted",
+    "files": [
+      "app/src/settings_window/sections/styles.rs",
+      "core/src/settings_edit.rs"
+    ]
+  },
+  "84792e64": {
+    "en": "A focus session ends",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "84983feb": {
+    "en": "Second calendar",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "84aa8738": {
+    "en": "Of the normal length",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "85481f8e": {
+    "en": "Imported: {n} settings changed.",
+    "files": [
+      "app/src/app.rs"
+    ]
+  },
+  "857058df": {
+    "en": "Turn on the reminders of the water or a counter to choose it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "85a778c0": {
+    "en": "All files (*.*)",
+    "files": [
+      "app/src/file_dialog.rs"
+    ]
+  },
+  "85e00c7d": {
+    "en": "This PC doesn't have it",
+    "files": [
+      "app/src/settings_window/sections.rs",
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "860ccb48": {
+    "en": "Notice: {text}",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "860f6217": {
+    "en": "The Shelf is empty. The files are still where they were.",
+    "files": [
+      "app/src/app.rs"
+    ]
+  },
+  "868f7ec1": {
+    "en": "Data folder",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "869b6c77": {
+    "en": "Notch",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "875235ed": {
+    "en": "When something happens, do this",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "8774b3cc": {
+    "en": "Try the sound",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "87853e5f": {
+    "en": "Pomodoro page",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "88129a12": {
+    "en": "Sip size",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "882764f4": {
+    "en": "Notifications and sounds",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "883d2207": {
+    "en": "Blur quality",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs"
+    ]
+  },
+  "8844c9aa": {
+    "en": "No setting matches “{query}”.",
+    "files": [
+      "app/src/settings_window/sections.rs"
+    ]
+  },
+  "888216b7": {
+    "en": "{n} hidden",
+    "files": [
+      "core/src/settings_edit.rs"
+    ]
+  },
+  "888c8aa5": {
+    "en": "Next page",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "88b40e03": {
+    "en": "Shadow",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs"
+    ]
+  },
+  "88e018db": {
+    "en": "Region",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "88ebdbff": {
+    "en": "On the page and in the planner",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8912565c": {
+    "en": "Date separator",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8920f02e": {
+    "en": "Open the notch when each phase ends",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "89547e9b": {
+    "en": "None detected yet.",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "895e2b2c": {
+    "en": "{n} s",
+    "files": [
+      "core/src/settings_schema.rs",
+      "core/src/timer.rs"
+    ]
+  },
+  "89b5ead5": {
+    "en": "Add without a date…",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "89ef44e1": {
+    "en": "Motion",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "89fa398a": {
+    "en": "Window titles",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8a0ee48c": {
+    "en": "The first one",
+    "files": [
+      "core/src/settings_edit.rs"
+    ]
+  },
+  "8a389c93": {
+    "en": "Notch on several displays",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8a50d90f": {
+    "en": "clock calendar",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8a51b1af": {
+    "en": "Text and icons",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8a8e7e8e": {
+    "en": "On",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8adb7101": {
+    "en": "Click only",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8b0eb5b1": {
+    "en": "Liquid · Color",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8b117103": {
+    "en": "hide",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8b3a4c6f": {
+    "en": "lakh crore indian",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8b4238e2": {
+    "en": "Nothing for today",
+    "files": [
+      "app/src/pages/todo.rs"
+    ]
+  },
+  "8b81b42e": {
+    "en": "Do",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "8b960ddb": {
+    "en": "Sure?",
+    "files": [
+      "app/src/pages/clipboard.rs",
+      "app/src/pages/shelf.rs"
+    ]
+  },
+  "8ba865eb": {
+    "en": "Above the pages",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8bb31abd": {
+    "en": "Profiles",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8bd438e8": {
+    "en": "slot battery clock time seconds date equalizer thumbnail song water tasks cpu ram processor memory network disk",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8c0e3c91": {
+    "en": "5 min before",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8c3ac6c1": {
+    "en": "10 min before",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8c50c595": {
+    "en": "Shelf",
+    "files": [
+      "app/src/pages/mod.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8cb26c3b": {
+    "en": "New list…",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "8cd102e5": {
+    "en": "Careful: with these colours the text may be hard to read.",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "8ce7c375": {
+    "en": "Open Tasks",
+    "files": [
+      "core/src/actions.rs"
+    ]
+  },
+  "8d2493e4": {
+    "en": "{n} Mb",
+    "files": [
+      "core/src/resources.rs"
+    ]
+  },
+  "8d44e55a": {
+    "en": "Do this",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "8d5dc212": {
+    "en": "Full screen watcher",
+    "files": [
+      "core/src/running.rs"
+    ]
+  },
+  "8d6ab682": {
+    "en": "day month year",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8d894769": {
+    "en": "Play",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "8dbcdf15": {
+    "en": "Reset this section",
+    "files": [
+      "app/src/settings_window/sections.rs"
+    ]
+  },
+  "8de2bb9a": {
+    "en": "Nothing with this filter",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "8de9b81c": {
+    "en": "Lyrics (LRCLIB)",
+    "files": [
+      "core/src/running.rs"
+    ]
+  },
+  "8df97881": {
+    "en": "song artist marquee text move",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8e4e5795": {
+    "en": "Secondary text dimming",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8e5e50ce": {
+    "en": "A break starts",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "8ed9c8d7": {
+    "en": "You drink water",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "8f2d9792": {
+    "en": "Character",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "8f35adca": {
+    "en": "Headphones disconnect",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "8f87833c": {
+    "en": "Not imported: the file isn't Notchi settings.",
+    "files": [
+      "core/src/settings_edit.rs"
+    ]
+  },
+  "8fd11c47": {
+    "en": "Still being tested: each extra notch uses a bit more of your PC, and in rare cases something may fail. The next version will improve it.",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "90db4967": {
+    "en": "Open a page",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "90eccb99": {
+    "en": "How often it measures",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "92000854": {
+    "en": "Only for the countdown: each phase of your list has its own",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "922716cf": {
+    "en": "When the pointer reaches it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "923f9326": {
+    "ctx": "view",
+    "en": "Bars",
+    "files": [
+      "core/src/resources.rs"
+    ]
+  },
+  "927a2875": {
+    "en": "Preset “{name}” deleted.",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "92d3b30d": {
+    "en": "At {time}",
+    "files": [
+      "core/src/rules.rs",
+      "core/src/todo.rs"
+    ]
+  },
+  "92ef1528": {
+    "en": "Show what's new after updating",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "930652a3": {
+    "en": "Move up",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "9326205b": {
+    "en": "There are already 100 skins: delete one to make room.",
+    "files": [
+      "app/src/app.rs"
+    ]
+  },
+  "93bcfe9e": {
+    "en": "Imported: it was the same as now.",
+    "files": [
+      "app/src/app.rs"
+    ]
+  },
+  "93c2c83e": {
+    "en": "System resources page",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "941e51a1": {
+    "en": "Back to how it was",
+    "files": [
+      "app/src/tray.rs"
+    ]
+  },
+  "944bbbf4": {
+    "en": "Counter “{name}” deleted.",
+    "files": [
+      "app/src/settings_window/sections/counters.rs"
+    ]
+  },
+  "9480a4a2": {
+    "en": "Turn off the equalizer",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "949f7ecb": {
+    "en": "Import skin",
+    "files": [
+      "app/src/file_dialog.rs"
+    ]
+  },
+  "94b7641c": {
+    "en": "Profile",
+    "files": [
+      "app/src/settings_window/sections/rules.rs",
+      "app/src/tray.rs"
+    ]
+  },
+  "950c9b96": {
+    "en": "{n} Gb",
+    "files": [
+      "core/src/resources.rs"
+    ]
+  },
+  "954a278c": {
+    "en": "Each notification can have its own length in Advanced > All settings.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9563093b": {
+    "en": "{n} dp",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9690068f": {
+    "en": "From",
+    "files": [
+      "app/src/settings_window/sections/counters.rs",
+      "app/src/settings_window/sections/rules.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "96e7680d": {
+    "en": "Turn off",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "97384678": {
+    "en": "Worked out from your settings, without measuring anything.",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "975ad236": {
+    "en": "Move down",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "97d1784b": {
+    "en": "Import settings",
+    "files": [
+      "app/src/file_dialog.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "97e9a956": {
+    "en": "Open and close",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "98250629": {
+    "en": "Choose what shows to place it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "985abc2f": {
+    "en": "Background",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "985e1945": {
+    "en": "Classic",
+    "files": [
+      "app/src/settings_window/sections/styles.rs",
+      "core/src/pomodoro.rs",
+      "core/src/settings_edit.rs"
+    ]
+  },
+  "9888d3c5": {
+    "en": "{n} MiB",
+    "files": [
+      "core/src/shelf.rs"
+    ]
+  },
+  "989aebbd": {
+    "en": "Only 1 more fits",
+    "files": [
+      "core/src/shelf.rs"
+    ]
+  },
+  "98c05ffe": {
+    "en": "Clicking a card",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9901d89f": {
+    "en": "Liquid · Freeze when idle",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "992af246": {
+    "en": "skin theme colour color custom editor",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "99634f5b": {
+    "en": "My skins",
+    "files": [
+      "app/src/settings_window/sections/special.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9986ebd0": {
+    "en": "Second size",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9991ee2a": {
+    "en": "Long break",
+    "files": [
+      "core/src/pomodoro.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "99da61c1": {
+    "en": "Click a day in the calendar to move it",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "9a02da42": {
+    "en": "Keyboard (Caps Lock and language)",
+    "files": [
+      "core/src/running.rs"
+    ]
+  },
+  "9a03377b": {
+    "en": "List",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "9a16ecbd": {
+    "en": "Experimental",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9a4fd3ad": {
+    "en": "Time format",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9b58b0d2": {
+    "en": "Turn on the ones you want, and order them with the arrows. The rest of each page's options are in Settings.",
+    "files": [
+      "core/src/welcome.rs"
+    ]
+  },
+  "9b614466": {
+    "en": "Smoothness",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs"
+    ]
+  },
+  "9b903982": {
+    "en": "Turn off the glass",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9bd342fa": {
+    "en": "Frosted · Edge lens",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9bef2219": {
+    "en": "Start when Notchi opens",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9bf20f6f": {
+    "en": "Path or web address",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "9c23a849": {
+    "en": "Accent",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9c36147d": {
+    "en": "What's new",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9ca44b61": {
+    "en": "The ones I choose",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9ca6f225": {
+    "en": "New list",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "9cbc180e": {
+    "en": "Internet",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9cbc357a": {
+    "en": "Message",
+    "files": [
+      "core/src/notify.rs"
+    ]
+  },
+  "9cda1dc7": {
+    "en": "Turn off following Rusty Files' accent to edit it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9ce65b37": {
+    "en": "All settings",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9d103031": {
+    "ctx": "blur quality",
+    "en": "Fast",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9d16e8f5": {
+    "en": "Computer battery: length",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9d52dea4": {
+    "en": "{before} → {after}",
+    "files": [
+      "app/src/settings_window/sections/guide.rs"
+    ]
+  },
+  "9d78dc22": {
+    "en": "{n} kb",
+    "files": [
+      "core/src/resources.rs"
+    ]
+  },
+  "9dc34dec": {
+    "en": "Shoulders",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9dc99b89": {
+    "en": "Persian",
+    "files": [
+      "core/src/format_prefs.rs"
+    ]
+  },
+  "9e4071bb": {
+    "en": "Clipboard",
+    "files": [
+      "app/src/pages/mod.rs",
+      "core/src/running.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9e6ae75c": {
+    "en": "{n} min before",
+    "files": [
+      "core/src/todo.rs"
+    ]
+  },
+  "9ea93b20": {
+    "en": "The first steps, one by one; your settings stay as they are",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9eae8778": {
+    "en": "While it's quiet, nothing shows or sounds: reminders wait and come out afterwards. HUDs still show, since they answer what you do.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9ef794b4": {
+    "en": "Notchi settings (*.json)",
+    "files": [
+      "app/src/file_dialog.rs"
+    ]
+  },
+  "9f0a7f03": {
+    "en": "For today's date",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "9f19746e": {
+    "en": "It opens something: Notchi asks before turning it on",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "9f4fea69": {
+    "en": "Pomodoro with seconds",
+    "files": [
+      "core/src/closed_layout.rs"
+    ]
+  },
+  "9f7b7834": {
+    "en": "Duplicate",
+    "files": [
+      "app/src/settings_window/sections/rules.rs",
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "9fbac4c3": {
+    "en": "Show a notice",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "9fcd8c68": {
+    "en": "Preferred",
+    "files": [
+      "core/src/players.rs"
+    ]
+  },
+  "9ff2cadf": {
+    "en": "Frosted · Shadow",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a0112efb": {
+    "en": "Open Shelf",
+    "files": [
+      "core/src/actions.rs"
+    ]
+  },
+  "a01134f3": {
+    "en": "Corners",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a02dd695": {
+    "en": "List copied.",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "a042c21c": {
+    "en": "Ethernet",
+    "files": [
+      "app/src/activities.rs",
+      "core/src/shown_as.rs"
+    ]
+  },
+  "a07f522b": {
+    "en": "Region for the formats",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a08759cb": {
+    "en": "cups, steps…",
+    "files": [
+      "app/src/settings_window/sections/counters.rs"
+    ]
+  },
+  "a0ad75eb": {
+    "files": [
+      "app/src/pages/shelf.rs"
+    ],
+    "one": "{n} selected",
+    "other": "{n} selected"
+  },
+  "a0c52b52": {
+    "en": "limit maximum capacity size how many",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a16ee189": {
+    "en": "Rename",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "a174e1cd": {
+    "en": "The clipboard history is clear.",
+    "files": [
+      "app/src/app.rs"
+    ]
+  },
+  "a190a84c": {
+    "en": "Phase by phase",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a1c54e85": {
+    "en": "On each day of the planner",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a1c8629c": {
+    "en": "Close the notch",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a2130aa6": {
+    "en": "{n} fl oz",
+    "files": [
+      "core/src/water.rs"
+    ]
+  },
+  "a22a1ff2": {
+    "en": "seen just now",
+    "files": [
+      "core/src/devices/mod.rs"
+    ]
+  },
+  "a2c9920a": {
+    "en": "The water goal is reached",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "a2dc5aba": {
+    "en": "The last one",
+    "files": [
+      "core/src/actions.rs"
+    ]
+  },
+  "a2f4257a": {
+    "en": "Rules",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a3190466": {
+    "files": [
+      "core/src/water.rs"
+    ],
+    "one": "{v} cup",
+    "other": "{v} cups"
+  },
+  "a343423d": {
+    "en": "Tasks and counters your way",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "a36daa30": {
+    "en": "New song",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a3bfc97a": {
+    "en": "System",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a45e55ad": {
+    "en": "{n} h",
+    "files": [
+      "core/src/cliphist.rs",
+      "core/src/resources.rs"
+    ]
+  },
+  "a46405c3": {
+    "en": "of {liters}",
+    "files": [
+      "core/src/counter.rs"
+    ]
+  },
+  "a49111e2": {
+    "ctx": "profile",
+    "en": "Light",
+    "files": [
+      "core/src/profiles.rs"
+    ]
+  },
+  "a492f545": {
+    "en": "Counter",
+    "files": [
+      "app/src/settings_window/sections/counters.rs",
+      "core/src/counter.rs"
+    ]
+  },
+  "a5058c64": {
+    "en": "Characters in a task's note",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a509726a": {
+    "en": "Thousands",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a50a6e01": {
+    "ctx": "view",
+    "en": "Graphs",
+    "files": [
+      "core/src/resources.rs"
+    ]
+  },
+  "a533ddb6": {
+    "en": "count coffee breaks pills steps habit goal tracker",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a5a0cb63": {
+    "en": "Sound when it ends",
+    "files": [
+      "app/src/settings_window/sections/phases.rs"
+    ]
+  },
+  "a5f89d90": {
+    "en": "Turn on Do not disturb",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "a629dace": {
+    "en": "Video",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a62d31cb": {
+    "en": "On the planner's calendar",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a669db6d": {
+    "en": "Rules run only while Notchi is open. A rule never opens Settings or takes the keyboard, and never plays a sound in Do not disturb.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a68863de": {
+    "en": "Frosted glass",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs"
+    ]
+  },
+  "a68e8cc4": {
+    "en": "A new page with your Windows virtual desktops: which one you are on and what's open in each. It comes turned off.",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "a69efaf2": {
+    "en": "Notchi starts with Windows, so focus begins as soon as you sit down",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a6a353dc": {
+    "en": "Save as new",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "a6a73eb3": {
+    "en": "Numbers",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a6af9644": {
+    "en": "Couldn't switch desktops",
+    "files": [
+      "app/src/pages/desktops.rs"
+    ]
+  },
+  "a6ba7d81": {
+    "en": "The battery runs low",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "a736ee7a": {
+    "ctx": "view",
+    "en": "Large figures",
+    "files": [
+      "core/src/resources.rs"
+    ]
+  },
+  "a748f1fa": {
+    "en": "Open Pomodoro",
+    "files": [
+      "core/src/actions.rs"
+    ]
+  },
+  "a7753da8": {
+    "en": "A new default look",
+    "files": [
+      "app/src/activities.rs",
+      "app/src/settings_window/sections/guide.rs"
+    ]
+  },
+  "a785f5a4": {
+    "en": "Logs folder",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a81ee9a7": {
+    "en": "Remove everything from the Shelf",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a8226500": {
+    "en": "No priority",
+    "files": [
+      "core/src/todo.rs"
+    ]
+  },
+  "a84151f8": {
+    "en": "Not imported: the file is damaged or isn't JSON.",
+    "files": [
+      "core/src/settings_edit.rs",
+      "core/src/skin.rs"
+    ]
+  },
+  "a8570f50": {
+    "ctx": "colour",
+    "en": "Coral",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "a859bb4a": {
+    "en": "Song",
+    "files": [
+      "core/src/closed_layout.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a86cb08a": {
+    "en": "The disk is full",
+    "files": [
+      "core/src/unsaved.rs"
+    ]
+  },
+  "a8a0922b": {
+    "en": "Now playing",
+    "files": [
+      "core/src/shown_as.rs"
+    ]
+  },
+  "a8c4a6fb": {
+    "en": "Edit rule",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "a907c249": {
+    "en": "A skin costs what its style costs: with Frosted or Liquid, the work of the glass. Importing a skin adds it here without applying it.",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "a91c2916": {
+    "en": "The name it is saved with in My skins",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a9454ef9": {
+    "en": "Break name",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "a950469c": {
+    "en": "PM",
+    "files": [
+      "core/src/locale.rs"
+    ]
+  },
+  "a99b266a": {
+    "en": "Continue",
+    "files": [
+      "app/src/settings_window/sections/guide.rs"
+    ]
+  },
+  "a9d788d5": {
+    "en": "Hide system resources on the closed notch",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "aa4d7a73": {
+    "en": "Daily goal",
+    "files": [
+      "app/src/settings_window/sections/counters.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "aa700921": {
+    "en": "As the style",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "aa76b0cc": {
+    "en": "Memory",
+    "files": [
+      "core/src/closed_layout.rs",
+      "core/src/resources.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "aad69da6": {
+    "ctx": "colour",
+    "en": "Forest",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "ab33e4b9": {
+    "en": "{style} · In use",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "ab940825": {
+    "en": "Open a program, file or link",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "ab9540e7": {
+    "en": "Lyrics",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "abb4bda7": {
+    "files": [
+      "core/src/closed_formats.rs",
+      "core/src/todo.rs"
+    ],
+    "one": "{n} left",
+    "other": "{n} left"
+  },
+  "abb67d87": {
+    "en": "Clock only",
+    "files": [
+      "core/src/profiles.rs"
+    ]
+  },
+  "ad118ea3": {
+    "en": "PC battery",
+    "files": [
+      "core/src/closed_layout.rs"
+    ]
+  },
+  "ad24c644": {
+    "en": "{n} MB",
+    "files": [
+      "core/src/shelf.rs"
+    ]
+  },
+  "add4f3fc": {
+    "en": "Edge rainbow",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs"
+    ]
+  },
+  "adf5fed0": {
+    "en": "Turn on the Music & video page or the equalizer to use it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ae2032a6": {
+    "en": "Show",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "aeddd66e": {
+    "en": "The file couldn't be saved.",
+    "files": [
+      "app/src/app.rs"
+    ]
+  },
+  "af1a7fe9": {
+    "ctx": "repeat",
+    "en": "Every",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "af704647": {
+    "ctx": "priority",
+    "en": "Low",
+    "files": [
+      "core/src/todo.rs"
+    ]
+  },
+  "af79b70b": {
+    "en": "Disk {percent}",
+    "files": [
+      "core/src/resources.rs"
+    ]
+  },
+  "af7d20e2": {
+    "en": "Frosted · Freeze when idle",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "afb1237b": {
+    "ctx": "first day of the week",
+    "en": "Monday",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "afebc5e4": {
+    "en": "Knows when you copy, not what you copy",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "afec202c": {
+    "en": "Wide",
+    "files": [
+      "core/src/closed_layout.rs"
+    ]
+  },
+  "affe68a7": {
+    "en": "Rules that may open programs",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "b02495ea": {
+    "en": "Tasks page",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "b0253e95": {
+    "en": "Rules: when this happens, do that",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "b088002c": {
+    "en": "Day and month",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "b0d20317": {
+    "ctx": "new look",
+    "en": "See",
+    "files": [
+      "app/src/activities.rs"
+    ]
+  },
+  "b0e3303c": {
+    "en": "Warn when it's very high",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "b18b45b9": {
+    "en": "Only with the profile",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "b26e9402": {
+    "en": "Hide the notch",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "b28368c5": {
+    "ctx": "date format",
+    "en": "Full",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "b2c6f688": {
+    "en": "Write a full path, like C:\\Folder\\Program.exe, or a web address that starts with https://. Shortcuts and addresses of other PCs don't work.",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "b2e5fb25": {
+    "en": "open folder explorer reveal",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "b44efdd1": {
+    "en": "Lift on hover",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "b4aea858": {
+    "en": "Rules left out because Notchi doesn't understand them: {n}",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "b4e56047": {
+    "en": "File sizes",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "b4f36b36": {
+    "en": "Minimal",
+    "files": [
+      "app/src/tray.rs",
+      "core/src/actions.rs",
+      "core/src/rules.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "b50ccdf6": {
+    "en": "{n} GB",
+    "files": [
+      "core/src/shelf.rs"
+    ]
+  },
+  "b53e518a": {
+    "en": "Material",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "b5425584": {
+    "en": "Without end",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "b550d51d": {
+    "en": "Just the time on the closed notch, without the mascot",
+    "files": [
+      "core/src/profiles.rs"
+    ]
+  },
+  "b5540807": {
+    "en": "command line terminal shortcut script",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "b57e2d38": {
+    "en": "Name",
+    "files": [
+      "app/src/settings_window/sections/counters.rs",
+      "app/src/settings_window/sections/phases.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "b5a48bf1": {
+    "en": "Only what is in this list can be asked from outside. Opening programs, notices and sounds are left to your rules.",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "b6502058": {
+    "ctx": "colour",
+    "en": "Lavender",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "b690b64d": {
+    "en": "Desktop {n}",
+    "files": [
+      "app/src/pages/desktops.rs",
+      "core/src/shown_as.rs"
+    ]
+  },
+  "b6d6c7da": {
+    "en": "Stopwatch",
+    "files": [
+      "app/src/activities.rs",
+      "app/src/pages/pomodoro.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "b71c24a2": {
+    "en": "If you change a rule, a copy of the old file stays next to it.",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "b71d1abc": {
+    "en": "Network speed",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "b8cea78c": {
+    "en": "With its name",
+    "files": [
+      "core/src/format_prefs.rs"
+    ]
+  },
+  "b947fe8c": {
+    "en": "Folders",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "b9485bc8": {
+    "en": "Same as in Rusty Files",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "b9d9e8ff": {
+    "en": "in {time}",
+    "files": [
+      "core/src/todo.rs"
+    ]
+  },
+  "ba234344": {
+    "en": "\"It's time\" alerts",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ba6b56be": {
+    "en": "New song: length",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ba6eb23f": {
+    "en": "Only when the PC is",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "ba7cfa46": {
+    "en": "When the month is a number",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "babe3ca9": {
+    "en": "Repeat the cycle",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "bae67c5c": {
+    "en": "Format",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "bb1169b4": {
+    "en": "Your own pattern decides it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "bb38a3c2": {
+    "en": "Add on {w}…",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "bb546e3c": {
+    "en": "No date",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "bb699ec2": {
+    "en": "Use",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "bb7fdc09": {
+    "en": "Gregorian",
+    "files": [
+      "core/src/format_prefs.rs"
+    ]
+  },
+  "bb89eb71": {
+    "en": "Notices, sounds and opening programs are left to rules.",
+    "files": [
+      "app/src/command.rs"
+    ]
+  },
+  "bba6ea15": {
+    "en": "Focus starts on its own",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "bbc811f4": {
+    "en": "Choose what it shows when closed: on the left, in the middle and on the right. And make your own skin, with its background, colours, border and shape.",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "bbd27583": {
+    "en": "line thin small",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "bc31c501": {
+    "en": "custom day month year",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "bc3f0c37": {
+    "en": "How often it blinks and looks around",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "bc53bd10": {
+    "en": "{n} today",
+    "files": [
+      "core/src/counter.rs"
+    ]
+  },
+  "bc8bf5fe": {
+    "en": "Turn on the low battery alert to choose it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "bc8e41e1": {
+    "en": "{keys} · Default: {serie}",
+    "files": [
+      "core/src/settings_edit.rs"
+    ]
+  },
+  "bcca2c0a": {
+    "en": "Disk",
+    "files": [
+      "core/src/closed_layout.rs",
+      "core/src/resources.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "bd197def": {
+    "en": "Taiwan",
+    "files": [
+      "core/src/format_prefs.rs"
+    ]
+  },
+  "bdd41a05": {
+    "en": "Until",
+    "files": [
+      "app/src/pages/planner.rs",
+      "app/src/settings_window/sections/counters.rs",
+      "app/src/settings_window/sections/rules.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "bf06bce7": {
+    "en": "{priority} or higher",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "bf2619c8": {
+    "en": "A longer list menu",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "bf2842bc": {
+    "en": "Follow the Rusty Files skin",
+    "files": [
+      "core/src/running.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "bf4dd4a0": {
+    "en": "transparent blur",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "bf6aff26": {
+    "en": "gesture mouse button scroll action",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "bf72597b": {
+    "en": "Preset “{name}” saved.",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "bf790030": {
+    "en": "Windows doesn't show its desktops here",
+    "files": [
+      "app/src/pages/desktops.rs"
+    ]
+  },
+  "bfab0074": {
+    "en": "Internet status",
+    "files": [
+      "core/src/running.rs"
+    ]
+  },
+  "bfbf686f": {
+    "en": "Edit",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "bfc4162c": {
+    "en": "On the closed notch, each piece can show its name, an icon or just the figure. And the song, its artist too.",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "c0246dbb": {
+    "en": "A file with all your settings",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c098ec03": {
+    "en": "Display",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c0abb736": {
+    "en": "Export settings",
+    "files": [
+      "app/src/file_dialog.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c0dc1704": {
+    "ctx": "first day of the week",
+    "en": "Friday",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c0ea1934": {
+    "en": "Brand",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "c0f54f33": {
+    "en": "The file can't be opened",
+    "files": [
+      "core/src/unsaved.rs"
+    ]
+  },
+  "c133cc92": {
+    "en": "Right-click on the notch",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c1ae572d": {
+    "en": "cpu ram gpu usage performance monitor speed",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c1c06ad8": {
+    "en": "Internet: length",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c23003d5": {
+    "en": "Text size",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c247b848": {
+    "files": [
+      "core/src/todo.rs"
+    ],
+    "one": "{n} day before",
+    "other": "{n} days before"
+  },
+  "c2559147": {
+    "en": "Computer battery",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c259ba44": {
+    "en": "Charging",
+    "files": [
+      "app/src/activities.rs",
+      "core/src/resources.rs",
+      "core/src/shown_as.rs"
+    ]
+  },
+  "c27de342": {
+    "en": "Title and artist when a song starts",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c2ae60a0": {
+    "files": [
+      "app/src/pages/planner.rs",
+      "core/src/settings_schema.rs"
+    ],
+    "one": "{n} time",
+    "other": "{n} times"
+  },
+  "c2e85962": {
+    "en": "Nothing is running besides the notch itself.",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "c3195cef": {
+    "en": "While the mascot sleeps, the glass stays still and uses almost nothing",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs"
+    ]
+  },
+  "c3314694": {
+    "en": "advanced list settings.json",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c371351b": {
+    "en": "There is no such command. --list-actions shows them all.",
+    "files": [
+      "app/src/command.rs"
+    ]
+  },
+  "c388a077": {
+    "en": "Caps Lock: length",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c3bf92b3": {
+    "en": "\"It's time\": length",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c42a4628": {
+    "en": "On day {n}",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "c48294a2": {
+    "en": "Volume up",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "c49b6c42": {
+    "en": "Default values",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs"
+    ]
+  },
+  "c51f6d03": {
+    "en": "And then",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "c525f92b": {
+    "en": "Team meeting",
+    "files": [
+      "app/src/settings_window/sections/news.rs"
+    ]
+  },
+  "c55f3907": {
+    "ctx": "colour",
+    "en": "Cream",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "c5774c40": {
+    "en": "15 min before",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c58ff55f": {
+    "en": "The files stay where they are",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c5dd88d7": {
+    "en": "Rules and profiles",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c5e1a48c": {
+    "en": "Once, when the song changes or the notch opens",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c645ffe0": {
+    "en": "Formats set: {name}.",
+    "files": [
+      "app/src/settings_window/sections/formats.rs"
+    ]
+  },
+  "c64cd9c8": {
+    "en": "Frosted · Edge rainbow",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c6677753": {
+    "en": "Music starts",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "c6bf2b1d": {
+    "en": "Like Windows",
+    "files": [
+      "app/src/settings_window/sections/formats.rs",
+      "core/src/format_prefs.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c6cbed88": {
+    "en": "Minutes",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "c7075b03": {
+    "en": "Any",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "c7491e4a": {
+    "en": "Stop reading device batteries",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c753e4db": {
+    "en": "defaults factory",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c78688da": {
+    "en": "light saving minimum usage default look",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c7b9860c": {
+    "en": "Fills the chart: one reading every {n}, all the time",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c7ce4573": {
+    "en": "If the main display changes, the notch moves with it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c7d52963": {
+    "en": "Everything was already at its default.",
+    "files": [
+      "app/src/settings_window/sections.rs"
+    ]
+  },
+  "c7ec9471": {
+    "en": "A break ends",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "c82aaf6c": {
+    "en": "Smart",
+    "files": [
+      "core/src/actions.rs"
+    ]
+  },
+  "c84fd643": {
+    "en": "Instrumental",
+    "files": [
+      "app/src/pages/lyrics.rs"
+    ]
+  },
+  "c86689ef": {
+    "en": "On all of them, or only on the ones you mark above",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c89ae3d9": {
+    "en": "Choose a style other than Rusty Files to edit it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c8c72315": {
+    "en": "Each phase of your list has its own",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "c8e9f46f": {
+    "en": "Turn it on in Settings > {section}.",
+    "files": [
+      "app/src/settings_window/sections/news.rs"
+    ]
+  },
+  "ca24efea": {
+    "en": "Countdown",
+    "files": [
+      "app/src/activities.rs",
+      "app/src/pages/pomodoro.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "cac501ae": {
+    "en": "Music",
+    "files": [
+      "app/src/settings_window/sections/news.rs",
+      "core/src/profiles.rs"
+    ]
+  },
+  "cacc1c44": {
+    "en": "news changes updates version changelog release",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "caec3283": {
+    "en": "Players",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "cb468bbc": {
+    "en": "Mode",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs"
+    ]
+  },
+  "cb4b1c8a": {
+    "en": "Device low battery",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "cbc228e4": {
+    "en": "Follow the main display",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "cbd764c9": {
+    "en": "Date pattern",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ccab1a2e": {
+    "en": "Settings…",
+    "files": [
+      "app/src/tray.rs"
+    ]
+  },
+  "cd14fe1f": {
+    "en": "Open",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "cd1e68e0": {
+    "en": "Do not disturb",
+    "files": [
+      "app/src/settings_window/sections/rules.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "cd24f7fc": {
+    "ctx": "shape",
+    "en": "Ring",
+    "files": [
+      "core/src/closed_formats.rs"
+    ]
+  },
+  "cd2e2f60": {
+    "en": "Network adapter",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "cd3ad5f9": {
+    "en": "Open in Lyrics mode",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "cdb74338": {
+    "en": "What's running",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "cdcfa383": {
+    "en": "In use",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "cddf7d79": {
+    "en": "glass",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "cde38d54": {
+    "en": "LRCLIB karaoke internet",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "cdfbfe53": {
+    "en": "H 24 h, h 12 h, mm minutes, tt AM or PM; words in 'quotes'",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ceaefc33": {
+    "en": "Liquid · Smoothness",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "cedc3953": {
+    "en": "Gestures",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "cf004216": {
+    "en": "Set up",
+    "files": [
+      "app/src/activities.rs"
+    ]
+  },
+  "cf2cc701": {
+    "en": "Start",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "cf2fc604": {
+    "en": "transparent translucent",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "cf68cd06": {
+    "en": "Notchi lives at the top of your screen: hover over it to open it. These steps are optional: close this window whenever you like. Every change shows on the notch right away.",
+    "files": [
+      "core/src/welcome.rs"
+    ]
+  },
+  "d0a0f0b0": {
+    "en": "d day, M month, y year, ddd and MMM names; words in 'quotes'",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "d0c7d30c": {
+    "en": "animation movement accessibility bounce",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "d0da9f1b": {
+    "en": "Text message",
+    "files": [
+      "core/src/notify.rs"
+    ]
+  },
+  "d1467f99": {
+    "en": "Preferred is the one you see whenever it plays. Never keeps an app out of the notch, such as a browser.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "d1a84cc3": {
+    "en": "A window, once per version. It never takes the keyboard",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "d1a9dd8d": {
+    "en": "Long",
+    "files": [
+      "core/src/notify.rs"
+    ]
+  },
+  "d202ea22": {
+    "en": "Appears on the notch when you're away from the PC",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "d28438ee": {
+    "en": "Characters in a task's title",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "d2b365f9": {
+    "en": "\"It's time\"",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "d2c92f86": {
+    "en": "Connected",
+    "files": [
+      "app/src/activities.rs",
+      "core/src/shown_as.rs"
+    ]
+  },
+  "d2ec5265": {
+    "en": "How often it measures when closed",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "d2f13e85": {
+    "en": "Nothing changes by itself",
+    "files": [
+      "app/src/activities.rs"
+    ]
+  },
+  "d30eb606": {
+    "en": "Cut where it doesn't fit",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "d39e34bc": {
+    "en": "Custom…",
+    "files": [
+      "core/src/todo.rs"
+    ]
+  },
+  "d3d367e1": {
+    "en": "Starts on its own",
+    "files": [
+      "app/src/settings_window/sections/phases.rs"
+    ]
+  },
+  "d41d1834": {
+    "en": "Device batteries",
+    "files": [
+      "core/src/running.rs"
+    ]
+  },
+  "d4d54841": {
+    "en": "Takes memory: up to 8 MB of text in all",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "d558545e": {
+    "en": "Wheel on the closed notch",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "d55c9eb2": {
+    "en": "Anything password managers mark as private never enters the history, and nothing leaves your PC.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "d59943bf": {
+    "en": "Done",
+    "files": [
+      "app/src/activities.rs",
+      "app/src/pages/shelf.rs"
+    ]
+  },
+  "d5b2588e": {
+    "en": "Save",
+    "files": [
+      "app/src/settings_window/sections/rules.rs",
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "d5f86816": {
+    "en": "Add",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "d72d89c5": {
+    "en": "Send the invoice",
+    "files": [
+      "app/src/settings_window/sections/news.rs"
+    ]
+  },
+  "d73bcee8": {
+    "en": "HUD",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "d75fcd7c": {
+    "en": "Shape",
+    "files": [
+      "core/src/settings_schema.rs",
+      "core/src/welcome.rs"
+    ]
+  },
+  "d7936cf2": {
+    "en": "Choose a style other than Rusty Files to save it",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "d7ae06bc": {
+    "en": "Keyboard language",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "d7e0dd54": {
+    "en": "Turn off Do not disturb",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "d85429cb": {
+    "en": "Last run: {time}",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "d8bca626": {
+    "en": "Brightness: length",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "d8dfb5fd": {
+    "en": "weekend weekdays work repeat tasks",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "d8f5cdf0": {
+    "en": "Change it in Settings",
+    "files": [
+      "app/src/activities.rs"
+    ]
+  },
+  "d93b2148": {
+    "en": "Open Desktops",
+    "files": [
+      "core/src/actions.rs"
+    ]
+  },
+  "d95b9f05": {
+    "en": "Reads the battery of your devices",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "d9859b73": {
+    "en": "In full screen",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "d9891c14": {
+    "en": "When the pointer leaves it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "d9bd948b": {
+    "en": "Add an amount of water",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "da3671e9": {
+    "en": "Liquid · Edge rainbow",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "da7bff1d": {
+    "en": "Water page",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "da8326d0": {
+    "en": "Frosted · Mode",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "da847ed1": {
+    "en": "{keys} · {value} · Default: {serie}",
+    "files": [
+      "core/src/settings_edit.rs"
+    ]
+  },
+  "dac2b296": {
+    "en": "Desktops",
+    "files": [
+      "app/src/pages/mod.rs",
+      "core/src/news.rs",
+      "core/src/running.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "dae5d0ca": {
+    "en": "Frosted · Edge highlight",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "db31fb4e": {
+    "en": "Measures",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "db733ad2": {
+    "en": "automation when then trigger schedule reminder open program",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "dbb5263a": {
+    "en": "Turn it on",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "dc6b65a4": {
+    "en": "Takes memory",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "dcf61727": {
+    "en": "1.5 min",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "dd5b2c04": {
+    "en": "Change song",
+    "files": [
+      "core/src/actions.rs"
+    ]
+  },
+  "dd75999d": {
+    "en": "The rules couldn't be saved.",
+    "files": [
+      "app/src/app/rules_run.rs"
+    ]
+  },
+  "dda0e7de": {
+    "en": "Start or pause the Pomodoro",
+    "files": [
+      "core/src/actions.rs",
+      "core/src/rules.rs"
+    ]
+  },
+  "ddc2dafb": {
+    "en": "The main one",
+    "files": [
+      "core/src/settings_edit.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "dddeb06b": {
+    "en": "Choose Custom to set it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ddfc9f41": {
+    "en": "Backup",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "de1af721": {
+    "en": "Appearance",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "de1cb348": {
+    "en": "Open Devices",
+    "files": [
+      "core/src/actions.rs"
+    ]
+  },
+  "de2d99aa": {
+    "en": "The other formats follow it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "de2d9d0a": {
+    "en": "Year, month, day",
+    "files": [
+      "core/src/format_prefs.rs"
+    ]
+  },
+  "de7ed203": {
+    "en": "Characters per copied text",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "dec4d273": {
+    "en": "Takes memory: up to 4 MB of text",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "dec95ada": {
+    "en": "Watches for full screen",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "ded80a79": {
+    "en": "Charger: length",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "dedbad38": {
+    "en": "Write the text of the notice.",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "dee45b67": {
+    "en": "Liquid · Edge highlight",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "def938ff": {
+    "en": "High",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "df58e724": {
+    "en": "Click an empty part of the notch to close it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "df59a6f2": {
+    "en": "arabic persian numerals",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "dfa6827d": {
+    "en": "How long they last",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "dffe8bdc": {
+    "en": "Cups (240 ml)",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e039167c": {
+    "en": "Back",
+    "files": [
+      "app/src/pages/planner.rs",
+      "app/src/settings_window/sections/guide.rs"
+    ]
+  },
+  "e03bf43a": {
+    "en": "Hours",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "e0afd607": {
+    "en": "Synced lyrics on the Music page",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e0c5b264": {
+    "en": "Full screen ends",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "e1182aaa": {
+    "en": "Quiet hours",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e1935aa4": {
+    "en": "Show the page on the notch",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e1fdd766": {
+    "en": "Open the notch",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e212fe12": {
+    "en": "Watches the Internet connection",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "e2540feb": {
+    "en": "Show on",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e261807c": {
+    "en": "Compact",
+    "files": [
+      "core/src/closed_layout.rs"
+    ]
+  },
+  "e283928f": {
+    "en": "Open {what}",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "e2863ad1": {
+    "en": "With a number",
+    "files": [
+      "core/src/format_prefs.rs"
+    ]
+  },
+  "e287a9a2": {
+    "en": "Xbox controller",
+    "files": [
+      "app/src/services/gamepad.rs"
+    ]
+  },
+  "e2dca69b": {
+    "en": "Save this skin",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "e30c5f41": {
+    "en": "Devices page",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "e3585c65": {
+    "en": "Turn on the warning to choose it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e36e2be9": {
+    "en": "Today's tasks and the Pomodoro, when there are any, without the mascot",
+    "files": [
+      "core/src/profiles.rs"
+    ]
+  },
+  "e3b2cb7e": {
+    "en": "Settings",
+    "files": [
+      "app/src/settings_window/mod.rs"
+    ]
+  },
+  "e3d5def0": {
+    "en": "Only on these days",
+    "files": [
+      "app/src/settings_window/sections/counters.rs",
+      "app/src/settings_window/sections/rules.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e423533a": {
+    "en": "Opening delay",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e4575ab1": {
+    "en": "Click a day in the calendar to end it there",
+    "files": [
+      "app/src/pages/planner.rs"
+    ]
+  },
+  "e462d7cc": {
+    "en": "Pomodoro",
+    "files": [
+      "app/src/pages/mod.rs",
+      "core/src/closed_layout.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e4a6a265": {
+    "en": "Not imported: the file isn't a Notchi skin.",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "e4c4335c": {
+    "en": "A single click then waits a moment to tell them apart",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e51b97ed": {
+    "en": "Volume",
+    "files": [
+      "core/src/actions.rs",
+      "core/src/running.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e54a7fc3": {
+    "en": "Every time",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e54bc2cc": {
+    "en": "Sure? Press again",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "e552dd7c": {
+    "en": "Finish",
+    "files": [
+      "app/src/settings_window/sections/guide.rs"
+    ]
+  },
+  "e6022e19": {
+    "en": "Turn on Quiet hours to choose it",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e60f95b6": {
+    "en": "Reminders",
+    "files": [
+      "app/src/settings_window/sections/counters.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e62121ff": {
+    "en": "Your own list of phases, each with its name, time, color and sound",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e668f84a": {
+    "en": "The colours, the shape and the glass of now",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "e6c58fd4": {
+    "en": "Repeat a task on certain days, with several alerts and tags. And count coffees, breaks or steps, each with its goal and reminders.",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "e7020996": {
+    "en": "Choose what the rule opens",
+    "files": [
+      "app/src/file_dialog.rs"
+    ]
+  },
+  "e71c2e51": {
+    "en": "Smart: what's playing, the running Pomodoro or the overdue tasks",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e7448682": {
+    "en": "Turn a page or feature on or off",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "e758ff2a": {
+    "en": "tour guide first steps tutorial start",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e7899c7b": {
+    "ctx": "colour",
+    "en": "Pink",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "e794c5a8": {
+    "en": "Restless",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e7cd4b49": {
+    "en": "Saturday to Thursday",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e7e536a2": {
+    "en": "Nothing copied yet",
+    "files": [
+      "app/src/pages/clipboard.rs"
+    ]
+  },
+  "e8444fb5": {
+    "en": "Notchi isn't open.",
+    "files": [
+      "app/src/command.rs"
+    ]
+  },
+  "e84eac59": {
+    "en": "startup boot login",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e923c5cd": {
+    "en": "Version",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e92b83ea": {
+    "en": "Below 20% unplugged, or full while charging",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e98b2637": {
+    "en": "Date order",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ea047e0b": {
+    "en": "translate english spanish",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ea514804": {
+    "en": "Click a display to add or remove its notch. At least one always stays.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ea6c551c": {
+    "en": "What it shows",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ea91ed62": {
+    "en": "At a time",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "eab3f996": {
+    "en": "Full list on GitHub",
+    "files": [
+      "app/src/settings_window/sections/guide.rs"
+    ]
+  },
+  "eab9b65b": {
+    "en": "Screenshots, recordings and video calls don't show it",
+    "files": [
+      "app/src/settings_window/sections/special.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "eac68d3f": {
+    "en": "Volume: length",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "eaf39491": {
+    "en": "There are no rules yet.",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "eb18ee31": {
+    "files": [
+      "core/src/cliphist.rs"
+    ],
+    "one": "{n} copied",
+    "other": "{n} copied"
+  },
+  "eb6e826e": {
+    "en": "Automatic",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs",
+      "core/src/closed_layout.rs",
+      "core/src/players.rs",
+      "core/src/resource_prefs.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "eb782e11": {
+    "en": "It's time",
+    "files": [
+      "core/src/todo.rs"
+    ]
+  },
+  "eba1aa1d": {
+    "en": "The charger is unplugged",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "ebd1a4ff": {
+    "en": "Go back to your look",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "ebfcd506": {
+    "en": "Tags",
+    "files": [
+      "app/src/pages/planner.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ec094716": {
+    "en": "Islamic (Umm al-Qura)",
+    "files": [
+      "core/src/format_prefs.rs"
+    ]
+  },
+  "ec6caf87": {
+    "ctx": "view",
+    "en": "Rings",
+    "files": [
+      "core/src/resources.rs"
+    ]
+  },
+  "ecbcc963": {
+    "en": "Short",
+    "files": [
+      "core/src/notify.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ed182635": {
+    "en": "Focus",
+    "files": [
+      "core/src/pomodoro.rs",
+      "core/src/settings_schema.rs",
+      "core/src/shown_as.rs"
+    ]
+  },
+  "ed2b5693": {
+    "en": "Maximum items",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ed4bdda6": {
+    "en": "Day of a new task",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ed7703b5": {
+    "en": "Task alerts",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "ed8f1c88": {
+    "en": "Page",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "edaba6b4": {
+    "en": "Week number",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "edbaf73c": {
+    "en": "Custom length",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ede817f0": {
+    "en": "List for new tasks",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "edf6e1a3": {
+    "en": "Click the cover or the title and its app comes to the front. If it plays in another browser tab, Notchi goes to that tab too.",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
+  "edf72a97": {
+    "en": "Right",
+    "files": [
+      "core/src/closed_layout.rs"
+    ]
+  },
+  "ee22b9aa": {
+    "en": "Stand up and stretch for a moment",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "ee694199": {
+    "en": "Downloaded program not opened: unblock it in its Properties.",
+    "files": [
+      "app/src/app/rules_run.rs"
+    ]
+  },
+  "eee0cc1b": {
+    "en": "Hide in screenshots",
+    "files": [
+      "app/src/settings_window/sections/special.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ef02bb24": {
+    "en": "This rule opens something on your PC. Read it before turning it on.",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "ef1f3ace": {
+    "files": [
+      "app/src/pages/planner.rs"
+    ],
+    "one": "{n} alert",
+    "other": "{n} alerts"
+  },
+  "ef499fc4": {
+    "en": "metric ounces liters litres water ml oz imperial measure",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ef6a7445": {
+    "en": "Notch display",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ef6fc53a": {
+    "ctx": "installer",
+    "en": "Also delete your Notchi settings and data (tasks, Shelf, water)?",
+    "files": [
+      "core/src/first_run.rs"
+    ]
+  },
+  "efaaa6a9": {
+    "en": "Closed notch",
+    "files": [
+      "app/src/settings_window/sections/special.rs",
+      "core/src/settings_schema.rs",
+      "core/src/shown_as.rs"
+    ]
+  },
+  "efd46918": {
+    "ctx": "priority",
+    "en": "Medium",
+    "files": [
+      "core/src/todo.rs"
+    ]
+  },
+  "effd30a5": {
+    "en": "No windows",
+    "files": [
+      "app/src/pages/desktops.rs"
+    ]
+  },
+  "f01fd41f": {
+    "en": "Day",
+    "files": [
+      "app/src/pages/planner.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "f0430b85": {
+    "en": "sort priority tag",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "f0df079d": {
+    "en": "The rules file is from a newer Notchi, so no rule runs.",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "f14db3fa": {
+    "en": "Islamic (Hijri)",
+    "files": [
+      "core/src/format_prefs.rs"
+    ]
+  },
+  "f21ed50b": {
+    "en": "With more than one size, the page shows a button for each",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "f2c64710": {
+    "en": "Screen break",
+    "files": [
+      "core/src/pomodoro.rs"
+    ]
+  },
+  "f331de5e": {
+    "en": "Devices",
+    "files": [
+      "app/src/pages/mod.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "f34a9f21": {
+    "en": "Pages",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "f3d75dab": {
+    "en": "Time with seconds",
+    "files": [
+      "core/src/closed_layout.rs"
+    ]
+  },
+  "f40fe4a1": {
+    "en": "Closing delay",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "f410310f": {
+    "en": "Back online",
+    "files": [
+      "app/src/activities.rs",
+      "core/src/shown_as.rs"
+    ]
+  },
+  "f435a1bb": {
+    "ctx": "colour",
+    "en": "Mint",
+    "files": [
+      "core/src/skin.rs"
+    ]
+  },
+  "f57da7e3": {
+    "en": "Click a display to put the notch on it.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "f5977c0f": {
+    "en": "The charger is plugged in",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "f5b1cc6b": {
+    "en": "Profile: {name}",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "f5b5eacd": {
+    "en": "Transparency",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs"
+    ]
+  },
+  "f5c6fd9d": {
+    "en": "Digits",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "f60d533a": {
+    "en": "Caps Lock on",
+    "files": [
+      "app/src/activities.rs",
+      "core/src/shown_as.rs"
+    ]
+  },
+  "f64faf32": {
+    "en": "If the notch isn't hidden from captures, Frosted and Liquid look like Smoked: the glass has to copy what's behind it without copying itself.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "f69db270": {
+    "en": "Every day",
+    "files": [
+      "core/src/rules.rs",
+      "core/src/todo.rs"
+    ]
+  },
+  "f6ab8051": {
+    "en": "Turn on",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "f6dbf98f": {
+    "en": "{focus}/{short}/{long} min",
+    "files": [
+      "core/src/pomodoro.rs"
+    ]
+  },
+  "f77c04fc": {
+    "en": "Mascot",
+    "files": [
+      "app/src/tray.rs",
+      "core/src/rules.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "f78caafb": {
+    "en": "Double-click on the closed notch",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "f7d7a850": {
+    "en": "Battery below {percent}",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "f82a3ab3": {
+    "en": "preset ISO 8601 windows",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "f83fdd2f": {
+    "en": "Drink",
+    "files": [
+      "app/src/pages/water.rs",
+      "core/src/actions.rs",
+      "core/src/rules.rs"
+    ]
+  },
+  "f91bbce7": {
+    "en": "Scroll long titles",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "f94522bf": {
+    "en": "Clear the history",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "f97db064": {
+    "en": "A page of its own",
+    "files": [
+      "app/src/settings_window/sections/counters.rs"
+    ]
+  },
+  "f9c623dc": {
+    "en": "Search settings",
+    "files": [
+      "app/src/settings_window/mod.rs"
+    ]
+  },
+  "f9dd501a": {
+    "en": "Copy the list to a script or a shortcut",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "fa035d31": {
+    "en": "Imported “{name}”: it's in My skins.",
+    "files": [
+      "app/src/app.rs"
+    ]
+  },
+  "fa12aecc": {
+    "en": "Welcome already seen",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "fa5cfe40": {
+    "en": "A device runs low on battery",
+    "files": [
+      "core/src/rules.rs"
+    ]
+  },
+  "fa78d4cf": {
+    "en": "Do not disturb while focusing",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "fa8b8c88": {
+    "en": "Disk space",
+    "files": [
+      "core/src/closed_layout.rs",
+      "core/src/resources.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "fa8ea48e": {
+    "en": "{n} of {total}",
+    "files": [
+      "app/src/settings_window/sections/guide.rs",
+      "core/src/closed_formats.rs",
+      "core/src/resources.rs",
+      "core/src/shown_as.rs"
+    ]
+  },
+  "fac65e5f": {
+    "en": "Display {n}",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "fb118c2e": {
+    "en": "Make it yours in a minute",
+    "files": [
+      "app/src/activities.rs"
+    ]
+  },
+  "fb3d5701": {
+    "en": "Long blocks",
+    "files": [
+      "core/src/pomodoro.rs"
+    ]
+  },
+  "fb60c3ac": {
+    "en": "Border opacity",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "fb6c22a5": {
+    "en": "Accessibility",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "fbcc525c": {
+    "en": "The song and the equalizer while something plays, and a notice for each song",
+    "files": [
+      "core/src/profiles.rs"
+    ]
+  },
+  "fbe75df7": {
+    "en": "Where it goes",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "fc1591e2": {
+    "en": "Reset all settings",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "fc165684": {
+    "en": "Breaks start on their own",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "fc840ea4": {
+    "en": "KB MB GB KiB MiB",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "fc98459b": {
+    "en": "Previous song",
+    "files": [
+      "core/src/actions.rs",
+      "core/src/rules.rs"
+    ]
+  },
+  "fca4306e": {
+    "en": "Work",
+    "files": [
+      "app/src/settings_window/sections/news.rs",
+      "core/src/pomodoro.rs"
+    ]
+  },
+  "fcab8728": {
+    "en": "Skip",
+    "files": [
+      "app/src/settings_window/sections/guide.rs"
+    ]
+  },
+  "fccb53b6": {
+    "en": "Every",
+    "files": [
+      "app/src/settings_window/sections/counters.rs",
+      "app/src/settings_window/sections/rules.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "fce68ee9": {
+    "en": "Only between two times",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "fcec7c35": {
+    "en": "Cancel",
+    "files": [
+      "app/src/settings_window/sections/rules.rs"
+    ]
+  },
+  "fd628618": {
+    "en": "Remove all…",
+    "files": [
+      "app/src/settings_window/sections/special.rs"
+    ]
+  },
+  "fe1622ce": {
+    "files": [
+      "core/src/todo.rs"
+    ],
+    "one": "{n} week before",
+    "other": "{n} weeks before"
+  },
+  "fe3b3655": {
+    "en": "What came in older versions is on GitHub.",
+    "files": [
+      "app/src/settings_window/sections/news.rs"
+    ]
+  },
+  "fed06b55": {
+    "files": [
+      "core/src/settings_edit.rs"
+    ],
+    "one": "{n} saved",
+    "other": "{n} saved"
+  },
+  "ff538523": {
+    "en": "Clipboard history",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ff8a3e28": {
+    "en": "With music",
+    "files": [
+      "app/src/settings_window/sections/special.rs",
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ff90661c": {
+    "en": "Save clipboard history",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "ffffc11d": {
+    "en": "Light",
+    "files": [
+      "app/src/settings_window/sections/glass_controls.rs",
+      "app/src/settings_window/sections/styles.rs",
+      "core/src/settings_edit.rs",
+      "core/src/settings_schema.rs"
+    ]
+  }
+}

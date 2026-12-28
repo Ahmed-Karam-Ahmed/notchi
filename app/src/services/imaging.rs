@@ -6,33 +6,14 @@
 //! ayudantes de WIC de aquí.
 
 use crate::gfx::{Image, ImageData};
+use crate::sys::ComInit;
 use windows::core::{Interface, Result as WinResult};
 use windows::Win32::Foundation::{E_FAIL, E_INVALIDARG};
 use windows::Win32::Graphics::Imaging::*;
-use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER, COINIT, COINIT_MULTITHREADED};
+use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 
 /// Decodificación más grande que se produce (contra valores absurdos de `max_px`).
 const MAX_DECODE_PX: u32 = 4096;
-
-/// `CoInitializeEx` equilibrado para el hilo actual. Un hilo que ya vive en
-/// el otro tipo de apartamento (`RPC_E_CHANGED_MODE`) puede usar COM igual,
-/// así que no es un error; solo hay que no desinicializarlo.
-pub(crate) struct ComInit(bool);
-
-impl ComInit {
-    pub(crate) fn new(flags: COINIT) -> Self {
-        let hr = unsafe { CoInitializeEx(None, flags) };
-        ComInit(hr.is_ok())
-    }
-}
-
-impl Drop for ComInit {
-    fn drop(&mut self) {
-        if self.0 {
-            unsafe { CoUninitialize() };
-        }
-    }
-}
 
 pub(crate) fn wic_factory() -> WinResult<IWICImagingFactory> {
     unsafe { CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER) }
@@ -48,7 +29,7 @@ pub fn decode_art(bytes: &[u8], side_px: u32) -> Result<Image, String> {
     if u32::try_from(bytes.len()).is_err() {
         return Err("image data too large".into());
     }
-    let _com = ComInit::new(COINIT_MULTITHREADED);
+    let _com = ComInit::mta();
     let factory = wic_factory().map_err(|e| format!("WIC unavailable: {e}"))?;
     unsafe { decode_with(&factory, bytes, side_px) }.map_err(|e| format!("image decode failed: {e}"))
 }
@@ -62,6 +43,10 @@ unsafe fn decode_with(factory: &IWICImagingFactory, bytes: &[u8], side_px: u32) 
     let frame = decoder.GetFrame(0)?;
     let source: IWICBitmapSource = frame.cast()?;
     let (w, h) = source_size(&source)?;
+    // Un PNG de pocos KB puede tener cientos de millones de píxeles.
+    if notchi_core::album_art::too_many_pixels(w, h) {
+        return Err(windows::core::Error::new(E_FAIL, format!("too many pixels, {w}x{h}")));
+    }
     let max_px = notchi_core::music_layout::art_limit(w, h, side_px);
     let limit = if max_px == 0 { MAX_DECODE_PX } else { max_px.min(MAX_DECODE_PX) };
     let (tw, th) = fit_within(w, h, limit);
@@ -215,6 +200,29 @@ mod tests {
         b
     }
 
+    /// Un BMP en negro de `w`×`h` a 1 bit: muchos píxeles en poco sitio.
+    fn one_bit_bmp(w: u32, h: u32) -> Vec<u8> {
+        let size = w.div_ceil(32) * 4 * h;
+        let mut b = b"BM".to_vec();
+        for v in [62 + size, 0, 62, 40, w, h] {
+            b.extend_from_slice(&v.to_le_bytes());
+        }
+        b.extend_from_slice(&[1, 0, 1, 0]);
+        for v in [0, size, 2835, 2835, 2, 0, 0, 0x00FF_FFFF] {
+            b.extend_from_slice(&v.to_le_bytes());
+        }
+        b.resize((62 + size) as usize, 0);
+        b
+    }
+
+    #[test]
+    fn an_image_with_too_many_pixels_is_no_cover() {
+        // La misma imagen por debajo del tope sí sale: el fallo es el tamaño.
+        assert!(decode_art(&one_bit_bmp(640, 640), 62).is_ok());
+        let e = decode_art(&one_bit_bmp(4100, 4100), 62).unwrap_err();
+        assert!(e.contains("4100x4100"), "{e}");
+    }
+
     #[test]
     fn a_video_thumbnail_keeps_its_height() {
         // La de una canción, como hasta ahora; la de un vídeo, más ancha.
@@ -222,6 +230,21 @@ mod tests {
         assert_eq!(size(gray_bmp(300, 300)), (62, 62));
         assert_eq!(size(gray_bmp(480, 270)), (110, 62));
         assert_eq!(size(gray_bmp(30, 20)), (30, 20), "nunca amplía");
+    }
+
+    #[test]
+    fn covers_in_the_formats_players_use() {
+        // Con lo que trae Windows. Las de WebP y HEIF usan códecs que Windows
+        // instala aparte: sin ellos dan error, y WebP no se comprueba aquí.
+        for (name, bytes) in [
+            ("PNG", &include_bytes!("test_art/rgba.png")[..]),
+            ("PNG de 16 bits", include_bytes!("test_art/gray16.png")),
+            ("JPEG progresivo", include_bytes!("test_art/progressive.jpg")),
+            ("JPEG en CMYK", include_bytes!("test_art/cmyk.jpg")),
+        ] {
+            let img = decode_art(bytes, 160).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert_eq!((img.width, img.height), (16, 16), "{name}");
+        }
     }
 
     #[test]

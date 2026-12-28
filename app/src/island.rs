@@ -1,6 +1,5 @@
 //! Geometría del notch y su animación con muelles.
 // Lo que aún no se usa lo usarán los planes siguientes (Música, Shelf, ajustes).
-#![allow(dead_code)]
 
 use notchi_core::geom::Rect;
 use notchi_core::spring::Spring;
@@ -60,6 +59,9 @@ pub struct Island {
     /// Si está puesto, el contenido aparece cuando `now` pasa este instante.
     fade_in_at: Option<f64>,
     target: Geom,
+    /// "Reducir el movimiento" (D181): los muelles del contorno, críticos
+    /// (sin rebote), y sin "tragar".
+    calm: bool,
 }
 
 impl Island {
@@ -71,7 +73,13 @@ impl Island {
             content: Spring::new(1.0, CONTENT.0, CONTENT.1),
             fade_in_at: None,
             target: g,
+            calm: false,
         }
+    }
+
+    /// Con el movimiento reducido o no; vale desde el próximo objetivo.
+    pub fn set_calm(&mut self, calm: bool) {
+        self.calm = calm;
     }
 
     pub fn target(&self) -> Geom {
@@ -98,7 +106,11 @@ impl Island {
     fn tune(&mut self) -> bool {
         let g = self.target;
         let growing = g.w * g.h > self.w.value * self.h.value;
-        let (tw, th) = if growing { (GROW_W, GROW_H) } else { (SHRINK_W, SHRINK_H) };
+        let (tw, th) = match (self.calm, growing) {
+            (true, _) => (RADIUS, RADIUS),
+            (false, true) => (GROW_W, GROW_H),
+            (false, false) => (SHRINK_W, SHRINK_H),
+        };
         self.w.retune(tw.0, tw.1);
         self.h.retune(th.0, th.1);
         self.r.retune(RADIUS.0, RADIUS.1);
@@ -147,6 +159,9 @@ impl Island {
 
     /// El contorno cede un poco y rebota, al soltar algo en el Shelf (D83).
     pub fn gulp(&mut self) {
+        if self.calm {
+            return;
+        }
         self.w.kick(GULP_KICK.0);
         self.h.kick(GULP_KICK.1);
     }
@@ -262,6 +277,24 @@ mod tests {
             assert!(least >= CLOSED.w - 2.0, "squashed to {least}");
             assert_eq!(i.current(), CLOSED);
         }
+    }
+
+    #[test]
+    fn reduced_motion_never_overshoots_nor_gulps() {
+        let mut i = Island::new(CLOSED);
+        i.set_calm(true);
+        i.set_target(PAGE, 0.0, true);
+        let (mut w_peak, mut h_peak): (f32, f32) = (0.0, 0.0);
+        let t = run(&mut i, 60.0, 2.0, |i| {
+            w_peak = w_peak.max(i.current().w);
+            h_peak = h_peak.max(i.current().h);
+        });
+        assert!(t < 1.0, "se asienta en {t:.2} s");
+        assert!(w_peak <= PAGE.w + 0.01 && h_peak <= PAGE.h + 0.01, "{w_peak} {h_peak}");
+        assert_eq!(i.content_alpha(), 1.0, "el fundido se queda");
+        i.gulp();
+        i.step(1.0 / 60.0, 2.0);
+        assert_eq!(i.current(), PAGE);
     }
 
     #[test]

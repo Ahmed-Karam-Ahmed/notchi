@@ -11,7 +11,9 @@
 //! énfasis de Windows (`Explorer\Accent\AccentPalette`). En oscuro usa el tono
 //! claro (`light2`) y en claro el oscuro (`dark1`), como su paleta.
 
-use crate::geom::{palette, Color};
+#[cfg(test)]
+use crate::geom::palette;
+use crate::geom::Color;
 use crate::glass_prefs::{GlassMode, GlassPrefs, BLUR, LENS, SATURATION, SEE_THROUGH};
 use crate::settings::Style;
 use crate::settings_theme::SettingsColors;
@@ -251,6 +253,7 @@ pub fn glass_mode(dark: bool) -> GlassMode {
 /// `c` con el énfasis en lugar del azul de Notchi (`palette::BLUE`), con su
 /// mismo alfa. Los demás colores no cambian: el verde, el rojo, los de las
 /// páginas tienen significado propio.
+#[cfg(test)]
 pub fn with_accent(c: Color, accent: Color) -> Color {
     let b = palette::BLUE;
     if c.r == b.r && c.g == b.g && c.b == b.b {

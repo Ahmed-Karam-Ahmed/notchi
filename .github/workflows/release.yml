@@ -12,6 +12,9 @@ on:
 permissions:
   contents: read
 
+# En un `run:` no se escribe ningún valor de GitHub: se pega en el guion antes de
+# leerlo, y una etiqueta con `$(…)` se ejecutaría. Va en `env:` y se lee como
+# `$env:…` (D520); lo comprueba core/tests/workflows.rs.
 jobs:
   build:
     runs-on: windows-latest
@@ -28,9 +31,21 @@ jobs:
           rustup default stable
       - name: La etiqueta es la versión de Cargo.toml
         shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
           $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
-          if ("v$v" -ne "${{ github.ref_name }}") { throw "La etiqueta ${{ github.ref_name }} no es v$v" }
+          if ("v$v" -ne $env:TAG) { throw "La etiqueta $env:TAG no es v$v" }
+      # Lo que lee quien pulsa "Lista completa en GitHub" en las novedades. Que
+      # la versión tenga sus novedades dentro de la app, o esté declarada sin
+      # ellas, lo comprueba `cargo test` (core::news).
+      - name: La versión lleva sus notas
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $f = ".github/release-notes/$($env:TAG.TrimStart('v')).md"
+          if (-not (Test-Path $f) -or -not (Get-Content $f -Raw).Trim()) { throw "Faltan las notas de la versión: $f" }
       - name: Tests
         if: matrix.target == 'x86_64-pc-windows-msvc'
         run: cargo test --workspace --locked
@@ -38,7 +53,9 @@ jobs:
         run: cargo build -p notchi --release --locked --target ${{ matrix.target }}
       - name: Zip
         shell: pwsh
-        run: ./tools/package_addon.ps1 -Repo "${{ github.repository }}" -Target ${{ matrix.target }} -NoBuild
+        env:
+          REPO: ${{ github.repository }}
+        run: ./tools/package_addon.ps1 -Repo $env:REPO -Target ${{ matrix.target }} -NoBuild
       - uses: actions/upload-artifact@v4
         with:
           name: zip-${{ matrix.target }}
@@ -60,15 +77,21 @@ jobs:
       # Solo escribe la entrada y el icono: los zips son los del paso anterior.
       - name: Entrada para addons.json
         shell: pwsh
+        env:
+          REPO: ${{ github.repository }}
         run: |
-          ./tools/package_addon.ps1 -Repo "${{ github.repository }}" -EntryOnly
+          ./tools/package_addon.ps1 -Repo $env:REPO -EntryOnly
           Get-ChildItem dist\notchi-*.zip | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content dist\SHA256SUMS.txt
           Get-Content dist\addons-entry.json
       - name: Publicar la release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
         run: |
-          $v = "${{ github.ref_name }}".TrimStart('v')
-          gh release create "${{ github.ref_name }}" --title "Notchi $v" --notes "Compilado por este CI desde ${{ github.ref_name }} (${{ github.sha }})." `
+          $v = $env:TAG.TrimStart('v')
+          $notes = (Get-Content ".github/release-notes/$v.md" -Raw).TrimEnd()
+          "$notes`n`n---`n`nCompilado por este CI desde $env:TAG ($env:COMMIT)." | Set-Content -Encoding utf8 notes.md
+          gh release create $env:TAG --title "Notchi $v" --notes-file notes.md `
             "dist/notchi-$v-x64.zip" "dist/notchi-$v-arm64.zip" dist/notchi-256.png dist/addons-entry.json dist/SHA256SUMS.txt

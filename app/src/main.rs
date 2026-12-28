@@ -13,12 +13,18 @@ mod activities;
 mod addon;
 mod app;
 mod autostart;
+mod browser_tab;
+mod calendars;
 mod clock;
+mod command;
 mod commands;
 mod dragdrop;
 mod events;
+mod file_dialog;
+mod focus;
 mod gfx;
 mod glass;
+mod gpu;
 #[cfg(test)]
 mod i18n_guard;
 mod icons;
@@ -26,13 +32,21 @@ mod island;
 mod language;
 mod mascot;
 mod pages;
+#[cfg(test)]
+mod paint_bench;
 mod paths;
+#[cfg(test)]
+mod planner_cost_tests;
+mod rules;
+mod rusty;
 mod saver;
 mod services;
 mod settings_window;
 mod shell;
 mod sim;
+mod skins;
 mod state;
+mod sys;
 mod tray;
 mod ui;
 mod window;
@@ -49,15 +63,28 @@ fn main() {
 }
 
 fn entry() -> i32 {
+    // `--do` y `--list-actions` (D186): ni registro, ni migración, ni una
+    // segunda instancia; solo hablan con la que está abierta.
+    let args = command::lossy(std::env::args_os());
+    if let Some(code) = command::run(&args) {
+        return code;
+    }
     // Antes del log: las carpetas de StaBar pasan a ser las de Notchi (D115).
     let moved = paths::migrate_from_stabar();
+    // Y la hora de una instancia de prueba, que fecha ya la primera línea.
+    let simulated = clock::simulate();
     plog::init(paths::log_path());
     for m in &moved {
         pinfo!("rename: {m}");
     }
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args = args.get(1..).unwrap_or_default().to_vec();
     pinfo!("Notchi {} starting (args: {:?})", env!("CARGO_PKG_VERSION"), args);
+    if let Some(m) = simulated {
+        pinfo!("{m}");
+    }
     addon::remember_launch(&args);
+    // Antes de leer los ajustes: de serie se sigue a Rusty Files (D388).
+    notchi_core::addon::set_running(addon::layout().is_addon());
     std::panic::set_hook(Box::new(|info| {
         perror!("panic: {info}");
     }));
@@ -77,9 +104,16 @@ fn entry() -> i32 {
     // le manda la orden de los argumentos (Abrir abre Ajustes; una versión
     // más nueva la releva; D141).
     let mutex = unsafe { CreateMutexW(None, true, w!("Local\\Notchi.Island")) };
+    let mut takeover = false;
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
         let remote = notchi_core::addon::Remote::from_args(&args);
         let leaving = addon::signal_running(remote);
+        // `--settings=<sección>`: la sección va en una segunda orden (D166).
+        if remote == notchi_core::addon::Remote::Settings && leaving == Some(false) {
+            if let Some(code) = notchi_core::addon::settings_request(&args).and_then(notchi_core::addon::section_code) {
+                addon::signal_section(code);
+            }
+        }
         let takes_over = leaving == Some(true) && remote != notchi_core::addon::Remote::Quit;
         let ours = takes_over && mutex.as_ref().is_ok_and(|m| addon::wait_for_mutex(*m, 8000));
         if !ours {
@@ -87,6 +121,7 @@ fn entry() -> i32 {
             return 0;
         }
         pinfo!("took over from an older version");
+        takeover = true;
     } else if notchi_core::addon::Remote::from_args(&args) == notchi_core::addon::Remote::Quit {
         pinfo!("--quit with nothing running; exiting");
         return 0;
@@ -96,7 +131,10 @@ fn entry() -> i32 {
         perror!("OleInitialize failed: {e}");
         return 2;
     }
-    let code = app::main_entry();
+    if !sys::keep_mta() {
+        pwarn!("COM: the multithreaded apartment could not be kept alive");
+    }
+    let code = app::main_entry(takeover);
     unsafe { OleUninitialize() };
     pinfo!("Notchi exiting with code {code}");
     code

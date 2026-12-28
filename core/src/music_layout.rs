@@ -30,6 +30,8 @@ pub const VIDEO_TEXT_X: f32 = 144.0;
 pub const SKIP_S: f64 = 10.0;
 /// Margen derecho del tiempo restante.
 const RIGHT_MARGIN: f32 = 25.0;
+/// Entre la barra y el tiempo del final.
+const TIME_GAP: f32 = 6.0;
 /// En modo Letras, el separador vertical y donde empieza la columna de letra.
 pub const LYRICS_SPLIT_X: f32 = 252.0;
 pub const LYRICS_COLUMN: Rect = Rect::new(264.0, 16.0, 234.0, 108.0);
@@ -82,11 +84,13 @@ pub fn layout(body: Rect, lyrics_mode: bool) -> Layout {
     let times_y = y0 + BAR_Y - 10.0;
     Layout {
         art: Rect::new(x0 + 22.0, y0 + 12.0, ART, ART),
-        title: Rect::new(x0 + text_x, y0 + 37.0, right - text_x, 20.0),
-        artist: Rect::new(x0 + text_x, y0 + 53.0, right - text_x, 20.0),
+        // Sus centros, a 20 dp: entre la tinta de un signo que baja (persa,
+        // hindi) y la de uno que sube (bengalí) quedan 2 dp (D248).
+        title: Rect::new(x0 + text_x, y0 + 35.0, right - text_x, 20.0),
+        artist: Rect::new(x0 + text_x, y0 + 56.0, right - text_x, 18.0),
         elapsed: Rect::new(x0 + 25.0, times_y, bar_x - 25.0 - 4.0, 20.0),
         bar: Rect::new(x0 + bar_x, y0 + BAR_Y - 7.0, bar_right - bar_x, 14.0),
-        remaining: Rect::new(x0 + bar_right + 6.0, times_y, right - bar_right - 6.0, 20.0),
+        remaining: Rect::new(x0 + bar_right + TIME_GAP, times_y, right - bar_right - TIME_GAP, 20.0),
         prev,
         play,
         next,
@@ -123,6 +127,32 @@ pub fn video_layout(body: Rect) -> Layout {
     }
 }
 
+/// El botón que queda debajo del deslizador del volumen y se retira mientras
+/// está desplegado.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Skip {
+    Prev,
+    Next,
+}
+
+/// Cuál es en `l`, si alguno. Con la página del revés (`mirrored`) el volumen
+/// pasa a la izquierda y los mandos se quedan como estaban: es el otro.
+pub fn under_volume(l: &Layout, mirrored: bool) -> Option<Skip> {
+    let [row, _] = playback_rows(l);
+    let v = l.volume_slider;
+    [(l.prev, Skip::Prev), (l.next, Skip::Next)].into_iter().find_map(|(b, which)| {
+        let b = if mirrored { b.mirrored(row) } else { b };
+        (b.x < v.right() && v.x < b.right()).then_some(which)
+    })
+}
+
+/// La fila de los mandos y la de la barra, enteras: cada una se endereza
+/// alrededor de su centro en una página del revés.
+pub fn playback_rows(l: &Layout) -> [Rect; 2] {
+    let row = |a: Rect, b: Rect| Rect::new(a.x, a.y, b.right() - a.x, a.h);
+    [row(l.prev, l.next), row(l.elapsed, l.remaining)]
+}
+
 /// Adónde saltar al pulsar −10 o +10, sin salirse del vídeo; None sin duración
 /// (un directo).
 pub fn skip_target(t: &Timeline, now: f64, delta_s: f64) -> Option<f64> {
@@ -148,15 +178,65 @@ pub fn fmt_times(t: &Timeline, now: f64) -> (String, String) {
     (mmss(pos), format!("-{}", mmss(t.duration_s - pos)))
 }
 
+/// Los tiempos como se hayan elegido (`Thing::SongTime`): los de [`fmt_times`]
+/// o, al final de la barra, lo que dura, los dos juntos (y ninguno delante) o
+/// ninguno.
+pub fn fmt_times_as(t: &Timeline, now: f64, how: usize) -> (String, String) {
+    let (elapsed, left) = fmt_times(t, now);
+    if how == 0 || !t.has_duration() {
+        return (elapsed, left);
+    }
+    let end = end_time(t.position_at(now), t.duration_s, how);
+    (if how == 2 { String::new() } else { elapsed }, end)
+}
+
+/// El del final, a los `pos` segundos de `total`: `"-2:10"`, `"3:33"`,
+/// `"1:23 / 3:33"` o nada.
+pub fn end_time(pos: f64, total: f64, how: usize) -> String {
+    let pos = pos.clamp(0.0, total);
+    match how {
+        0 => format!("-{}", mmss(total - pos)),
+        1 => mmss(total),
+        2 => format!("{} / {}", mmss(pos), mmss(total)),
+        _ => String::new(),
+    }
+}
+
+/// Reparte la fila de la barra entre sus tiempos: el que no sale le deja su
+/// sitio a la barra, y el del final pide `end_w`. La fila mide lo mismo.
+pub fn share_bar(l: &mut Layout, how: usize, end_w: f32) {
+    let right = l.remaining.right();
+    if how == 2 {
+        l.bar = Rect {
+            x: l.elapsed.x,
+            w: l.bar.right() - l.elapsed.x,
+            ..l.bar
+        };
+    }
+    let end = match how {
+        2 => (right - end_w - TIME_GAP).min(l.bar.right()),
+        3 => right,
+        _ => return,
+    };
+    l.bar.w = end - l.bar.x;
+    let x = (end + TIME_GAP).min(right);
+    l.remaining = Rect {
+        x,
+        w: right - x,
+        ..l.remaining
+    };
+}
+
 /// Segundos como "m:ss" o "h:mm:ss".
 pub fn mmss(secs: f64) -> String {
     let s = secs.max(0.0).floor() as u64;
     let (h, m, s) = (s / 3600, (s % 3600) / 60, s % 60);
-    if h > 0 {
+    let text = if h > 0 {
         format!("{h}:{m:02}:{s:02}")
     } else {
         format!("{m}:{s:02}")
-    }
+    };
+    crate::locale::current().digits(&text)
 }
 
 /// El volumen a pedir mientras se arrastra o al soltar el deslizador
@@ -216,8 +296,10 @@ mod tests {
         assert_eq!((l.lyrics_btn.center().x, l.lyrics_btn.center().y), (53.0, 109.0));
         assert_eq!(l.volume_btn.center().y, 109.0);
         assert_eq!(l.title.x, 100.0);
-        assert_eq!(l.title.center().y, 47.0);
-        assert_eq!(l.artist.center().y, 63.0);
+        assert_eq!(l.title.center().y, 45.0);
+        assert_eq!(l.artist.center().y, 65.0);
+        assert!(l.title.bottom() <= l.artist.y, "{l:?}");
+        assert!(l.artist.bottom() <= l.art.bottom(), "{l:?}");
         assert_eq!(l.elapsed.x, 25.0);
         // El deslizador de volumen queda a la izquierda del altavoz, en su
         // fila, sin tocar el botón siguiente.
@@ -252,6 +334,34 @@ mod tests {
         assert!(row.iter().all(|r| r.bottom() <= 120.0));
         // Sigue al origen del cuerpo, como la de música.
         assert_eq!(video_layout(Rect::new(100.0, 50.0, 420.0, 140.0)).back.x, 252.0);
+    }
+
+    #[test]
+    fn the_volume_covers_the_skip_button_of_its_side() {
+        let body = Rect::new(100.0, 0.0, 420.0, 140.0);
+        let v = video_layout(body);
+        assert_eq!(under_volume(&v, false), Some(Skip::Next));
+        assert_eq!(under_volume(&v, true), Some(Skip::Prev));
+        // Con música hay sitio para todo, en los dos sentidos.
+        for lyrics in [false, true] {
+            for mirrored in [false, true] {
+                assert_eq!(under_volume(&layout(body, lyrics), mirrored), None);
+            }
+        }
+    }
+
+    #[test]
+    fn the_playback_rows_are_whole() {
+        let body = Rect::new(0.0, 0.0, 420.0, 140.0);
+        for l in [
+            layout(body, false),
+            video_layout(body),
+            layout(Rect::new(0.0, 0.0, 520.0, 140.0), true),
+        ] {
+            let [buttons, bar] = playback_rows(&l);
+            assert_eq!((buttons.center().x, buttons.right()), (l.play.center().x, l.next.right()));
+            assert_eq!((bar.x, bar.right()), (l.elapsed.x, l.remaining.right()));
+        }
     }
 
     #[test]
@@ -350,5 +460,36 @@ mod tests {
         assert_eq!(fmt_times(&p, 5.0), ("1:28".to_string(), "-2:05".to_string()));
         // Una hora o más lleva horas.
         assert_eq!(fmt_times(&Timeline::new(3725.0, 7200.0, 0.0, false), 0.0).0, "1:02:05");
+    }
+
+    #[test]
+    fn the_end_of_the_bar_says_what_was_chosen() {
+        let t = Timeline::new(83.0, 213.0, 0.0, false);
+        let at = |how| fmt_times_as(&t, 0.0, how);
+        assert_eq!(at(0), fmt_times(&t, 0.0));
+        assert_eq!(at(1), ("1:23".to_string(), "3:33".to_string()));
+        assert_eq!(at(2), (String::new(), "1:23 / 3:33".to_string()));
+        assert_eq!(at(3), ("1:23".to_string(), String::new()));
+        let live = Timeline::new(10.0, 0.0, 0.0, true);
+        assert!((0..4).all(|how| fmt_times_as(&live, 0.0, how) == fmt_times(&live, 0.0)));
+    }
+
+    #[test]
+    fn the_bar_takes_the_place_of_a_time_that_is_not_there() {
+        for body in [Rect::new(3.0, 5.0, 420.0, 140.0), Rect::new(0.0, 0.0, 520.0, 140.0)] {
+            let usual = layout(body, body.w > 420.0);
+            for how in 0..4 {
+                let mut l = usual.clone();
+                share_bar(&mut l, how, 80.0);
+                assert_eq!(playback_rows(&l), playback_rows(&usual), "la fila no cambia: {how}");
+                assert!(l.bar.w > 40.0 && l.bar.right() <= l.remaining.x + 0.01, "{how}: {l:?}");
+                assert_eq!(l == usual, how < 2);
+            }
+            let mut l = usual.clone();
+            share_bar(&mut l, 2, 80.0);
+            assert_eq!((l.bar.x, l.remaining.w), (usual.elapsed.x, 80.0));
+            share_bar(&mut l, 3, 0.0);
+            assert_eq!(l.bar.right(), usual.remaining.right());
+        }
     }
 }

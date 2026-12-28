@@ -6,17 +6,21 @@ pub mod backdrop;
 pub mod bluetooth;
 pub mod brightness;
 pub mod clipboard;
+pub mod desktops;
 pub mod fullscreen;
 pub mod gamepad;
 pub mod hid_battery;
 pub mod http;
 pub mod imaging;
 pub mod keys;
+pub mod look_watch;
 pub mod lyrics;
 pub mod media;
 pub mod network;
 pub mod power;
+pub mod resources;
 pub mod shelf_worker;
+pub mod shell_hook;
 pub mod sound;
 
 use crate::commands::MediaCmd;
@@ -44,6 +48,8 @@ pub struct Services {
     network: Option<network::NetworkService>,
     /// La batería de los dispositivos HID (su hilo y su registro de llegadas).
     hid_battery: Option<hid_battery::HidBatteryService>,
+    /// El vigilante del aspecto de Rusty Files; al soltarlo, deja de mirar.
+    look: Option<look_watch::LookWatch>,
     /// Lo último que se dijo al Bluetooth de la batería de dispositivos.
     bt_devices: Option<bool>,
     /// El hilo de brillo ya arrancó (no se puede parar: D97; se silencia).
@@ -89,7 +95,8 @@ fn try_start<T, E: std::fmt::Display>(name: &str, what: &str, r: Result<T, E>) -
 impl Services {
     pub fn start(sink: &EventSink, needs: &ServiceNeeds) -> Self {
         let mut s = Self {
-            lyrics: try_start("lyrics", "lyrics disabled", lyrics::LyricsService::start(sink.clone())),
+            // Sin hilo hasta la primera petición.
+            lyrics: Some(lyrics::LyricsService::new(sink.clone())),
             ..Self::default()
         };
         s.reconcile(needs, sink);
@@ -159,6 +166,14 @@ impl Services {
         toggle(&mut self.keys, needs.keys, "keys", || {
             try_start("keys", "no Caps Lock or language HUD", keys::KeysService::start(sink.clone()))
         });
+        toggle(&mut self.look, needs.look, "look", || {
+            let folder = crate::rusty::folder()?;
+            try_start(
+                "look",
+                "Rusty Files' look is read when the notch opens",
+                look_watch::LookWatch::start(&folder, sink.clone()),
+            )
+        });
         if let Some(l) = &self.lyrics {
             l.set_online(needs.lyrics);
         }
@@ -184,6 +199,14 @@ impl Services {
         }
     }
 
+    /// Vuelve a esperar un cambio en el aspecto de Rusty Files, antes de leerlo.
+    pub fn rearm_look(&mut self) {
+        if let Some(Err(e)) = self.look.as_mut().map(look_watch::LookWatch::rearm) {
+            crate::pwarn!("look: no longer watching ({e})");
+            self.look = None;
+        }
+    }
+
     /// Para el servicio de medios hasta que se cierre la app: lo que suena lo
     /// dicen los eventos de prueba.
     pub fn simulate_media(&mut self) {
@@ -198,16 +221,17 @@ impl Services {
         }
     }
 
-    /// Buscar la letra de la sesión (la petición más nueva gana).
-    /// Devuelve false si el servicio de letras no está en marcha.
-    pub fn request_lyrics(&self, session: &MediaSession) -> bool {
-        match &self.lyrics {
-            Some(l) => {
-                l.request(session);
-                true
-            }
-            None => false,
+    /// Cambió lo elegido para algún reproductor (`media::set_players`).
+    pub fn players_changed(&self) {
+        if let Some(m) = &self.media {
+            m.look_again();
         }
+    }
+
+    /// Buscar la letra de la sesión (la petición más nueva gana).
+    /// Devuelve false si no hay quien la busque.
+    pub fn request_lyrics(&self, session: &MediaSession) -> bool {
+        self.lyrics.as_ref().is_some_and(|l| l.request(session))
     }
 
     /// Poner el volumen maestro (0..=1).
@@ -222,5 +246,41 @@ impl Services {
         if let Some(a) = &self.audio {
             a.set_mute(muted);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::events::{AppEvent, SendHwnd};
+
+    #[test]
+    fn the_look_is_watched_only_while_it_is_needed() {
+        let dir = std::env::temp_dir().join(format!("notchi-services-look-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let sink = EventSink::new(tx, SendHwnd(0));
+        let mut s = Services::default();
+        let on = ServiceNeeds {
+            look: true,
+            ..ServiceNeeds::default()
+        };
+        // Suelto no hay carpeta que vigilar, lo pida quien lo pida.
+        s.reconcile(&on, &sink);
+        assert!(s.look.is_none());
+        crate::rusty::pin(Some(dir.join("look.json")));
+        s.reconcile(&ServiceNeeds::default(), &sink);
+        assert!(s.look.is_none() && rx.try_recv().is_err(), "sin seguirlo, nada");
+        s.reconcile(&on, &sink);
+        assert!(s.look.is_some());
+        assert!(matches!(rx.try_recv(), Ok(AppEvent::RustyLook)));
+        s.rearm_look();
+        assert!(s.look.is_some());
+        s.reconcile(&ServiceNeeds::default(), &sink);
+        assert!(s.look.is_none());
+        // Sin nada que vigilar, armarlo no hace nada.
+        s.rearm_look();
+        crate::rusty::pin(None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

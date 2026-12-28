@@ -1,7 +1,7 @@
 //! Mensajes de los hilos de servicio al hilo de UI.
 //!
 //! Los servicios tienen un [`EventSink`]. `send` encola en un canal mpsc y
-//! envía `WM_APP_EVENT` a la ventana del notch; el hilo de UI drena el canal.
+//! envía `WM_APP_EVENT` a la ventana auxiliar; el hilo de UI drena el canal.
 
 use crate::gfx::Image;
 use crate::state::{MediaSession, PowerState};
@@ -15,12 +15,21 @@ pub const WM_APP_EVENT: u32 = WM_APP + 1;
 pub const WM_APP_FRAME: u32 = WM_APP + 2;
 pub const WM_APP_TRAY: u32 = WM_APP + 3;
 pub const WM_APP_APPBAR: u32 = WM_APP + 4;
-/// El dispositivo D3D11 que se creaba en otro hilo está listo (O30).
+/// El dispositivo de la GPU, que es de todos los notches, está listo (se crea en
+/// otro hilo, O30) o se perdió: cada notch mira si le toca (`Gfx::gpu_news`).
 pub const WM_APP_GPU_READY: u32 = WM_APP + 5;
 /// Una segunda instancia manda una orden a la ventana auxiliar (`wParam`:
 /// `notchi_core::addon::Remote`, `lParam`: su versión; D141). Devuelve 1 si
 /// esta instancia va a salir.
 pub const WM_APP_REMOTE: u32 = WM_APP + 6;
+/// Una ventana entró o salió de pantalla completa, según el gancho del shell
+/// (`services::shell_hook`, a la ventana auxiliar; D184).
+pub const WM_APP_SHELL_FULLSCREEN: u32 = WM_APP + 7;
+/// Cambió algo de las pantallas: la auxiliar se lo manda a sí misma, una vez
+/// por cambio aunque Windows avise con varios mensajes.
+pub const WM_APP_SCREENS: u32 = WM_APP + 8;
+/// El teclado cambió de manos: el notch mira si se lo queda (D290).
+pub const WM_APP_SETTLE_FOCUS: u32 = WM_APP + 9;
 
 /// Un HWND que puede cruzar hilos (solo para PostMessage).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,18 +64,17 @@ impl EventSink {
             }
         }
     }
-
-    #[allow(dead_code)] // usado por planes posteriores
-    pub fn hwnd(&self) -> SendHwnd {
-        self.hwnd
-    }
 }
 
 #[derive(Clone, Debug)]
 pub enum AppEvent {
     Power(PowerState),
-    /// Start with Windows está activado (true) o no, leído de la clave Run.
-    Autostart(bool),
+    /// Start with Windows está activado (`on`) o no, leído de la clave Run;
+    /// `refused`: se pidió un cambio y no quedó hecho (D450).
+    Autostart {
+        on: bool,
+        refused: bool,
+    },
     /// La sesión multimedia cambió (None: nada suena). Cada informe trae los
     /// metadatos completos; la carátula llega aparte.
     Media(Option<MediaSession>),
@@ -95,11 +103,16 @@ pub enum AppEvent {
     },
     /// Lo que el trabajador del Shelf sabe de estas rutas (D84).
     ShelfStat(Vec<(String, notchi_core::shelf::PathInfo)>),
-    /// La miniatura de una ruta del Shelf (None si no hay).
+    /// La miniatura de una ruta del Shelf, o el icono de una app abierta para
+    /// Escritorios (`icon`); None si no hay.
     ShelfThumb {
         path: String,
+        icon: bool,
         image: Option<Image>,
     },
+    /// Los escritorios de Windows y sus ventanas (`services::desktops`): solo
+    /// con su página a la vista (D361).
+    Desktops(std::sync::Arc<notchi_core::desktops::Board>),
     /// Una lectura de batería de un dispositivo, nueva o cambiada (spec de
     /// dispositivos, 5.1).
     Device(notchi_core::devices::DeviceReading),
@@ -130,15 +143,53 @@ pub enum AppEvent {
         short: String,
         layout: String,
     },
-    /// Una ventana a pantalla completa cubre el monitor del notch (o dejó de).
-    Fullscreen(bool),
-    /// Otra ventana pasó a primer plano en un monitor sin pantalla completa.
+    /// Cambió qué pantallas con notch están tapadas por algo a pantalla
+    /// completa: cuáles, lo dice `services::fullscreen::covers` (D350).
+    Fullscreen,
+    /// Otra ventana pasó a primer plano, y queda algún notch sin tapar.
     Foreground,
+    /// Un archivo dejó de poder guardarse, cambió de causa o se guarda otra vez
+    /// (`Saver::problem`, D390).
+    Saves,
     /// El PC volvió de suspensión.
     Resumed,
     /// Solo en pruebas (`STABAR_SIMULATE`): la pregunta de arranque con
-    /// Windows de un complemento (D148), sin mirar la clave Run.
+    /// Windows de un complemento (D510), sin mirar la clave Run.
     SimAskAutostart,
+    /// Una regla no abrió su programa: está marcado como bajado de Internet
+    /// (D186).
+    RuleDownloaded,
+    /// Solo en pruebas: el aviso de la bienvenida (D182).
+    SimWelcome,
+    /// Solo en pruebas: las novedades, como si se viniera de `from` a `to`
+    /// (D200).
+    SimNews {
+        from: String,
+        to: String,
+    },
+    /// Solo en pruebas: un aspecto de serie nuevo, el de siempre con este
+    /// parche (D182).
+    SimNewLook(serde_json::Value),
+    /// Solo en pruebas: de las pantallas conectadas, cuentan solo estas (por id
+    /// o por nombre); `None`, todas (D341).
+    SimDisplays(Option<Vec<String>>),
+    /// Solo en pruebas: la página Escritorios enseña esto y no lee los de
+    /// verdad; `None`, vuelve a leerlos (D361).
+    SimDesktops(Option<std::sync::Arc<notchi_core::desktops::Board>>),
+    /// Una lectura de los recursos del sistema cambió algo de lo que se ve
+    /// (`services::resources`): lo que hay que pintar lo tiene el muestreador.
+    Resources,
+    /// Solo en pruebas (D90): una foto de los recursos en vez de los de este
+    /// PC, para `Sampler::simulate`.
+    SimResources(notchi_core::resources::Photo),
+    /// Lo que este PC tiene para elegir en "Recursos del sistema": se pide con
+    /// Configuración abierta por ahí (D471).
+    ResourceParts(notchi_core::resource_prefs::Parts),
+    /// Suena una app que no se había visto: sale en Configuración > Música y
+    /// vídeo (`services::media::seen_players`).
+    PlayerSeen,
+    /// Rusty Files pudo reescribir su `look.json` (`services::look_watch`).
+    RustyLook,
     /// La copia de la pantalla del cristal tiene píxeles nuevos (o se paró)
     /// (D113).
     Backdrop,
@@ -154,4 +205,22 @@ pub enum LyricsResult {
     Instrumental,
     NotFound,
     Error(String),
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn every_message_has_its_own_number() {
+        // Dos ramas añadieron el 8 a la vez, y el compilador no dice nada.
+        let mut numbers: Vec<&str> = include_str!("events.rs")
+            .lines()
+            .filter_map(|l| l.strip_prefix("pub const WM_APP_")?.split_once("= WM_APP + "))
+            .map(|x| x.1)
+            .collect();
+        let all = numbers.len();
+        assert!(all >= 9, "{all}");
+        numbers.sort_unstable();
+        numbers.dedup();
+        assert_eq!(numbers.len(), all);
+    }
 }

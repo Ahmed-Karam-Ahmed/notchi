@@ -25,6 +25,7 @@ use windows::Win32::System::Ole::{
     DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, DROPEFFECT_NONE, MK_ALT,
 };
 use windows::Win32::System::SystemServices::{MK_LBUTTON, MK_RBUTTON, MODIFIERKEYS_FLAGS};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_ESCAPE};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
     BHID_DataObject, CLSID_DragDropHelper, DragQueryFileW, IDragSourceHelper, IDragSourceHelper2, IDropTargetHelper, IShellItemArray,
@@ -100,7 +101,7 @@ impl DropTarget {
     fn leave(&self) {
         self.accept.set(false);
         if self.entered.replace(false) {
-            with_app(|a| a.drag_leave());
+            with_app(|a| a.drag_leave(self.hwnd));
         }
     }
 }
@@ -133,7 +134,7 @@ impl IDropTarget_Impl for DropTarget_Impl {
         self.entered.set(false);
         if !paths.is_empty() {
             // `None`: la app estaba prestada; se rechaza sin abrir nada.
-            if let Some(accept) = with_app(|a| a.drag_enter(&paths)) {
+            if let Some(accept) = with_app(|a| a.drag_enter(self.hwnd, &paths)) {
                 self.entered.set(true);
                 self.accept.set(accept);
             }
@@ -190,7 +191,7 @@ impl IDropTarget_Impl for DropTarget_Impl {
         } else {
             self.accept.set(false);
             self.entered.set(false);
-            with_app(|a| a.drop_in(paths));
+            with_app(|a| a.drop_in(self.hwnd, paths));
         }
         Ok(())
     }
@@ -246,12 +247,24 @@ pub fn revoke(hwnd: HWND) {
 
 // ---------------------------------------------------------------- sacar
 
+/// Si Escape está abajo o se pulsó desde la última vez que se preguntó (esto
+/// último, salvo que otro programa lo preguntara antes: Windows lo dice una
+/// vez). Solo se pregunta durante un arrastre propio (D501).
+fn escape_pressed() -> bool {
+    unsafe { GetAsyncKeyState(VK_ESCAPE.0 as i32) != 0 }
+}
+
+/// OLE mira Escape a ratos, y una pulsación corta se le escapaba: el archivo
+/// se soltaba en el destino con el arrastre ya cancelado (A24). `escaped` lo
+/// pregunta aparte.
 #[implement(IDropSource)]
-struct DropSource;
+struct DropSource {
+    escaped: fn() -> bool,
+}
 
 impl IDropSource_Impl for DropSource_Impl {
     fn QueryContinueDrag(&self, fescapepressed: BOOL, grfkeystate: MODIFIERKEYS_FLAGS) -> HRESULT {
-        if fescapepressed.as_bool() || grfkeystate.contains(MK_RBUTTON) {
+        if fescapepressed.as_bool() || (self.escaped)() || grfkeystate.contains(MK_RBUTTON) {
             DRAGDROP_S_CANCEL
         } else if !grfkeystate.contains(MK_LBUTTON) {
             DRAGDROP_S_DROP
@@ -321,7 +334,9 @@ pub fn drag_out(paths: &[String]) -> windows::core::Result<DragOutcome> {
             Err(e) => crate::pinfo!("drag out: no drag image helper ({e})"),
         }
 
-        let source: IDropSource = DropSource.into();
+        // Un Escape de antes del arrastre no cuenta.
+        escape_pressed();
+        let source: IDropSource = DropSource { escaped: escape_pressed }.into();
         let mut effect = DROPEFFECT_NONE;
         let was = DRAGGING_OUT.swap(true, Ordering::Relaxed);
         // DRAGDROP_S_DROP y DRAGDROP_S_CANCEL son éxitos.
@@ -332,5 +347,29 @@ pub fn drag_out(paths: &[String]) -> windows::core::Result<DragOutcome> {
             dropped: hr == DRAGDROP_S_DROP,
             parsed,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Lo que contesta el origen con Escape visto por OLE, por Windows y con
+    /// esos botones.
+    fn asked(ole: bool, escaped: fn() -> bool, keys: MODIFIERKEYS_FLAGS) -> HRESULT {
+        let source: IDropSource = DropSource { escaped }.into();
+        unsafe { source.QueryContinueDrag(ole, keys) }
+    }
+
+    #[test]
+    fn an_escape_ole_missed_still_cancels_the_drag() {
+        // Una pulsación corta entre dos preguntas de OLE: seguía arrastrando,
+        // o soltaba el archivo en el destino (A24).
+        assert_eq!(asked(false, || true, MK_LBUTTON), DRAGDROP_S_CANCEL);
+        assert_eq!(asked(false, || true, MODIFIERKEYS_FLAGS(0)), DRAGDROP_S_CANCEL, "también al soltar");
+        assert_eq!(asked(true, || false, MK_LBUTTON), DRAGDROP_S_CANCEL);
+        assert_eq!(asked(false, || false, MK_LBUTTON | MK_RBUTTON), DRAGDROP_S_CANCEL);
+        assert_eq!(asked(false, || false, MK_LBUTTON), S_OK);
+        assert_eq!(asked(false, || false, MODIFIERKEYS_FLAGS(0)), DRAGDROP_S_DROP);
     }
 }

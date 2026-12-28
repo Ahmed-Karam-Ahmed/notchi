@@ -1,0 +1,305 @@
+{
+  "settings_version": 25,
+  "autostart": true,
+  "autostart_asked": false,
+  "mascot": true,
+  "minimal": false,
+  "scale": 1.2,
+  "hide_fullscreen": true,
+  "hide_in_capture": false,
+  "follow_rusty_skin": true,
+  "rusty": {
+    "accent": true,
+    "font": false,
+    "text_size": true
+  },
+  "displays": {
+    "show": "all",
+    "chosen": [],
+    "alerts": "cursor",
+    "alerts_on": null
+  },
+  "desktops": {
+    "titles": false,
+    "show": "chosen",
+    "chosen": [
+      {
+        "id": "PANTALLA-1",
+        "name": "DELL U2720Q"
+      }
+    ]
+  },
+  "pomodoro": {
+    "focus_min": 25,
+    "short_min": 5,
+    "long_min": 15,
+    "auto_breaks": true,
+    "open_on_end": true,
+    "long_every": 4,
+    "auto_focus": false,
+    "start_on_launch": false,
+    "focus_name": "",
+    "short_name": "",
+    "long_name": "",
+    "by_phase": false,
+    "phases": [],
+    "rounds": 0
+  },
+  "water": {
+    "goal_ml": 1800,
+    "sip_ml": 250,
+    "reminders": true,
+    "every_min": 60,
+    "from_hour": 9,
+    "to_hour": 18,
+    "sip2_ml": 0,
+    "sip3_ml": 0,
+    "days": 0,
+    "text": ""
+  },
+  "lyrics_mode": false,
+  "scroll_titles": false,
+  "language": "es-ES",
+  "language_chosen": true,
+  "pages": {
+    "music": true,
+    "pomodoro": true,
+    "water": false,
+    "shelf": true,
+    "todo": true,
+    "devices": false,
+    "clipboard": true,
+    "desktops": true,
+    "order": [
+      "todo",
+      "desktops",
+      "music",
+      "pomodoro",
+      "water",
+      "shelf",
+      "devices",
+      "clipboard"
+    ]
+  },
+  "notices": {
+    "charger": true,
+    "headphones": true,
+    "network": true
+  },
+  "huds": {
+    "volume": true,
+    "brightness": true,
+    "caps_lock": true,
+    "language": true
+  },
+  "alerts": {
+    "paused": false,
+    "quiet": false,
+    "quiet_from": 22,
+    "quiet_to": 8,
+    "follow_windows": true,
+    "during_focus": false,
+    "song": false,
+    "pc_battery": false,
+    "sound": "reminder",
+    "length": "Normal",
+    "length_pct": 100,
+    "each": {
+      "charger": {
+        "sound": "off",
+        "ms": 0
+      },
+      "headphones": {
+        "sound": "off",
+        "ms": 0
+      },
+      "network": {
+        "sound": "off",
+        "ms": 0
+      },
+      "pc_battery": {
+        "sound": "off",
+        "ms": 0
+      },
+      "song": {
+        "ms": 0
+      },
+      "volume": {
+        "ms": 0
+      },
+      "brightness": {
+        "ms": 0
+      },
+      "caps_lock": {
+        "ms": 0
+      },
+      "language": {
+        "ms": 0
+      },
+      "pomodoro": {
+        "sound": "general",
+        "ms": 0
+      },
+      "water": {
+        "sound": "general",
+        "ms": 0
+      },
+      "task": {
+        "sound": "general",
+        "ms": 0
+      },
+      "low_battery": {
+        "sound": "off",
+        "ms": 0
+      }
+    }
+  },
+  "hover": "Normal",
+  "open_close": {
+    "open_ms": 120,
+    "close": "Normal",
+    "close_ms": 350,
+    "page": "last"
+  },
+  "lift_on_hover": true,
+  "actions": {
+    "right_click": "minimal.toggle",
+    "middle_click": "nothing",
+    "double_click": "nothing",
+    "wheel": "nothing"
+  },
+  "mascot_after_s": 90,
+  "lyrics_online": true,
+  "closed": {
+    "left": "battery",
+    "center": "time",
+    "right": "equalizer",
+    "width": "auto",
+    "while_pomodoro": {
+      "piece": "nothing",
+      "slot": "center"
+    },
+    "while_music": {
+      "piece": "nothing",
+      "slot": "center"
+    },
+    "while_video": {
+      "piece": "video_thumb",
+      "slot": "left"
+    }
+  },
+  "time_format": "System",
+  "date_format": "Full",
+  "first_weekday": "System",
+  "workdays": 0,
+  "units": "System",
+  "formats": {
+    "region": "",
+    "time_pattern": "",
+    "date_pattern": "",
+    "hour_zero": "System",
+    "am_pm": "System",
+    "date_order": "System",
+    "date_separator": "System",
+    "date_month": "System",
+    "date_year": "System",
+    "calendar": "System",
+    "second_calendar": "System",
+    "week_number": "None",
+    "decimal": "System",
+    "thousands": "System",
+    "grouping": "System",
+    "digits": "System",
+    "percent": "System",
+    "file_size": "System",
+    "durations": "Words"
+  },
+  "todo": {
+    "alerts": true,
+    "snooze_min": 10,
+    "show": "TodayOverdue",
+    "order": "Time",
+    "default_list": 0,
+    "lead": "AtTime",
+    "lead_min": 20
+  },
+  "style": "Liquid",
+  "frost_glass": {
+    "mode": "Dark",
+    "blur": 1.0,
+    "see_through": 0.53999996,
+    "lens": 0.0,
+    "rim": 1.0,
+    "dispersion": 0.0,
+    "saturation": 1.12,
+    "shadow": 1.0,
+    "fluency": "Normal",
+    "blur_quality": "Balanced",
+    "freeze_in_rest": true
+  },
+  "liquid_glass": {
+    "mode": "Auto",
+    "blur": 1.0,
+    "see_through": 0.8,
+    "lens": 1.0,
+    "rim": 1.0,
+    "dispersion": 0.025,
+    "saturation": 1.6,
+    "shadow": 1.0,
+    "fluency": "Normal",
+    "blur_quality": "Balanced",
+    "freeze_in_rest": true
+  },
+  "skin": {
+    "name": "",
+    "ground": "",
+    "ground_alpha": null,
+    "ink": "",
+    "dim": 1.0,
+    "border": "",
+    "border_alpha": null,
+    "border_w": 1.0,
+    "accent": "",
+    "focus": "",
+    "rest": "",
+    "water": "",
+    "corners": 1.0,
+    "shoulders": 22.0
+  },
+  "devices": {
+    "enabled": false,
+    "in_bar": true,
+    "low_alert": true,
+    "low_threshold": 15,
+    "hidden": []
+  },
+  "keep_clipboard": false,
+  "pomodoro_presets": [],
+  "counters": [],
+  "shelf_click": "Open",
+  "mascot_character": "Normal",
+  "reduce_motion": "Off",
+  "battery_saver": {
+    "glass": false,
+    "equalizer": false,
+    "mascot": false,
+    "devices": false
+  },
+  "welcome_done": false,
+  "look_offered": 0,
+  "news_seen": "",
+  "news_on_update": true,
+  "rules": true,
+  "rules_ok": [],
+  "limits": {
+    "shelf": 100,
+    "clips": 50,
+    "pinned": 20,
+    "clip_chars": 16000,
+    "lists": 200,
+    "tasks": 10000,
+    "title": 200,
+    "note": 300,
+    "phase_name": 24
+  }
+}

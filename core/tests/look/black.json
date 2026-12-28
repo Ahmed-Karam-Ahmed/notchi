@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "theme": "black",
+  "theme_setting": "black",
+  "language": "en",
+  "accent": "#F7630C",
+  "font": "Segoe UI Variable",
+  "text_percent": 93,
+  "material": "solid",
+  "glass": null,
+  "colors": {
+    "window": "#000000",
+    "sidebar": "#000000",
+    "content": "#000000",
+    "card": "#121212",
+    "text": "#FFFFFF",
+    "text_secondary": "#FFFFFFC5",
+    "text_tertiary": "#FFFFFF8B",
+    "border": "#FFFFFF1F",
+    "divider": "#FFFFFF1A",
+    "accent": "#F7630C",
+    "accent_text": "#000000",
+    "hover": "#FFFFFF14",
+    "pressed": "#FFFFFF0F",
+    "selection": "#F7630C40",
+    "danger": "#FF99A4"
+  }
+}

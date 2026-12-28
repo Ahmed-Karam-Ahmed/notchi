@@ -57,6 +57,9 @@ pub struct PlannerLayout {
     /// El selector de vista: "Month" y "Next 7 days" (D73).
     pub view_month: Rect,
     pub view_week: Rect,
+    /// El filtro y el orden, entre "Today" y el selector de vista: lo que
+    /// hay de ancho; el botón ocupa lo que diga su texto.
+    pub filter: Rect,
     pub weekdays: Rect,
     pub grid: Rect,
     pub cell_w: f32,
@@ -74,8 +77,9 @@ pub struct PlannerLayout {
     pub editor: EditorLayout,
 }
 
-/// El editor de una tarea (spec 6.2): "‹ Back", título, día, hora, lista,
-/// repetición, nota, Delete y Done, en la columna derecha.
+/// El editor de una tarea (spec 6.2): "‹ Back", título, día, hora con sus
+/// avisos, lista con la prioridad, repetición, nota, etiquetas, Delete y
+/// Done, en la columna derecha.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EditorLayout {
     pub back: Rect,
@@ -89,18 +93,23 @@ pub struct EditorLayout {
     pub time_value: Rect,
     pub plus: Rect,
     pub clear: Rect,
+    pub alerts: Rect,
     pub list_label: Rect,
     pub list_value: Rect,
+    pub priority: Rect,
     pub repeat_label: Rect,
     pub repeat_value: Rect,
     pub note_label: Rect,
     pub note: Rect,
+    pub tags_label: Rect,
+    pub tags: Rect,
     pub delete: Rect,
     pub done: Rect,
 }
 
 impl EditorLayout {
-    pub fn all(&self) -> [Rect; 19] {
+    #[cfg(test)]
+    pub fn all(&self) -> [Rect; 23] {
         [
             self.back,
             self.title,
@@ -113,12 +122,16 @@ impl EditorLayout {
             self.time_value,
             self.plus,
             self.clear,
+            self.alerts,
             self.list_label,
             self.list_value,
+            self.priority,
             self.repeat_label,
             self.repeat_value,
             self.note_label,
             self.note,
+            self.tags_label,
+            self.tags,
             self.delete,
             self.done,
         ]
@@ -137,48 +150,110 @@ pub struct ListEditorLayout {
 
 /// El editor para un cuerpo de `w`×`h` con la columna derecha desde `x`:
 /// las filas cuelgan de arriba, los botones del borde de abajo, y lo que va
-/// a la derecha se pega al borde.
+/// a la derecha se pega al borde. En uno bajo, las filas se juntan para que
+/// quepan todas.
 fn editor(x: f32, w: f32, h: f32) -> EditorLayout {
     let right = w - RIGHT_MARGIN;
     let right_w = (right - x).max(0.0);
     let field_x = x + LABEL_W;
     let r = |x: f32, y: f32, w: f32, h: f32| Rect::new(x, y, w, h);
-    let no_date = r(right - 96.0, 125.0, 96.0, 22.0);
+    // Día, su pista, hora, lista, repetición, nota y etiquetas.
+    let [day, hint, time, list, repeat, note, tags] = if h < 396.0 {
+        [116.0, 140.0, 156.0, 184.0, 212.0, 240.0, 268.0]
+    } else {
+        [124.0, 150.0, 172.0, 206.0, 240.0, 274.0, 308.0]
+    };
+    let field_h = if h < 396.0 { 24.0 } else { 28.0 };
+    let no_date = r(right - 96.0, day + 1.0, 96.0, 22.0);
+    let priority = r(right - 100.0, list, 100.0, 24.0);
     let value_w = 170.0f32.min(right - field_x);
+    let field = |y: f32| r(field_x, y, (right - field_x).max(0.0), field_h);
     EditorLayout {
         back: r(x, 46.0, 76.0, 24.0),
         title: r(x, 80.0, right_w, 30.0),
-        day_label: r(x, 124.0, 52.0, 24.0),
-        day_value: r(field_x, 124.0, 170.0f32.min(no_date.x - 4.0 - field_x).max(0.0), 24.0),
+        day_label: r(x, day, LABEL_W - 2.0, 24.0),
+        day_value: r(field_x, day, 170.0f32.min(no_date.x - 4.0 - field_x).max(0.0), 24.0),
         no_date,
-        hint: r(x, 150.0, right_w, 14.0),
-        time_label: r(x, 172.0, 52.0, 24.0),
-        minus: r(field_x, 172.0, 24.0, 24.0),
-        time_value: r(field_x + 28.0, 172.0, 56.0, 24.0),
-        plus: r(field_x + 88.0, 172.0, 24.0, 24.0),
-        clear: r(field_x + 116.0, 172.0, 24.0, 24.0),
-        list_label: r(x, 206.0, 52.0, 24.0),
-        list_value: r(field_x, 206.0, value_w, 24.0),
-        repeat_label: r(x, 240.0, 52.0, 24.0),
-        repeat_value: r(field_x, 240.0, value_w, 24.0),
-        note_label: r(x, 274.0, 52.0, 28.0),
-        note: r(field_x, 274.0, (right - field_x).max(0.0), 28.0),
+        hint: r(x, hint, right_w, 14.0),
+        time_label: r(x, time, LABEL_W - 2.0, 24.0),
+        minus: r(field_x, time, 24.0, 24.0),
+        time_value: r(field_x + 28.0, time, 56.0, 24.0),
+        plus: r(field_x + 88.0, time, 24.0, 24.0),
+        clear: r(field_x + 116.0, time, 24.0, 24.0),
+        alerts: r(field_x + 144.0, time, (right - field_x - 144.0).max(0.0), 24.0),
+        list_label: r(x, list, LABEL_W - 2.0, 24.0),
+        list_value: r(field_x, list, value_w.min(priority.x - 8.0 - field_x).max(0.0), 24.0),
+        priority,
+        repeat_label: r(x, repeat, LABEL_W - 2.0, 24.0),
+        repeat_value: r(field_x, repeat, value_w, 24.0),
+        note_label: r(x, note, LABEL_W - 2.0, field_h),
+        note: field(note),
+        tags_label: r(x, tags, LABEL_W - 2.0, field_h),
+        tags: field(tags),
         delete: r(x, h - 56.0, 92.0, 28.0),
         done: r(right - 92.0, h - 56.0, 92.0, 28.0),
     }
+}
+
+/// `anchor` con al menos `w` de ancho y sin pasar de `right`: de dónde
+/// cuelga un menú más ancho que su botón.
+pub fn widened(anchor: Rect, w: f32, right: f32) -> Rect {
+    let w = anchor.w.max(w);
+    Rect::new(anchor.x.min(right - w), anchor.y, w, anchor.h)
+}
+
+/// Lo que flota junto a `anchor` con `ph` de alto: debajo, o encima si no
+/// cabe hasta `h − 16`.
+fn beside(anchor: Rect, ph: f32, h: f32) -> f32 {
+    let below = anchor.bottom() + 4.0;
+    if below + ph <= h - 16.0 {
+        below
+    } else {
+        (anchor.y - 4.0 - ph).max(4.0)
+    }
+}
+
+/// Alto de una fila de un panel del editor, y lo que hay entre dos.
+const PANEL_ROW_H: f32 = 24.0;
+const PANEL_GAP: f32 = 6.0;
+
+/// Un panel de `rows` filas bajo `anchor`, hasta `right` (la repetición a
+/// medida y "Otra antelación").
+pub fn panel_rect(anchor: Rect, right: f32, rows: usize, h: f32) -> Rect {
+    let ph = 16.0 + rows as f32 * (PANEL_ROW_H + PANEL_GAP) - PANEL_GAP;
+    Rect::new(anchor.x, beside(anchor, ph, h), (right - anchor.x).max(0.0), ph)
+}
+
+/// La fila `i` de un panel.
+pub fn panel_row(panel: Rect, i: usize) -> Rect {
+    let y = panel.y + 8.0 + i as f32 * (PANEL_ROW_H + PANEL_GAP);
+    Rect::new(panel.x + 8.0, y, (panel.w - 16.0).max(0.0), PANEL_ROW_H)
+}
+
+/// El trozo `i` de una fila partida en `n` iguales, con 4 dp entre ellos.
+pub fn part(row: Rect, i: usize, n: usize) -> Rect {
+    let w = ((row.w + 4.0) / n as f32 - 4.0).max(0.0);
+    Rect::new(row.x + i as f32 * (w + 4.0), row.y, w, row.h)
 }
 
 /// Un menú desplegable de `items` opciones bajo `anchor` (de su ancho), o
 /// encima si no cabe hasta `h − 16`.
 pub fn menu_rect(anchor: Rect, items: usize, h: f32) -> Rect {
     let mh = items as f32 * MENU_ITEM_H;
-    let below = anchor.bottom() + 4.0;
-    let y = if below + mh <= h - 16.0 {
-        below
-    } else {
-        (anchor.y - 4.0 - mh).max(4.0)
-    };
-    Rect::new(anchor.x, y, anchor.w, mh)
+    Rect::new(anchor.x, beside(anchor, mh, h), anchor.w, mh)
+}
+
+/// Cuántas de `items` opciones que se desplazan enseña a la vez un menú que
+/// lleva debajo `fixed` siempre a la vista: las que caben en un cuerpo de
+/// `h`, y una por lo menos (D187).
+pub fn menu_visible(items: usize, fixed: usize, h: f32) -> usize {
+    let room = ((h - 20.0) / MENU_ITEM_H).max(0.0) as usize;
+    items.min(room.saturating_sub(fixed).max(1))
+}
+
+/// La primera opción que se ve para que la `i` quede en el medio.
+pub fn menu_scroll_to(i: usize, items: usize, visible: usize) -> usize {
+    i.saturating_sub(visible / 2).min(items - visible.min(items))
 }
 
 /// La opción `i` de un menú.
@@ -190,13 +265,7 @@ pub fn menu_item(menu: Rect, i: usize) -> Rect {
 /// hasta `right`, o encima si no cabe hasta `h − 16`.
 pub fn list_editor(anchor: Rect, right: f32, h: f32) -> ListEditorLayout {
     let ph = 104.0;
-    let below = anchor.bottom() + 4.0;
-    let y = if below + ph <= h - 16.0 {
-        below
-    } else {
-        (anchor.y - 4.0 - ph).max(4.0)
-    };
-    let panel = Rect::new(anchor.x, y, (right - anchor.x).max(0.0), ph);
+    let panel = Rect::new(anchor.x, beside(anchor, ph, h), (right - anchor.x).max(0.0), ph);
     ListEditorLayout {
         panel,
         name: Rect::new(panel.x + 8.0, panel.y + 8.0, (panel.w - 16.0).max(0.0), 26.0),
@@ -231,6 +300,7 @@ pub fn layout(w: f32, h: f32) -> PlannerLayout {
         close: Rect::new(w - 48.0, 14.0, 24.0, 24.0),
         view_month: Rect::new(w - 224.0, 15.0, 64.0, 22.0),
         view_week: Rect::new(w - 156.0, 15.0, 100.0, 22.0),
+        filter: Rect::new(320.0, 15.0, (w - 224.0 - 8.0 - 320.0).max(0.0), 22.0),
         weekdays: Rect::new(LEFT_X, 50.0, grid_w, 14.0),
         grid: Rect::new(LEFT_X, GRID_Y, grid_w, 6.0 * cell_h),
         cell_w: grid_w / 7.0,
@@ -247,7 +317,30 @@ pub fn layout(w: f32, h: f32) -> PlannerLayout {
     }
 }
 
+/// Lo que necesita el filtro para enseñar al menos su icono.
+const FILTER_MIN_W: f32 = 37.0;
+
 impl PlannerLayout {
+    /// Ensancha el botón de hoy ("Aujourd’hui") y los de vista ("7 prochains
+    /// jours") a lo que piden sus textos si no caben en los de siempre. El
+    /// sitio lo cede el filtro, hasta su icono.
+    pub fn fit_bar(&mut self, today: f32, month: f32, week: f32) {
+        let mut spare = (self.filter.w - FILTER_MIN_W).max(0.0);
+        let mut grow = |r: &mut Rect, w: f32| {
+            let more = (w - r.w).clamp(0.0, spare);
+            r.w += more;
+            spare -= more;
+            more
+        };
+        self.filter.x += grow(&mut self.today, today);
+        // Los de vista crecen hacia la izquierda.
+        let week = grow(&mut self.view_week, week);
+        self.view_week.x -= week;
+        let month = grow(&mut self.view_month, month);
+        self.view_month.x -= week + month;
+        self.filter.w = self.view_month.x - 8.0 - self.filter.x;
+    }
+
     /// La celda `i` (0..42) del calendario: fila `i / 7`, columna `i % 7`.
     pub fn cell_rect(&self, i: usize) -> Rect {
         let (row, col) = ((i / 7) as f32, (i % 7) as f32);
@@ -285,6 +378,7 @@ impl PlannerLayout {
     }
 
     /// Cuántas filas de tarea caben en `r`.
+    #[cfg(test)]
     pub fn rows_fit(&self, r: Rect) -> usize {
         (r.h / ROW_H).floor().max(0.0) as usize
     }
@@ -347,6 +441,7 @@ mod tests {
             assert_eq!(e.delete.y, h - 56.0);
             assert_eq!(e.done.right(), w - 24.0);
             assert!(e.day_value.w > 40.0, "{:?} at {w}x{h}", e.day_value);
+            assert!(e.alerts.w >= 60.0 && e.list_value.w >= 90.0, "{e:?} at {w}x{h}");
         }
         let e = layout(760.0, 460.0).editor;
         assert_eq!(e.title, Rect::new(402.0, 80.0, 334.0, 30.0));
@@ -354,6 +449,39 @@ mod tests {
         assert_eq!(e.list_value, Rect::new(458.0, 206.0, 170.0, 24.0));
         assert_eq!(e.repeat_value, Rect::new(458.0, 240.0, 170.0, 24.0));
         assert_eq!(e.note, Rect::new(458.0, 274.0, 278.0, 28.0));
+        assert_eq!(e.alerts, Rect::new(602.0, 172.0, 134.0, 24.0));
+        assert_eq!(e.priority, Rect::new(636.0, 206.0, 100.0, 24.0));
+        assert_eq!(e.tags, Rect::new(458.0, 308.0, 278.0, 28.0));
+    }
+
+    #[test]
+    fn the_filter_goes_between_today_and_the_views() {
+        for w in [760.0, 700.0, 600.0] {
+            let l = layout(w, 460.0);
+            assert!(l.filter.x > l.today.right() && l.filter.right() < l.view_month.x, "{w}");
+            assert!(l.filter.w >= 40.0, "{w}: cabe al menos su icono");
+        }
+    }
+
+    #[test]
+    fn panels_fit_and_their_rows_do_too() {
+        for (w, h) in [(760.0, 460.0), (760.0, 360.0), (600.0, 400.0)] {
+            let e = layout(w, h).editor;
+            let right = w - 24.0;
+            for (anchor, rows) in [(e.repeat_value, 5), (e.alerts, 2)] {
+                let anchor = widened(anchor, 200.0, right);
+                let p = panel_rect(anchor, right, rows, h);
+                assert!(p.y >= 4.0 && p.bottom() <= h - 16.0 && p.w >= 200.0, "{p:?} at {w}x{h}");
+                assert!(p.bottom() <= anchor.y || p.y >= anchor.bottom(), "tapa lo que lo abre");
+                let last = panel_row(p, rows - 1);
+                assert!((p.bottom() - last.bottom() - 8.0).abs() < 1e-3 && last.right() <= p.right() - 8.0);
+                assert!((part(last, 6, 7).right() - last.right()).abs() < 1e-3);
+                assert!(part(last, 1, 7).x > part(last, 0, 7).right());
+            }
+        }
+        let small = Rect::new(602.0, 172.0, 134.0, 24.0);
+        assert_eq!(widened(small, 190.0, 736.0), Rect::new(546.0, 172.0, 190.0, 24.0));
+        assert_eq!(widened(small, 100.0, 736.0), small);
     }
 
     #[test]
@@ -380,6 +508,24 @@ mod tests {
     }
 
     #[test]
+    fn a_long_list_menu_scrolls_and_keeps_its_actions() {
+        // Con ocho listas, el menú entero, como siempre.
+        assert_eq!(menu_visible(8, 3, 460.0), 8);
+        let anchor = Rect::new(458.0, 206.0, 170.0, 24.0);
+        for h in [360.0, 400.0, 460.0] {
+            let n = menu_visible(30, 3, h);
+            assert!((8..30).contains(&n), "{n} con {h}");
+            let m = menu_rect(anchor, n + 3, h);
+            assert!(m.y >= 4.0 && m.bottom() <= h - 16.0, "{m:?} con {h}");
+        }
+        assert_eq!(menu_visible(30, 3, 10.0), 1);
+        assert_eq!(menu_scroll_to(0, 30, 15), 0);
+        assert_eq!(menu_scroll_to(20, 30, 15), 13);
+        assert_eq!(menu_scroll_to(29, 30, 15), 15);
+        assert_eq!(menu_scroll_to(5, 8, 8), 0);
+    }
+
+    #[test]
     fn list_editor_rects() {
         let anchor = Rect::new(458.0, 206.0, 170.0, 24.0);
         let le = list_editor(anchor, 736.0, 460.0);
@@ -390,6 +536,47 @@ mod tests {
         assert_eq!(le.done, Rect::new(668.0, 308.0, 60.0, 22.0));
         let up = list_editor(Rect::new(458.0, 300.0, 170.0, 24.0), 736.0, 360.0);
         assert!(up.panel.bottom() <= 300.0, "{:?}", up.panel);
+    }
+
+    #[test]
+    fn a_long_today_pushes_the_filter_but_never_its_icon() {
+        for w in [760.0, 700.0, 600.0] {
+            let was = layout(w, 460.0);
+            // Uno corto deja todo como estaba.
+            let mut l = was;
+            l.fit_bar(40.0, 40.0, 40.0);
+            assert_eq!(l, was);
+            for text in [70.0, 90.0, 300.0] {
+                let mut l = was;
+                l.fit_bar(text, 0.0, 0.0);
+                assert!(l.today.w >= was.today.w && l.today.w <= text.max(60.0), "{w}");
+                assert_eq!(l.filter.x, l.today.right() + 8.0);
+                assert_eq!(l.filter.right(), was.filter.right());
+                assert!(l.filter.w >= FILTER_MIN_W, "{w} {text}: {:?}", l.filter);
+            }
+        }
+        let mut l = layout(760.0, 460.0);
+        l.fit_bar(90.0, 0.0, 0.0);
+        assert_eq!(l.today.w, 90.0);
+    }
+
+    #[test]
+    fn long_view_names_grow_to_the_left_over_the_filter() {
+        for w in [760.0, 700.0, 600.0] {
+            let was = layout(w, 460.0);
+            for (today, month, week) in [(0.0, 0.0, 118.0), (92.0, 80.0, 118.0), (300.0, 300.0, 300.0)] {
+                let mut l = was;
+                l.fit_bar(today, month, week);
+                assert_eq!(l.view_week.right(), was.view_week.right(), "{w}");
+                assert_eq!(l.view_week.x - l.view_month.right(), 4.0);
+                assert_eq!(l.view_month.x - l.filter.right(), 8.0);
+                assert_eq!(l.filter.x - l.today.right(), 8.0);
+                assert!(l.filter.w >= FILTER_MIN_W - 0.01, "{w}: {:?}", l.filter);
+            }
+        }
+        let mut l = layout(760.0, 460.0);
+        l.fit_bar(92.0, 80.0, 118.0);
+        assert_eq!((l.today.w, l.view_month.w, l.view_week.w), (92.0, 80.0, 118.0));
     }
 
     #[test]

@@ -10,21 +10,6 @@ impl Point {
     pub const fn new(x: f32, y: f32) -> Self {
         Self { x, y }
     }
-    pub fn dist(self, o: Point) -> f32 {
-        ((self.x - o.x).powi(2) + (self.y - o.y).powi(2)).sqrt()
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Size {
-    pub w: f32,
-    pub h: f32,
-}
-
-impl Size {
-    pub const fn new(w: f32, h: f32) -> Self {
-        Self { w, h }
-    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -61,6 +46,13 @@ impl Rect {
     pub fn offset(&self, dx: f32, dy: f32) -> Rect {
         Rect::new(self.x + dx, self.y + dy, self.w, self.h)
     }
+    /// The same box at the other side of `container`, as in a mirror.
+    pub fn mirrored(&self, container: Rect) -> Rect {
+        Rect {
+            x: container.x + container.right() - self.right(),
+            ..*self
+        }
+    }
     /// Split off `w` from the left; returns (left, rest).
     pub fn split_left(&self, w: f32) -> (Rect, Rect) {
         let w = w.min(self.w).max(0.0);
@@ -94,6 +86,7 @@ impl Rect {
         )
     }
     /// Divide horizontally into `n` equal columns separated by `gap`.
+    #[cfg(test)]
     pub fn columns(&self, n: usize, gap: f32) -> Vec<Rect> {
         if n == 0 {
             return Vec::new();
@@ -102,19 +95,6 @@ impl Rect {
         (0..n)
             .map(|i| Rect::new(self.x + i as f32 * (cw + gap), self.y, cw, self.h))
             .collect()
-    }
-    /// Divide vertically into `n` equal rows separated by `gap`.
-    pub fn rows(&self, n: usize, gap: f32) -> Vec<Rect> {
-        if n == 0 {
-            return Vec::new();
-        }
-        let rh = ((self.h - gap * (n as f32 - 1.0)) / n as f32).max(0.0);
-        (0..n)
-            .map(|i| Rect::new(self.x, self.y + i as f32 * (rh + gap), self.w, rh))
-            .collect()
-    }
-    pub fn lerp(a: Rect, b: Rect, t: f32) -> Rect {
-        Rect::new(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.w, b.w, t), lerp(a.h, b.h, t))
     }
 }
 
@@ -147,6 +127,12 @@ impl Color {
             b: (rgb & 0xff) as f32 / 255.0,
             a: 1.0,
         }
+    }
+    /// Su `0xRRGGBB`, sin el alfa.
+    pub fn to_hex(self) -> u32 {
+        [self.r, self.g, self.b]
+            .iter()
+            .fold(0, |n, v| (n << 8) | (clamp01(*v) * 255.0).round() as u32)
     }
     pub const fn white(a: f32) -> Self {
         Self::rgba(1.0, 1.0, 1.0, a)
@@ -202,10 +188,7 @@ pub mod palette {
     pub const ORANGE: Color = Color::hex(0xFF9F0A);
     pub const RED: Color = Color::hex(0xFF453A);
     pub const BLUE: Color = Color::hex(0x0A84FF);
-    pub const CYAN: Color = Color::hex(0x5AC8FA);
-    pub const PURPLE: Color = Color::hex(0xBF5AF2);
     pub const YELLOW: Color = Color::hex(0xFFD60A);
-    pub const PINK: Color = Color::hex(0xFF375F);
     /// Acentos propios de las páginas: concentración y descanso del Pomodoro, agua.
     pub const FOCUS: Color = Color::hex(0xFF7A59);
     pub const BREAK: Color = Color::hex(0x5ED6A0);
@@ -220,6 +203,11 @@ pub mod palette {
     /// play glyph on an accent disc): white in every theme. Its blue is a hair
     /// under 1 so a look can tell it from content white, which it repaints.
     pub const ON_ACCENT: Color = Color::rgba(1.0, 1.0, 0.998, 1.0);
+    /// Lo que va encima del azul de Notchi (la bola de un interruptor
+    /// encendido): hoy, el blanco de [`ON_ACCENT`]. Es otro color a propósito,
+    /// para poder cambiarlo con el énfasis de Rusty Files sin tocar lo que va
+    /// sobre los demás acentos (D400).
+    pub const ON_BLUE: Color = Color::rgba(1.0, 1.0, 0.9979, 1.0);
     /// Dark content on a very light accent fill, in every theme.
     pub const ON_ACCENT_DARK: Color = Color::rgba(0.0, 0.0, 0.002, 0.88);
 }
@@ -253,5 +241,8 @@ mod tests {
     fn hex_colour() {
         let c = Color::hex(0xFF8000);
         assert!((c.r - 1.0).abs() < 1e-6 && (c.g - 128.0 / 255.0).abs() < 1e-6 && c.b == 0.0);
+        for n in [0xFF8000, 0, 0xFFFFFF, 0x60CDFF] {
+            assert_eq!(Color::hex(n).with_alpha(0.5).to_hex(), n);
+        }
     }
 }

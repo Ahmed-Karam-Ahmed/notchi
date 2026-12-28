@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "theme": "dark",
+  "theme_setting": "dark",
+  "language": "tr",
+  "accent": "#88C0D0",
+  "font": "Bahnschrift",
+  "text_percent": 87,
+  "material": "mica_alt",
+  "glass": null,
+  "colors": {
+    "window": "#2E3440",
+    "sidebar": "#292E39",
+    "content": "#2E3440",
+    "card": "#3B4252",
+    "text": "#ECEFF4",
+    "text_secondary": "#D8DEE9CC",
+    "text_tertiary": "#D8DEE999",
+    "border": "#4C566A",
+    "divider": "#434C5E",
+    "accent": "#88C0D0",
+    "accent_text": "#2E3440",
+    "hover": "#ECEFF414",
+    "pressed": "#ECEFF40D",
+    "selection": "#88C0D040",
+    "danger": "#EBA0A7"
+  }
+}

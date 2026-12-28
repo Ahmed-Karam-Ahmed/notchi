@@ -17,13 +17,11 @@ use notchi_core::sysnews::{klid_from_hkl, short_lang, KeyEdge, Klid, LayoutWatch
 use std::cell::RefCell;
 use std::sync::mpsc;
 use std::thread::JoinHandle;
-use windows::core::{HSTRING, PCWSTR};
+use windows::core::{Owned, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Globalization::{GetLocaleInfoEx, LCIDToLocaleName, LOCALE_SENGLISHLANGUAGENAME, LOCALE_SLOCALIZEDLANGUAGENAME};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Registry::{
-    RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ, RRF_RT_REG_SZ,
-};
+use windows::Win32::System::Registry::{RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ, RRF_RT_REG_SZ};
 use windows::Win32::System::Threading::{GetCurrentThread, GetCurrentThreadId, SetThreadPriority, THREAD_PRIORITY_TIME_CRITICAL};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, GetKeyboardLayout, VK_CAPITAL, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_RCONTROL, VK_RMENU, VK_RSHIFT, VK_RWIN,
@@ -32,8 +30,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::Shell::SHLoadIndirectString;
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, KillTimer, PostThreadMessageW, SetTimer,
-    SetWindowsHookExW, UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, MSG, WH_KEYBOARD_LL, WM_APP, WM_KEYDOWN, WM_KEYUP, WM_QUIT,
-    WM_SYSKEYDOWN, WM_SYSKEYUP, WM_TIMER,
+    SetWindowsHookExW, HC_ACTION, KBDLLHOOKSTRUCT, MSG, WH_KEYBOARD_LL, WM_APP, WM_KEYDOWN, WM_KEYUP, WM_QUIT, WM_SYSKEYDOWN, WM_SYSKEYUP,
+    WM_TIMER,
 };
 
 /// Del gancho a su hilo: se pulsó Bloq Mayús / se soltó un modificador.
@@ -108,8 +106,9 @@ fn run(sink: EventSink, ready: mpsc::Sender<windows::core::Result<u32>>) {
         let hmod = GetModuleHandleW(None).unwrap_or_default();
         SetWindowsHookExW(WH_KEYBOARD_LL, Some(on_key), hmod, 0)
     };
-    let hook = match hook {
-        Ok(h) => h,
+    let _hook = match hook {
+        // Se quita al acabar el hilo.
+        Ok(h) => unsafe { Owned::new(h) },
         Err(e) => {
             let _ = ready.send(Err(e));
             return;
@@ -160,9 +159,6 @@ fn run(sink: EventSink, ready: mpsc::Sender<windows::core::Result<u32>>) {
                 DispatchMessageW(&msg);
             },
         }
-    }
-    unsafe {
-        let _ = UnhookWindowsHookEx(hook);
     }
 }
 
@@ -281,8 +277,7 @@ fn layout_display_name(key: &str) -> Option<String> {
     let raw = reg_string(key, "Layout Display Name")?;
     let mut buf = [0u16; 128];
     unsafe { SHLoadIndirectString(&HSTRING::from(raw.as_str()), &mut buf, None) }.ok()?;
-    let n = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-    Some(String::from_utf16_lossy(&buf[..n]))
+    Some(crate::sys::text(&buf))
 }
 
 /// La subclave cuyo `Layout Id` vale `id` ("0002").
@@ -292,13 +287,13 @@ fn find_layout_id(id: u16) -> Option<String> {
     unsafe { RegOpenKeyExW(HKEY_LOCAL_MACHINE, &HSTRING::from(LAYOUTS), 0, KEY_READ, &mut root) }
         .ok()
         .ok()?;
-    let mut found = None;
+    let root = unsafe { Owned::new(root) };
     for i in 0.. {
         let mut buf = [0u16; 16];
         let mut len = buf.len() as u32;
         let r = unsafe {
             RegEnumKeyExW(
-                root,
+                *root,
                 i,
                 windows::core::PWSTR(buf.as_mut_ptr()),
                 &mut len,
@@ -309,18 +304,14 @@ fn find_layout_id(id: u16) -> Option<String> {
             )
         };
         if r.is_err() {
-            break;
+            return None;
         }
         let sub = String::from_utf16_lossy(&buf[..len as usize]);
         if reg_string(&format!("{LAYOUTS}\\{sub}"), "Layout Id").is_some_and(|v| v.eq_ignore_ascii_case(&want)) {
-            found = Some(sub);
-            break;
+            return Some(sub);
         }
     }
-    unsafe {
-        let _ = RegCloseKey(root);
-    }
-    found
+    None
 }
 
 fn reg_string(path: &str, value: &str) -> Option<String> {

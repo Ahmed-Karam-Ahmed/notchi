@@ -22,12 +22,12 @@
 //! while a throttled report or a watcher restart is due); nothing polls.
 
 use crate::events::{AppEvent, EventSink};
+use crate::sys::{self, ComInit};
 use notchi_core::i18n::Text;
 use std::collections::HashMap;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
-use windows::core::{IInspectable, Interface, Result, GUID, HSTRING};
+use windows::core::{IInspectable, Interface, Result, RuntimeType, Type, GUID, HSTRING};
 use windows::Devices::Bluetooth::GenericAttributeProfile::{
     GattCharacteristicUuids, GattCommunicationStatus, GattDeviceService, GattServiceUuids,
 };
@@ -40,8 +40,6 @@ use windows::Foundation::{
     AsyncOperationCompletedHandler, AsyncStatus, EventRegistrationToken, IAsyncOperation, IPropertyValue, PropertyType, TypedEventHandler,
 };
 use windows::Storage::Streams::DataReader;
-use windows::Win32::Foundation::E_FAIL;
-use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
 
 /// Changes of one device closer together than this are folded into one report.
 const DEBOUNCE: Duration = Duration::from_secs(3);
@@ -71,59 +69,25 @@ const PKEY_LE_CATEGORY: &str = "System.Devices.Aep.Bluetooth.Le.Appearance.Categ
 /// device (earbuds / headsets / headphones), hearing aid.
 const LE_AUDIO_CATEGORIES: [u32; 6] = [0x0A, 0x21, 0x22, 0x25, 0x27, 0x29];
 
-const FALLBACK_NAME: Text = Text::new("Dispositivo Bluetooth", "Bluetooth device");
+const FALLBACK_NAME: Text = Text::new("Bluetooth device");
 
 /// Bluetooth connect/disconnect watcher. Dropping it stops the watchers.
-pub struct BluetoothService {
-    tx: Sender<Msg>,
-    done: Receiver<()>,
-    thread: Option<JoinHandle<()>>,
-}
+pub struct BluetoothService(sys::Worker<Msg>);
 
 impl BluetoothService {
     pub fn start(sink: EventSink) -> Result<Self> {
-        let (tx, rx) = mpsc::channel();
-        let (done_tx, done) = mpsc::channel();
-        let worker_tx = tx.clone();
-        let thread = std::thread::Builder::new()
-            .name("notchi-bluetooth".into())
-            .spawn(move || {
-                run(sink, worker_tx, rx);
-                let _ = done_tx.send(());
-            })
-            .map_err(|e| windows::core::Error::new(E_FAIL, format!("bluetooth thread: {e}")))?;
-        Ok(Self {
-            tx,
-            done,
-            thread: Some(thread),
-        })
+        let run = |tx, rx| run(sink, tx, rx);
+        sys::Worker::start("notchi-bluetooth", "bluetooth", Msg::Shutdown, STOP_TIMEOUT, run).map(Self)
     }
-}
 
-impl BluetoothService {
     /// Enciende o apaga la batería de los dispositivos (Notchi).
     pub fn set_devices(&self, on: bool) {
-        let _ = self.tx.send(Msg::SetDevices(on));
+        self.0.send(Msg::SetDevices(on));
     }
 
     /// Una ronda de batería ya (Notchi).
     pub fn refresh_devices(&self) {
-        let _ = self.tx.send(Msg::RefreshDevices);
-    }
-}
-
-impl Drop for BluetoothService {
-    fn drop(&mut self) {
-        let _ = self.tx.send(Msg::Shutdown);
-        let Some(thread) = self.thread.take() else { return };
-        match self.done.recv_timeout(STOP_TIMEOUT) {
-            Ok(()) | Err(RecvTimeoutError::Disconnected) => {
-                let _ = thread.join();
-            }
-            // Most likely inside a bounded battery lookup; the process is
-            // exiting anyway, so don't hold the UI thread hostage.
-            Err(RecvTimeoutError::Timeout) => crate::pwarn!("bluetooth: worker did not stop in time; detaching it"),
-        }
+        self.0.send(Msg::RefreshDevices);
     }
 }
 
@@ -258,6 +222,20 @@ struct Tokens {
     stopped: Option<EventRegistrationToken>,
 }
 
+/// A handler that sends the worker what `read` makes of the notice, if anything.
+fn told<A: RuntimeType + Type<A, Default = Option<A>> + 'static>(
+    tx: &Sender<Msg>,
+    read: impl Fn(Option<&DeviceWatcher>, Option<&A>) -> Option<Msg> + Send + 'static,
+) -> TypedEventHandler<DeviceWatcher, A> {
+    let tx = tx.clone();
+    TypedEventHandler::new(move |w: &Option<DeviceWatcher>, a: &Option<A>| {
+        if let Some(msg) = read(w.as_ref(), a.as_ref()) {
+            let _ = tx.send(msg);
+        }
+        Ok(())
+    })
+}
+
 struct Watch {
     watcher: DeviceWatcher,
     tokens: Tokens,
@@ -285,75 +263,38 @@ impl Watch {
     }
 
     fn subscribe(&mut self, kind: Kind, gen: u32, tx: &Sender<Msg>) -> Result<()> {
-        let t = tx.clone();
-        self.tokens.added = Some(
-            self.watcher
-                .Added(&TypedEventHandler::<DeviceWatcher, DeviceInformation>::new(move |_, info| {
-                    if let Some(seen) = info.as_ref().and_then(|i| Seen::read(kind, i)) {
-                        let _ = t.send(Msg::Added { gen, seen });
-                    }
-                    Ok(())
-                }))?,
-        );
+        let changed = move |id: HSTRING, connected| Msg::Changed {
+            gen,
+            kind,
+            id: id.to_string_lossy(),
+            connected,
+            at: Instant::now(),
+        };
+        let added = move |_: Option<&_>, info: Option<&_>| {
+            let seen = Seen::read(kind, info?)?;
+            Some(Msg::Added { gen, seen })
+        };
+        self.tokens.added = Some(self.watcher.Added(&told(tx, added))?);
 
-        let t = tx.clone();
-        self.tokens.removed = Some(
-            self.watcher
-                .Removed(&TypedEventHandler::<DeviceWatcher, DeviceInformationUpdate>::new(move |_, upd| {
-                    if let Some(id) = upd.as_ref().and_then(|u| u.Id().ok()) {
-                        let _ = t.send(Msg::Changed {
-                            gen,
-                            kind,
-                            id: id.to_string_lossy(),
-                            connected: false,
-                            at: Instant::now(),
-                        });
-                    }
-                    Ok(())
-                }))?,
-        );
+        let removed = move |_: Option<&_>, upd: Option<&DeviceInformationUpdate>| Some(changed(upd?.Id().ok()?, false));
+        self.tokens.removed = Some(self.watcher.Removed(&told(tx, removed))?);
 
         // Belt and braces: some stacks report (dis)connects as an update of
         // IsConnected instead of removing / re-adding the endpoint.
-        let t = tx.clone();
-        self.tokens.updated = Some(
-            self.watcher
-                .Updated(&TypedEventHandler::<DeviceWatcher, DeviceInformationUpdate>::new(move |_, upd| {
-                    if let Some(u) = upd {
-                        if let Some(connected) = u.Properties().ok().and_then(|p| prop_bool(&p, PKEY_CONNECTED)) {
-                            if let Ok(id) = u.Id() {
-                                let _ = t.send(Msg::Changed {
-                                    gen,
-                                    kind,
-                                    id: id.to_string_lossy(),
-                                    connected,
-                                    at: Instant::now(),
-                                });
-                            }
-                        }
-                    }
-                    Ok(())
-                }))?,
-        );
+        let updated = move |_: Option<&_>, upd: Option<&DeviceInformationUpdate>| {
+            let connected = prop_bool(&upd?.Properties().ok()?, PKEY_CONNECTED)?;
+            Some(changed(upd?.Id().ok()?, connected))
+        };
+        self.tokens.updated = Some(self.watcher.Updated(&told(tx, updated))?);
 
-        let t = tx.clone();
-        self.tokens.completed = Some(
-            self.watcher
-                .EnumerationCompleted(&TypedEventHandler::<DeviceWatcher, IInspectable>::new(move |_, _| {
-                    let _ = t.send(Msg::Enumerated { gen, kind });
-                    Ok(())
-                }))?,
-        );
+        let completed = move |_: Option<&_>, _: Option<&_>| Some(Msg::Enumerated { gen, kind });
+        self.tokens.completed = Some(self.watcher.EnumerationCompleted(&told(tx, completed))?);
 
-        let t = tx.clone();
-        self.tokens.stopped = Some(
-            self.watcher
-                .Stopped(&TypedEventHandler::<DeviceWatcher, IInspectable>::new(move |w, _| {
-                    let aborted = w.as_ref().and_then(|w| w.Status().ok()) == Some(DeviceWatcherStatus::Aborted);
-                    let _ = t.send(Msg::Stopped { gen, kind, aborted });
-                    Ok(())
-                }))?,
-        );
+        let stopped = move |w: Option<&DeviceWatcher>, _: Option<&_>| {
+            let aborted = w.and_then(|w| w.Status().ok()) == Some(DeviceWatcherStatus::Aborted);
+            Some(Msg::Stopped { gen, kind, aborted })
+        };
+        self.tokens.stopped = Some(self.watcher.Stopped(&told(tx, stopped))?);
         Ok(())
     }
 
@@ -456,33 +397,11 @@ struct Worker {
     battery_sent: HashMap<String, notchi_core::devices::DeviceReading>,
 }
 
-/// COM apartment membership for the current thread.
-struct ComApartment {
-    initialized: bool,
-}
-
-impl ComApartment {
-    fn enter_mta() -> Self {
-        let hr = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-        if hr.is_err() {
-            crate::pwarn!("bluetooth: CoInitializeEx failed ({hr:?})");
-        }
-        Self { initialized: hr.is_ok() }
-    }
-}
-
-impl Drop for ComApartment {
-    fn drop(&mut self) {
-        if self.initialized {
-            unsafe { CoUninitialize() };
-        }
-    }
-}
-
 fn run(sink: EventSink, tx: Sender<Msg>, rx: Receiver<Msg>) {
     // Declared first so it is dropped last, after every WinRT object.
-    let com = ComApartment::enter_mta();
-    if !com.initialized {
+    let com = ComInit::mta();
+    if com.0.is_err() {
+        crate::pwarn!("bluetooth: CoInitializeEx failed ({:?})", com.0);
         return;
     }
     let mut w = Worker {
@@ -502,21 +421,11 @@ fn run(sink: EventSink, tx: Sender<Msg>, rx: Receiver<Msg>) {
     }
 
     loop {
-        let msg = match w.next_deadline() {
-            Some(due) => match rx.recv_timeout(due.saturating_duration_since(Instant::now())) {
-                Ok(m) => Some(m),
-                Err(RecvTimeoutError::Timeout) => None,
-                Err(RecvTimeoutError::Disconnected) => break,
-            },
-            None => match rx.recv() {
-                Ok(m) => Some(m),
-                Err(_) => break,
-            },
-        };
-        match msg {
-            Some(Msg::Shutdown) => break,
-            Some(m) => w.handle(m),
-            None => {}
+        let left = w.next_deadline().map(|due| due.saturating_duration_since(Instant::now()));
+        match sys::recv_within(&rx, left) {
+            Ok(Msg::Shutdown) | Err(RecvTimeoutError::Disconnected) => break,
+            Ok(m) => w.handle(m),
+            Err(RecvTimeoutError::Timeout) => {}
         }
         w.tick(Instant::now());
     }

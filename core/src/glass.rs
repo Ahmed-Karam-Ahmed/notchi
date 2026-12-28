@@ -359,16 +359,124 @@ pub fn tuning_for(style: Style) -> Option<&'static Tuning> {
 
 /// Si el cristal (y con él la copia de la pantalla) tiene que estar en
 /// marcha: con el Esmerilado o el Líquido, el notch a la vista (spec 7.4) y
-/// fuera de las capturas (`hidden_in_capture`, el ajuste del usuario; si no,
-/// la copia lo vería a él mismo, D118). Si falta algo, nada: el estilo se
-/// pinta como el Ahumado.
-pub fn glass_wanted(style: Style, notch_visible: bool, hidden_in_capture: bool) -> bool {
-    notch_visible && hidden_in_capture && tuning_for(style).is_some()
+/// una copia en la que no se vea a sí mismo (`can_copy`: la que dé
+/// `capture::copy_from`). Si falta algo, nada: el estilo se pinta como el
+/// Ahumado.
+pub fn glass_wanted(style: Style, notch_visible: bool, can_copy: bool) -> bool {
+    notch_visible && can_copy && tuning_for(style).is_some()
+}
+
+/// Lo que espera el notch a su primer cristal antes de salir con el ahumado
+/// (segundos).
+pub const FIRST_GLASS_S: f64 = 1.0;
+
+/// El primer cristal desde que el notch está a la vista (A413). La copia de la
+/// pantalla y la GPU tardan en dar uno: sin nada que enseñar mientras, el notch
+/// espera sin pintarse, y no sale ahumado para cambiar enseguida.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FirstGlass {
+    since: Option<f64>,
+    done: bool,
+}
+
+impl FirstGlass {
+    /// El notch acaba de ponerse a la vista.
+    pub fn fresh(&self) -> bool {
+        self.since.is_none() && !self.done
+    }
+
+    /// Un frame en `now`. `coming`: el cristal está al llegar; `ready`: ya hay
+    /// uno. Da hasta cuándo se espera, o `None` si el notch se pinta.
+    pub fn waits(&mut self, coming: bool, ready: bool, now: f64) -> Option<f64> {
+        let due = *self.since.get_or_insert(now) + FIRST_GLASS_S;
+        self.done |= !coming || ready || now >= due;
+        (!self.done).then_some(due)
+    }
+}
+
+/// Un tramo de una imagen estirada: de dónde a dónde va, y de qué parte sale.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Span {
+    pub to: (f32, f32),
+    pub from: (f32, f32),
+}
+
+/// Lleva por un eje la imagen de un cristal a un cuerpo de otro tamaño (D528),
+/// en píxeles: los dos extremos van sin estirar, cada uno con su borde, y lo de
+/// en medio llena el resto. `len`: lo que mide la imagen; `from` y `to`: los
+/// bordes del cuerpo en ella y donde se dibuja; `ends`: lo que no se estira por
+/// dentro de cada borde. Los cortes caen en píxeles enteros, sin costura.
+pub fn stretch(len: f32, from: (f32, f32), to: (f32, f32), ends: (f32, f32)) -> [Span; 3] {
+    let room = ((from.1 - from.0).min(to.1 - to.0) - 1.0).max(0.0);
+    let k = (room / (ends.0 + ends.1).max(1.0)).min(1.0);
+    let (first, last) = (from.0 - to.0, from.1 - to.1);
+    let cuts = [
+        (-first).ceil(),
+        (to.0 + ends.0 * k).round(),
+        (to.1 - ends.1 * k).round(),
+        (len - last).floor(),
+    ];
+    let span = |a: f32, b: f32, da: f32, db: f32| Span {
+        to: (a, b),
+        from: (a + da, b + db),
+    };
+    [
+        span(cuts[0], cuts[1], first, first),
+        span(cuts[1], cuts[2], first, last),
+        span(cuts[2], cuts[3], last, last),
+    ]
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_notch_waits_for_its_first_glass_but_not_for_ever() {
+        let mut f = FirstGlass::default();
+        assert!(f.fresh());
+        assert_eq!(f.waits(true, false, 10.0), Some(10.0 + FIRST_GLASS_S));
+        assert_eq!(f.waits(true, false, 10.5), Some(10.0 + FIRST_GLASS_S), "el plazo no se corre");
+        assert_eq!(f.waits(true, true, 10.6), None, "ya está");
+        assert_eq!(f.waits(true, false, 10.7), None, "solo el primero");
+        assert!(!f.fresh());
+        // No llega.
+        let mut f = FirstGlass::default();
+        f.waits(true, false, 10.0);
+        assert_eq!(f.waits(true, false, 10.0 + FIRST_GLASS_S), None);
+        // O no va a llegar: otro estilo, sin GPU o sin copia.
+        let mut f = FirstGlass::default();
+        f.waits(true, false, 10.0);
+        assert_eq!(f.waits(false, false, 10.1), None);
+        assert_eq!(f.waits(true, false, 10.2), None, "lo que ya se ve no se quita");
+    }
+
+    #[test]
+    fn a_stretched_glass_keeps_its_edges_and_has_no_seams() {
+        // Al mismo tamaño, la misma imagen.
+        for s in stretch(218.0, (34.0, 184.0), (34.0, 184.0), (14.0, 14.0)) {
+            assert_eq!(s.to, s.from);
+        }
+        for to in [(30.0, 188.0), (31.3, 186.7), (-80.0, 298.0), (60.0, 90.0), (50.0, 50.5)] {
+            let s = stretch(218.0, (34.0, 184.0), to, (14.0, 14.0));
+            for w in s.windows(2) {
+                assert_eq!((w[0].to.1, w[0].from.1), (w[1].to.0, w[1].from.0), "{to:?}: sin costura");
+            }
+            for x in &s {
+                assert!(x.to.0.fract() == 0.0 && x.to.1.fract() == 0.0, "{to:?}: en píxeles enteros");
+                assert!(
+                    x.from.0 >= 0.0 && x.from.1 <= 218.0 && x.from.0 <= x.from.1,
+                    "{to:?}: dentro de la imagen {x:?}"
+                );
+            }
+            // Cada borde del cuerpo cae en el suyo, y los extremos no se estiran.
+            assert!((s[0].from.0 - s[0].to.0 - (34.0 - to.0)).abs() < 1e-3);
+            assert!((s[2].from.1 - s[2].to.1 - (184.0 - to.1)).abs() < 1e-3);
+            for x in [s[0], s[2]] {
+                assert!(((x.to.1 - x.to.0) - (x.from.1 - x.from.0)).abs() < 1e-3, "{to:?}");
+            }
+        }
+    }
 
     #[test]
     fn the_rim_magnifies_and_never_folds() {
@@ -619,8 +727,8 @@ mod tests {
         // Escondido (pantalla completa): nada, ni con el líquido.
         assert!(!glass_wanted(Style::Frost, false, true));
         assert!(!glass_wanted(Style::Liquid, false, true));
-        // Con el notch en las capturas el cristal se vería a sí mismo: nada
-        // (se pinta como el Ahumado; D118).
+        // Sin una copia que lo deje fuera, el cristal se vería a sí mismo:
+        // nada (se pinta como el Ahumado; D118, D386).
         assert!(!glass_wanted(Style::Liquid, true, false));
         assert!(!glass_wanted(Style::Frost, true, false));
         assert_eq!(tuning_for(Style::Frost), Some(&FROST));

@@ -8,8 +8,8 @@
 //! display's rhythm instead, so consecutive frames are exactly a whole number
 //! of refresh periods apart.
 //!
-//! [`MotionStats`] measures how smoothly one island morph was drawn (for the
-//! log and the CI smoke test).
+//! `MotionStats` measures how smoothly one island morph was drawn (only the
+//! tests use it).
 
 /// Phase-locked vblank timeline.
 #[derive(Clone, Copy, Debug)]
@@ -143,6 +143,7 @@ pub fn ambient_divisor(refresh_hz: f64, target_fps: f64) -> u32 {
 }
 
 /// How smoothly one motion (an island morph) was drawn.
+#[cfg(test)]
 #[derive(Clone, Debug)]
 pub struct MotionStats {
     pub name: &'static str,
@@ -158,6 +159,7 @@ pub struct MotionStats {
     pub first_step: f64,
 }
 
+#[cfg(test)]
 impl MotionStats {
     pub fn begin(name: &'static str, t: f64, period: f64, first_step: f64) -> Self {
         Self {

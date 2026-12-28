@@ -3,7 +3,7 @@ resolver = "2"
 members = ["core", "app"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 publish = false
 license = "MIT"
@@ -18,3 +18,15 @@ lto = "fat"
 codegen-units = 1
 strip = true
 panic = "abort"
+
+# El paquete de la lógica pura, optimizado para tamaño (D167; "z" desde D174):
+# el exe cabe en su presupuesto (docs/OPTIMIZACION.md) sin CPU medible en
+# reposo.
+[profile.release.package.notchi-core]
+opt-level = "z"
+
+# Las dependencias (serde_json, windows, ...), también para tamaño (D176):
+# −31 KB de exe; solo corren al leer y guardar JSON y en los envoltorios de
+# Windows, sin CPU medible en reposo.
+[profile.release.package."*"]
+opt-level = "s"

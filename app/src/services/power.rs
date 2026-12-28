@@ -1,10 +1,13 @@
 //! Estado de batería y carga (`GetSystemPowerStatus`) y avisos de cambio.
 
 use crate::state::PowerState;
-use windows::Win32::Foundation::{HANDLE, HWND};
-use windows::Win32::System::Power::{GetSystemPowerStatus, RegisterPowerSettingNotification, SYSTEM_POWER_STATUS};
-use windows::Win32::System::SystemServices::{GUID_ACDC_POWER_SOURCE, GUID_BATTERY_PERCENTAGE_REMAINING};
-use windows::Win32::UI::WindowsAndMessaging::DEVICE_NOTIFY_WINDOW_HANDLE;
+use windows::core::Owned;
+use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, WPARAM};
+use windows::Win32::System::Power::{
+    GetSystemPowerStatus, RegisterPowerSettingNotification, HPOWERNOTIFY, POWERBROADCAST_SETTING, SYSTEM_POWER_STATUS,
+};
+use windows::Win32::System::SystemServices::{GUID_ACDC_POWER_SOURCE, GUID_BATTERY_PERCENTAGE_REMAINING, GUID_SESSION_DISPLAY_STATUS};
+use windows::Win32::UI::WindowsAndMessaging::{DEVICE_NOTIFY_WINDOW_HANDLE, PBT_POWERSETTINGCHANGE};
 
 pub fn query() -> PowerState {
     let mut s = SYSTEM_POWER_STATUS::default();
@@ -38,9 +41,69 @@ pub fn register(hwnd: HWND) {
     }
 }
 
+/// El aviso de que la pantalla de esta sesión se apaga o se enciende: llega a
+/// `hwnd` con el mismo `WM_POWERBROADCAST` ([`screen_on`]), y nada más ponerlo,
+/// uno con cómo está ahora. Se quita al soltarlo.
+pub struct ScreenNotice(#[allow(dead_code)] Owned<HPOWERNOTIFY>); // se guarda para que, al soltarlo, se quite
+
+impl ScreenNotice {
+    /// Sin él no se sabe que la pantalla se apaga, y se sigue midiendo.
+    pub fn new(hwnd: HWND) -> Option<Self> {
+        let added = unsafe { RegisterPowerSettingNotification(HANDLE(hwnd.0), &GUID_SESSION_DISPLAY_STATUS, DEVICE_NOTIFY_WINDOW_HANDLE) };
+        match added {
+            Ok(h) => Some(Self(unsafe { Owned::new(h) })),
+            Err(e) => {
+                crate::pwarn!("power: no screen notice ({e})");
+                None
+            }
+        }
+    }
+}
+
+/// El `wParam` con el que vuelve por la cola un aviso de la pantalla que llegó
+/// con la app prestada: el de Windows trae un puntero, y no puede. Windows no
+/// usa este número.
+pub const SCREEN_MARK: usize = 0x4e53;
+
+/// Si este `WM_POWERBROADCAST` es de la pantalla, si queda encendida. Atenuada
+/// cuenta como encendida: se ve.
+pub fn screen_on(wp: WPARAM, lp: LPARAM) -> Option<bool> {
+    if wp.0 == SCREEN_MARK {
+        return Some(lp.0 != 0);
+    }
+    if wp.0 != PBT_POWERSETTINGCHANGE as usize {
+        return None;
+    }
+    // SAFETY: con ese `wParam`, Windows pasa un POWERBROADCAST_SETTING que vale
+    // mientras dura el mensaje.
+    let s = unsafe { (lp.0 as *const POWERBROADCAST_SETTING).as_ref() }?;
+    (s.PowerSetting == GUID_SESSION_DISPLAY_STATUS && s.DataLength > 0).then(|| s.Data[0] != 0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_notice_of_the_screen_says_how_it_is() {
+        let told = |s: &POWERBROADCAST_SETTING| screen_on(WPARAM(PBT_POWERSETTINGCHANGE as usize), LPARAM(s as *const _ as isize));
+        let mut s = POWERBROADCAST_SETTING {
+            PowerSetting: GUID_SESSION_DISPLAY_STATUS,
+            DataLength: 4,
+            Data: [0],
+        };
+        assert_eq!(told(&s), Some(false));
+        // Encendida y atenuada.
+        for on in [1, 2] {
+            s.Data = [on];
+            assert_eq!(told(&s), Some(true));
+        }
+        s.PowerSetting = GUID_ACDC_POWER_SOURCE;
+        assert_eq!(told(&s), None);
+        assert_eq!(screen_on(WPARAM(PBT_POWERSETTINGCHANGE as usize), LPARAM(0)), None);
+        assert_eq!(screen_on(WPARAM(SCREEN_MARK), LPARAM(1)), Some(true));
+        assert_eq!(screen_on(WPARAM(0), LPARAM(1)), None);
+    }
 
     #[test]
     fn ac_line_is_the_charger_not_the_charge_bit() {

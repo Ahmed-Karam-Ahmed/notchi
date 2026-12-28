@@ -6,10 +6,10 @@
 //! Aquí se decide, sin tocar el disco, cómo está colocado este exe, adónde
 //! apunta el arranque con Windows y qué hace una segunda instancia.
 
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
-/// El `id` de Notchi en `addons.json`.
-pub const ADDON_ID: &str = "notchi";
 /// El exe que Rusty Files busca en el zip: `<id>.exe`.
 pub const EXE_NAME: &str = "notchi.exe";
 /// El lanzador estable al que apunta la clave Run en modo complemento.
@@ -102,9 +102,54 @@ impl Layout {
     }
 }
 
-/// El valor de la clave Run para un exe: la ruta entre comillas.
+/// Si este proceso corre como complemento de Rusty Files. Hay ajustes que solo
+/// entonces hacen algo o valen otra cosa de serie (D388).
+static RUNNING: AtomicBool = AtomicBool::new(false);
+
+thread_local! {
+    /// Lo de un hilo en concreto, solo para los tests ([`scoped`]).
+    static OVERRIDE: Cell<Option<bool>> = const { Cell::new(None) };
+    /// Lo de [`look_known`]. Es del hilo de UI, que lee el archivo y es el
+    /// único que mira los ajustes.
+    static LOOK_KNOWN: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Si hay un `look.json` de Rusty Files que se entiende. Sin él (1.3.3 y
+/// anteriores) no se sabe su letra ni su tamaño, y esas partes no se ven (D482).
+pub fn look_known() -> bool {
+    LOOK_KNOWN.get()
+}
+
+/// Lo dice la app cada vez que lo lee.
+pub fn set_look_known(known: bool) {
+    LOOK_KNOWN.set(known);
+}
+
+/// Si Notchi corre como complemento de Rusty Files.
+pub fn running() -> bool {
+    OVERRIDE.with(Cell::get).unwrap_or_else(|| RUNNING.load(Ordering::Relaxed))
+}
+
+/// Lo dice la app al arrancar, antes de leer los ajustes.
+pub fn set_running(on: bool) {
+    RUNNING.store(on, Ordering::Relaxed);
+}
+
+/// Lo cambia solo en este hilo mientras viva lo que devuelve.
+pub fn scoped(on: bool) -> Scoped {
+    Scoped::new(&OVERRIDE, on)
+}
+
+/// Devuelve el hilo a lo de antes al soltarse.
+pub type Scoped = crate::scoped::Scoped<bool>;
+
+/// La marca del arranque con Windows en la clave Run: así la bienvenida sabe
+/// que no lo abrió el usuario (D182). Las versiones de antes la ignoran.
+pub const STARTUP_ARG: &str = "--startup";
+
+/// El valor de la clave Run para un exe: la ruta entre comillas y la marca.
 pub fn run_value(exe: &Path) -> String {
-    format!("\"{}\"", exe.display())
+    format!("\"{}\" {STARTUP_ARG}", exe.display())
 }
 
 /// La ruta de un valor de la clave Run (con o sin comillas, sin argumentos).
@@ -120,14 +165,14 @@ pub fn run_value_path(value: &str) -> Option<PathBuf> {
 /// Si hay que reescribir el valor Run, que está encendido con `current`.
 /// En modo complemento, siempre que no apunte a `wanted`; si no, solo si
 /// apunta a un exe que ya no existe (una compilación de desarrollo no se
-/// apropia del arranque del Notchi instalado).
+/// apropia del arranque del Notchi instalado). Y siempre que sea el nuestro y
+/// le falte la marca (lo escribió una versión anterior a la D182).
 pub fn should_rewrite_run(current: &str, wanted: &Path, addon: bool, exists: impl Fn(&Path) -> bool) -> bool {
     let Some(path) = run_value_path(current) else { return true };
-    if addon {
-        !path.to_string_lossy().eq_ignore_ascii_case(&wanted.to_string_lossy())
-    } else {
-        !exists(&path)
+    if path.to_string_lossy().eq_ignore_ascii_case(&wanted.to_string_lossy()) {
+        return !current.to_ascii_lowercase().contains(STARTUP_ARG);
     }
+    addon || !exists(&path)
 }
 
 /// Una versión `X.Y.Z[-algo]` en un número comparable: las tres primeras
@@ -181,6 +226,37 @@ impl Remote {
     }
 }
 
+/// `--settings=<sección>`: el nombre de la sección pedida, si hay uno.
+pub fn settings_request(args: &[String]) -> Option<&str> {
+    args.iter()
+        .find_map(|a| a.strip_prefix("--settings="))
+        .map(str::trim)
+        .filter(|k| !k.is_empty())
+}
+
+/// La orden que sigue a `Remote::Settings` cuando se pidió una sección: su
+/// código va en los 8 bits bajos de `wParam` y la sección (su índice en
+/// `Section::ALL` más uno) en los de encima. Va aparte para que una versión
+/// anterior, que no la conoce, abra Ajustes con la primera y no haga nada
+/// con esta (D166).
+pub const SECTION_CODE: usize = 5;
+
+/// El `wParam` de la orden de ir a la sección `key`; `None` si no existe.
+pub fn section_code(key: &str) -> Option<usize> {
+    let s = crate::settings_schema::Section::from_key(key)?;
+    let i = crate::settings_schema::Section::ALL.iter().position(|x| *x == s)?;
+    Some(SECTION_CODE | ((i + 1) << 8))
+}
+
+/// La sección de un `wParam` de [`section_code`]; `None` si es otra orden.
+pub fn section_from_code(code: usize) -> Option<crate::settings_schema::Section> {
+    if code & 0xff != SECTION_CODE {
+        return None;
+    }
+    let i = (code >> 8).checked_sub(1)?;
+    crate::settings_schema::Section::ALL.get(i).copied()
+}
+
 /// Lo que hace la instancia en marcha con una orden.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reply {
@@ -214,9 +290,31 @@ pub fn run_value_inside(value: &str, root: &Path) -> bool {
     p.starts_with(&r)
 }
 
-/// El valor de `key` en el `settings.toml` de Rusty Files, sin comillas: solo
-/// el principio del archivo, antes de la primera tabla, donde guarda
-/// `language` y `theme` (D147, D149).
+/// Lo más que se lee del `settings.toml` de Rusty Files, que ocupa unos KB.
+pub const SETTINGS_MAX: usize = 1 << 20;
+
+/// Lo que hay en `r`, sin leer más que un byte por encima de `max`: así se
+/// nota que se pasa. `None` si no se puede leer.
+pub(crate) fn read_up_to(r: impl std::io::Read, max: usize) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    r.take(max as u64 + 1).read_to_end(&mut bytes).ok()?;
+    Some(bytes)
+}
+
+/// El texto del `settings.toml` de Rusty Files, con BOM o sin él. Uno de más
+/// de [`SETTINGS_MAX`] no es suyo y cuenta como si no estuviera.
+pub fn settings_text(r: impl std::io::Read) -> Option<String> {
+    let bytes = read_up_to(r, SETTINGS_MAX)?;
+    if bytes.len() > SETTINGS_MAX {
+        return None;
+    }
+    crate::rusty_skin::toml_text(&bytes)
+}
+
+/// El valor de `key` en el `settings.toml` de Rusty Files, sin comillas
+/// (dobles o simples) ni comentario final: solo el principio del archivo,
+/// antes de la primera tabla, donde guarda `language` y `theme` (D147, D149).
 pub fn rusty_files_value<'a>(toml: &'a str, key: &str) -> Option<&'a str> {
     for line in toml.lines() {
         let line = line.trim();
@@ -229,7 +327,13 @@ pub fn rusty_files_value<'a>(toml: &'a str, key: &str) -> Option<&'a str> {
         let Some(value) = rest.trim_start().strip_prefix('=') else {
             continue;
         };
-        return Some(value.trim().trim_matches('"').trim());
+        let value = value.trim_start();
+        // Entre comillas, hasta la que cierra: un color lleva su `#` dentro.
+        let value = match value.chars().next() {
+            Some(q @ ('"' | '\'')) => value[1..].split(q).next(),
+            _ => value.split('#').next(),
+        };
+        return value.map(str::trim);
     }
     None
 }
@@ -265,7 +369,7 @@ pub fn theme_is_dark(theme: &str) -> Option<bool> {
     }
 }
 
-/// Qué escribir en la clave Run al arrancar (D148). Suelto, el primer
+/// Qué escribir en la clave Run al arrancar (D510). Suelto, el primer
 /// arranque pone lo de los ajustes (encendido de serie, D40). Como complemento
 /// de Rusty Files nunca: su autor no admite complementos que se pongan a
 /// arrancar con Windows sin preguntar; se pregunta en el notch.
@@ -273,10 +377,74 @@ pub fn autostart_at_start(first_run: bool, addon: bool, wanted: bool) -> Option<
     (!addon && first_run).then_some(wanted)
 }
 
-/// Si hay que preguntar "¿Iniciar Notchi con Windows?" (D148): como
+/// Si hay que preguntar "¿Iniciar Notchi con Windows?" (D510): como
 /// complemento, si el usuario aún no contestó y no arranca ya con Windows.
 pub fn should_ask_autostart(addon: bool, asked: bool, enabled: bool) -> bool {
     addon && !asked && !enabled
+}
+
+/// "Iniciar con Windows" tras un cambio en la ventana, que enseña lo que dice
+/// la clave Run (`shown`) y devuelve `edited`; `saved` es lo guardado. Da el
+/// ajuste que queda y la orden para la clave, si el usuario tocó el
+/// interruptor. Se compara con lo enseñado, no con lo guardado: en un
+/// complemento recién instalado no coinciden (D182).
+pub fn autostart_edit(shown: bool, edited: bool, saved: bool) -> (bool, Option<bool>) {
+    if edited == shown {
+        (saved, None)
+    } else {
+        (edited, Some(edited))
+    }
+}
+
+/// La clave Run de Windows, o una de mentira en los tests.
+pub trait RunKey {
+    type Error;
+    /// La abre para escribir; `false`, no existe. Nunca la crea.
+    fn open(&mut self) -> Result<bool, Self::Error>;
+    fn create(&mut self) -> Result<(), Self::Error>;
+    /// Pone el valor `Notchi` en la clave ya abierta.
+    fn put(&mut self) -> Result<(), Self::Error>;
+    /// Quita el valor `Notchi`, si está.
+    fn remove(&mut self) -> Result<(), Self::Error>;
+    /// Si el valor está, leído de nuevo.
+    fn is_on(&self) -> bool;
+}
+
+/// Cómo quedó el arranque con Windows tras [`apply_autostart`].
+#[derive(Debug)]
+pub struct Applied<E> {
+    pub on: bool,
+    /// Se pidió un cambio y no quedó hecho (D450).
+    pub refused: bool,
+    pub error: Option<E>,
+}
+
+/// Enciende o apaga. La clave que falta (un Windows recién instalado o un
+/// limpiador) se crea solo para encender: sin ella ya está apagado.
+pub fn write_autostart<K: RunKey>(key: &mut K, on: bool) -> Result<(), K::Error> {
+    if !key.open()? {
+        if !on {
+            return Ok(());
+        }
+        key.create()?;
+    }
+    if on {
+        key.put()
+    } else {
+        key.remove()
+    }
+}
+
+/// Hace lo pedido, si se pide algo, y lee cómo está de verdad. Decide lo
+/// leído y no el error: un antivirus puede deshacerlo sin dar ninguno.
+pub fn apply_autostart<K: RunKey>(key: &mut K, asked: Option<bool>) -> Applied<K::Error> {
+    let error = asked.and_then(|on| write_autostart(key, on).err());
+    let on = key.is_on();
+    Applied {
+        on,
+        refused: asked.is_some_and(|a| a != on),
+        error,
+    }
 }
 
 #[cfg(test)]
@@ -288,6 +456,57 @@ mod tests {
     }
 
     const ROOT: &str = r"C:\u\AppData\Local\rustyfiles-addons\notchi";
+
+    #[test]
+    fn running_as_an_addon_is_told_once_and_scoped_in_tests() {
+        assert!(!running(), "suelto mientras nadie diga otra cosa");
+        {
+            let _addon = scoped(true);
+            assert!(running());
+            let _alone = scoped(false);
+            assert!(!running());
+        }
+        assert!(!running());
+    }
+
+    #[test]
+    fn a_rustyfiles_value_is_read_as_toml_writes_it() {
+        let v = |line: &str| rusty_files_value(line, "language").map(str::to_string);
+        for line in [
+            "language = \"es-ES\"",
+            "language = 'es-ES'",
+            "language='es-ES'\r\n",
+            "language = \"es-ES\" # el mío",
+            "language = 'es-ES'# \"otro\"",
+            "language = \" es-ES \"",
+        ] {
+            assert_eq!(v(line).as_deref(), Some("es-ES"), "{line}");
+        }
+        assert_eq!(v("language = \"system\" # x").as_deref(), Some("system"));
+        assert_eq!(v("language = \"\" # x").as_deref(), Some(""));
+        // La almohadilla de un color va dentro de las comillas.
+        assert_eq!(
+            rusty_files_value("accent_color = \"#F7630C\" # naranja", "accent_color"),
+            Some("#F7630C")
+        );
+        assert_eq!(rusty_files_value("hg_frost = 40 # poco", "hg_frost"), Some("40"));
+    }
+
+    #[test]
+    fn the_rustyfiles_settings_are_read_with_a_bom_and_a_limit() {
+        let read = |b: &[u8]| settings_text(b);
+        let bom = read(b"\xEF\xBB\xBFlanguage = \"es-ES\"\n").unwrap();
+        assert_eq!(rusty_files_value(&bom, "language"), Some("es-ES"), "en la primera línea");
+        assert_eq!(read(b"").as_deref(), Some(""));
+        assert_eq!(read(&[0xC3, 0x28]), None);
+        let mut big = b"language = \"es-ES\"\n".to_vec();
+        big.resize(SETTINGS_MAX, b'#');
+        assert!(read(&big).is_some(), "justo en el tope");
+        big.push(b'#');
+        assert_eq!(read(&big), None, "uno más se ignora entero");
+        // Uno sin fin no se lee hasta el final.
+        assert_eq!(settings_text(std::io::repeat(b'#')), None);
+    }
 
     #[test]
     fn rustyfiles_hands_its_look_and_language() {
@@ -357,6 +576,113 @@ mod tests {
         );
         assert_eq!(Remote::from_args(&a(&["--quit"])), Remote::Quit);
         assert_eq!(Remote::from_args(&a(&[])), Remote::Open);
+    }
+
+    #[test]
+    fn touching_the_switch_always_reaches_the_run_key() {
+        // Complemento recién instalado: guardado sí, sin clave Run. Encender
+        // no cambia lo guardado, pero hay que escribir la clave (D182).
+        assert_eq!(autostart_edit(false, true, true), (true, Some(true)));
+        assert_eq!(autostart_edit(true, false, false), (false, Some(false)));
+        // Coinciden: como siempre.
+        assert_eq!(autostart_edit(false, true, false), (true, Some(true)));
+        assert_eq!(autostart_edit(true, false, true), (false, Some(false)));
+        // Sin tocarlo, ni orden ni cambio, coincidan o no.
+        for shown in [false, true] {
+            for saved in [false, true] {
+                assert_eq!(autostart_edit(shown, shown, saved), (saved, None));
+            }
+        }
+    }
+
+    /// Una clave Run de mentira.
+    #[derive(Default)]
+    struct FakeRun {
+        exists: bool,
+        value: bool,
+        /// Windows no deja ni abrirla para escribir ni crearla.
+        denied: bool,
+        /// Un antivirus deshace lo escrito sin dar error.
+        undone: bool,
+        created: u32,
+    }
+
+    impl RunKey for FakeRun {
+        type Error = &'static str;
+        fn open(&mut self) -> Result<bool, Self::Error> {
+            match (self.exists, self.denied) {
+                (true, true) => Err("denegado"),
+                (exists, _) => Ok(exists),
+            }
+        }
+        fn create(&mut self) -> Result<(), Self::Error> {
+            if self.denied {
+                return Err("denegado");
+            }
+            self.created += 1;
+            self.exists = true;
+            Ok(())
+        }
+        fn put(&mut self) -> Result<(), Self::Error> {
+            assert!(self.exists);
+            self.value |= !self.undone;
+            Ok(())
+        }
+        fn remove(&mut self) -> Result<(), Self::Error> {
+            assert!(self.exists);
+            self.value &= self.undone;
+            Ok(())
+        }
+        fn is_on(&self) -> bool {
+            self.exists && self.value
+        }
+    }
+
+    #[test]
+    fn a_missing_run_key_is_created_only_to_turn_it_on() {
+        let mut key = FakeRun::default();
+        // Leer y apagar no la crean, y apagar lo que no está no es un fallo.
+        for asked in [None, Some(false)] {
+            let done = apply_autostart(&mut key, asked);
+            assert!(!done.on && !done.refused && done.error.is_none(), "{asked:?}");
+            assert_eq!(key.created, 0, "{asked:?}");
+        }
+        let done = apply_autostart(&mut key, Some(true));
+        assert!(done.on && !done.refused && done.error.is_none());
+        assert_eq!(key.created, 1);
+        // Ya está: ni leer, ni apagar, ni encender la crean otra vez.
+        assert!(apply_autostart(&mut key, None).on);
+        assert!(!apply_autostart(&mut key, Some(false)).on);
+        assert!(apply_autostart(&mut key, Some(true)).on);
+        assert_eq!(key.created, 1);
+    }
+
+    #[test]
+    fn what_windows_does_not_allow_is_refused_and_the_real_state_stays() {
+        for (exists, value) in [(false, false), (true, false), (true, true)] {
+            let mut key = FakeRun {
+                exists,
+                value,
+                denied: true,
+                ..Default::default()
+            };
+            let done = apply_autostart(&mut key, Some(!value));
+            assert_eq!((done.on, done.refused, done.error), (value, true, Some("denegado")));
+            // Sin pedir nada, o pidiendo lo que ya hay, no hay de qué avisar.
+            assert!(!apply_autostart(&mut key, None).refused);
+            assert!(!apply_autostart(&mut key, Some(value)).refused);
+        }
+        // Sin error, pero no quedó: también.
+        for value in [false, true] {
+            let mut key = FakeRun {
+                exists: true,
+                value,
+                undone: true,
+                ..Default::default()
+            };
+            let done = apply_autostart(&mut key, Some(!value));
+            assert_eq!((done.on, done.refused, done.error), (value, true, None));
+        }
     }
 
     #[test]
@@ -496,7 +822,7 @@ mod tests {
     #[test]
     fn run_values_are_quoted_paths() {
         let p = PathBuf::from(r"C:\a b\notchi.exe");
-        assert_eq!(run_value(&p), r#""C:\a b\notchi.exe""#);
+        assert_eq!(run_value(&p), r#""C:\a b\notchi.exe" --startup"#, "con su marca (D182)");
         assert_eq!(run_value_path(r#""C:\a b\notchi.exe""#), Some(p.clone()));
         assert_eq!(run_value_path(r#""C:\a b\notchi.exe" --tray"#), Some(p));
         assert_eq!(run_value_path(r"C:\n\notchi.exe --x"), Some(PathBuf::from(r"C:\n\notchi.exe")));
@@ -520,6 +846,19 @@ mod tests {
             should_rewrite_run(installed, &dev, false, |_| false),
             "uno que ya no existe se arregla"
         );
+    }
+
+    #[test]
+    fn a_run_value_without_its_mark_gets_it() {
+        // El de una versión anterior: sin la marca, un arranque con Windows
+        // parecería del usuario y la bienvenida se abriría sola (D182).
+        let own = PathBuf::from(r"C:\Program Files\Notchi\notchi.exe");
+        let old = r#""C:\Program Files\Notchi\notchi.exe""#;
+        assert!(should_rewrite_run(old, &own, false, |_| true));
+        assert!(!should_rewrite_run(&run_value(&own), &own, false, |_| true));
+        assert!(should_rewrite_run(old, &own, true, |_| true));
+        // El de otro Notchi no se toca, tenga marca o no.
+        assert!(!should_rewrite_run(r#""C:\otro\notchi.exe""#, &own, false, |_| true));
     }
 
     #[test]
@@ -555,5 +894,32 @@ mod tests {
         assert_eq!(reply(Remote::Open, old, new), Reply::OpenSettings, "una vieja no echa a la nueva");
         assert_eq!(reply(Remote::Settings, new, old), Reply::OpenSettings);
         assert_eq!(reply(Remote::Quit, old, new), Reply::Quit);
+    }
+
+    #[test]
+    fn settings_request_reads_the_section() {
+        let args = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(settings_request(&args(&["--settings=water"])), Some("water"));
+        assert_eq!(settings_request(&args(&["--lang", "es", "--settings= music "])), Some("music"));
+        assert_eq!(settings_request(&args(&["--settings"])), None);
+        assert_eq!(settings_request(&args(&["--settings="])), None);
+        assert_eq!(settings_request(&args(&[])), None);
+        assert_eq!(Remote::from_args(&args(&["--settings=water"])), Remote::Settings);
+    }
+
+    #[test]
+    fn remote_codes_carry_the_section() {
+        use crate::settings_schema::Section;
+        for s in Section::ALL {
+            let code = section_code(s.key()).unwrap();
+            assert_eq!(section_from_code(code), Some(s));
+            // Una versión anterior no la entiende: no es ninguna de sus órdenes.
+            assert_eq!(Remote::from_code(code), None);
+        }
+        assert_eq!(section_code("nada"), None);
+        assert_eq!(section_from_code(Remote::Settings as usize), None);
+        assert_eq!(section_from_code(SECTION_CODE), None);
+        assert_eq!(section_from_code(SECTION_CODE | (99 << 8)), None);
+        assert_eq!(Remote::from_code(SECTION_CODE), None);
     }
 }

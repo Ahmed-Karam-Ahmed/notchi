@@ -32,6 +32,7 @@ impl LocalDateTime {
         weekday_from_days(days_from_civil(self.year, self.month, self.day))
     }
     /// `YYYY-MM-DD`, used as the key for daily logs.
+    #[cfg(test)]
     pub fn day_key(&self) -> String {
         format!("{:04}-{:02}-{:02}", self.year, self.month, self.day)
     }
@@ -145,12 +146,13 @@ impl TryFrom<String> for Date {
     }
 }
 
-/// Las seis semanas que muestra el calendario de un mes, de lunes a domingo,
-/// desde el lunes de la semana del día 1.
-pub fn month_grid(year: i32, month: u8) -> [Date; 42] {
+/// Las seis semanas que muestra el calendario de un mes, desde el primer día
+/// de la semana (`week_start`: 0 = domingo, 1 = lunes…) de la semana del
+/// día 1 (D173; antes siempre el lunes).
+pub fn month_grid(year: i32, month: u8, week_start: u8) -> [Date; 42] {
     let first = Date { year, month, day: 1 };
-    // Días desde el lunes: el domingo (0) es el séptimo día de la semana.
-    let back = (first.weekday() as i64 + 6) % 7;
+    // Días desde el primero de la semana.
+    let back = (first.weekday() as i64 + 7 - (week_start % 7) as i64) % 7;
     let start = first.days() - back;
     std::array::from_fn(|i| Date::from_days(start + i as i64))
 }
@@ -205,6 +207,7 @@ pub fn days_in_month(year: i32, month: u8) -> u8 {
 }
 
 /// "3:07", "1:02:03" (negative values clamp to 0).
+#[cfg(test)]
 pub fn fmt_duration(secs: f64) -> String {
     let s = secs.max(0.0).floor() as u64;
     let (h, m, s) = (s / 3600, (s / 60) % 60, s % 60);
@@ -218,7 +221,7 @@ pub fn fmt_duration(secs: f64) -> String {
 /// Countdown "24:59" — rounds up so a timer shows 25:00 at start and 0:00 only at the end.
 pub fn fmt_countdown(secs: f64) -> String {
     let s = secs.max(0.0).ceil() as u64;
-    format!("{:02}:{:02}", s / 60, s % 60)
+    crate::locale::current().digits(&format!("{:02}:{:02}", s / 60, s % 60))
 }
 
 #[cfg(test)]
@@ -321,12 +324,21 @@ mod tests {
 
     #[test]
     fn month_grid_starts_on_monday() {
-        let g = month_grid(2026, 10);
+        let g = month_grid(2026, 10, 1);
         assert_eq!(g[0], d(2026, 9, 28));
         assert_eq!(g[3], d(2026, 10, 1));
         assert_eq!(g[41], d(2026, 11, 8));
         // Un mes que empieza en lunes no deja una semana vacía delante.
-        assert_eq!(month_grid(2026, 6)[0], d(2026, 6, 1));
+        assert_eq!(month_grid(2026, 6, 1)[0], d(2026, 6, 1));
+    }
+
+    #[test]
+    fn month_grid_starts_on_the_first_day_of_the_week() {
+        // Octubre de 2026 empieza en jueves.
+        assert_eq!(month_grid(2026, 10, 0)[0], d(2026, 9, 27), "domingo");
+        assert_eq!(month_grid(2026, 10, 6)[0], d(2026, 9, 26), "sábado");
+        assert_eq!(month_grid(2026, 10, 4)[0], d(2026, 10, 1), "jueves: el día 1, sin semana vacía");
+        assert_eq!(month_grid(2026, 10, 0)[0].weekday(), 0);
     }
 
     #[test]

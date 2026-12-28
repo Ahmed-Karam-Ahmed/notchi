@@ -21,47 +21,51 @@ struct Lexer<'a> {
     i: usize,
 }
 
-impl<'a> Lexer<'a> {
-    fn skip_ws(&mut self) {
-        while self.i < self.s.len() && (self.s[self.i].is_ascii_whitespace() || self.s[self.i] == b',') {
-            self.i += 1;
-        }
+impl Lexer<'_> {
+    fn peek(&self) -> Option<u8> {
+        self.s.get(self.i).copied()
     }
+
+    /// Pasa el byte de ahora si cumple `is`.
+    fn eat(&mut self, is: impl Fn(u8) -> bool) -> bool {
+        let ok = self.peek().is_some_and(is);
+        self.i += ok as usize;
+        ok
+    }
+
+    /// Pasa las cifras que haya; dice si había alguna.
+    fn digits(&mut self) -> bool {
+        let start = self.i;
+        while self.eat(|c| c.is_ascii_digit()) {}
+        self.i > start
+    }
+
+    fn skip_ws(&mut self) {
+        while self.eat(|c| c.is_ascii_whitespace() || c == b',') {}
+    }
+
     fn peek_cmd(&mut self) -> Option<u8> {
         self.skip_ws();
-        self.s.get(self.i).copied().filter(|c| c.is_ascii_alphabetic())
+        self.peek().filter(u8::is_ascii_alphabetic)
     }
+
     fn at_number(&mut self) -> bool {
         self.skip_ws();
-        matches!(self.s.get(self.i), Some(c) if c.is_ascii_digit() || *c == b'-' || *c == b'+' || *c == b'.')
+        self.peek().is_some_and(|c| matches!(c, b'0'..=b'9' | b'-' | b'+' | b'.'))
     }
+
     fn number(&mut self) -> Result<f32, ParseError> {
+        let sign = |c: u8| matches!(c, b'-' | b'+');
         self.skip_ws();
         let start = self.i;
-        if matches!(self.s.get(self.i), Some(b'-') | Some(b'+')) {
-            self.i += 1;
+        self.eat(sign);
+        let mut seen_digit = self.digits();
+        if self.eat(|c| c == b'.') {
+            seen_digit |= self.digits();
         }
-        let mut seen_dot = false;
-        let mut seen_digit = false;
-        while let Some(&c) = self.s.get(self.i) {
-            if c.is_ascii_digit() {
-                seen_digit = true;
-                self.i += 1;
-            } else if c == b'.' && !seen_dot {
-                seen_dot = true;
-                self.i += 1;
-            } else {
-                break;
-            }
-        }
-        if matches!(self.s.get(self.i), Some(b'e') | Some(b'E')) {
-            self.i += 1;
-            if matches!(self.s.get(self.i), Some(b'-') | Some(b'+')) {
-                self.i += 1;
-            }
-            while matches!(self.s.get(self.i), Some(c) if c.is_ascii_digit()) {
-                self.i += 1;
-            }
+        if self.eat(|c| matches!(c, b'e' | b'E')) {
+            self.eat(sign);
+            self.digits();
         }
         if !seen_digit {
             return Err(ParseError(format!("expected number at byte {start}")));
@@ -71,19 +75,20 @@ impl<'a> Lexer<'a> {
             .and_then(|t| t.parse::<f32>().ok())
             .ok_or_else(|| ParseError(format!("bad number at byte {start}")))
     }
+
+    /// Un punto, contado desde `from`.
+    fn point(&mut self, from: (f32, f32)) -> Result<(f32, f32), ParseError> {
+        Ok((self.number()? + from.0, self.number()? + from.1))
+    }
+
     /// Arc flags may be written without separators ("a1 1 0 01 2 2").
     fn flag(&mut self) -> Result<bool, ParseError> {
         self.skip_ws();
-        match self.s.get(self.i) {
-            Some(b'0') => {
-                self.i += 1;
-                Ok(false)
-            }
-            Some(b'1') => {
-                self.i += 1;
-                Ok(true)
-            }
-            _ => Err(ParseError(format!("expected arc flag at byte {}", self.i))),
+        let on = self.eat(|c| c == b'1');
+        if on || self.eat(|c| c == b'0') {
+            Ok(on)
+        } else {
+            Err(ParseError(format!("expected arc flag at byte {}", self.i)))
         }
     }
 }
@@ -93,9 +98,8 @@ impl<'a> Lexer<'a> {
 pub fn parse(d: &str) -> Result<Vec<Seg>, ParseError> {
     let mut lx = Lexer { s: d.as_bytes(), i: 0 };
     let mut out = Vec::new();
-    let (mut cx, mut cy) = (0.0f32, 0.0f32);
-    let (mut sx, mut sy) = (0.0f32, 0.0f32);
-    let mut last_ctrl: Option<(f32, f32, bool)> = None; // (x, y, is_cubic)
+    let (mut at, mut start) = ((0.0f32, 0.0f32), (0.0f32, 0.0f32));
+    let mut last_ctrl: Option<((f32, f32), bool)> = None; // (punto, es de una cúbica)
     let mut cmd: Option<u8> = None;
 
     loop {
@@ -109,99 +113,61 @@ pub fn parse(d: &str) -> Result<Vec<Seg>, ParseError> {
             return Err(ParseError("path must start with a command".into()));
         };
         let rel = c.is_ascii_lowercase();
-        let (ox, oy) = if rel { (cx, cy) } else { (0.0, 0.0) };
-        match c.to_ascii_uppercase() {
+        let from = if rel { at } else { (0.0, 0.0) };
+        // El control que da por hecho una curva encadenada (`S`, `T`): el de la
+        // anterior, si era de las suyas, del otro lado del punto.
+        let before = last_ctrl.take();
+        let mirrored = |cubic: bool| match before {
+            Some((p, kind)) if kind == cubic => (2.0 * at.0 - p.0, 2.0 * at.1 - p.1),
+            _ => at,
+        };
+        at = match c.to_ascii_uppercase() {
             b'M' => {
-                let (x, y) = (lx.number()? + ox, lx.number()? + oy);
-                out.push(Seg::MoveTo(x, y));
-                cx = x;
-                cy = y;
-                sx = x;
-                sy = y;
-                last_ctrl = None;
+                start = lx.point(from)?;
+                out.push(Seg::MoveTo(start.0, start.1));
                 // Subsequent pairs are implicit LineTo.
                 cmd = Some(if rel { b'l' } else { b'L' });
+                start
             }
-            b'L' => {
-                let (x, y) = (lx.number()? + ox, lx.number()? + oy);
+            kind @ (b'L' | b'H' | b'V') => {
+                let (x, y) = match kind {
+                    b'H' => (lx.number()? + from.0, at.1),
+                    b'V' => (at.0, lx.number()? + from.1),
+                    _ => lx.point(from)?,
+                };
                 out.push(Seg::LineTo(x, y));
-                cx = x;
-                cy = y;
-                last_ctrl = None;
+                (x, y)
             }
-            b'H' => {
-                let x = lx.number()? + ox;
-                out.push(Seg::LineTo(x, cy));
-                cx = x;
-                last_ctrl = None;
-            }
-            b'V' => {
-                let y = lx.number()? + oy;
-                out.push(Seg::LineTo(cx, y));
-                cy = y;
-                last_ctrl = None;
-            }
-            b'C' => {
-                let (x1, y1) = (lx.number()? + ox, lx.number()? + oy);
-                let (x2, y2) = (lx.number()? + ox, lx.number()? + oy);
-                let (x, y) = (lx.number()? + ox, lx.number()? + oy);
+            kind @ (b'C' | b'S') => {
+                let (x1, y1) = if kind == b'C' { lx.point(from)? } else { mirrored(true) };
+                let (x2, y2) = lx.point(from)?;
+                let (x, y) = lx.point(from)?;
                 out.push(Seg::CubicTo(x1, y1, x2, y2, x, y));
-                last_ctrl = Some((x2, y2, true));
-                cx = x;
-                cy = y;
+                last_ctrl = Some(((x2, y2), true));
+                (x, y)
             }
-            b'S' => {
-                let (x1, y1) = match last_ctrl {
-                    Some((lx_, ly_, true)) => (2.0 * cx - lx_, 2.0 * cy - ly_),
-                    _ => (cx, cy),
-                };
-                let (x2, y2) = (lx.number()? + ox, lx.number()? + oy);
-                let (x, y) = (lx.number()? + ox, lx.number()? + oy);
-                out.push(Seg::CubicTo(x1, y1, x2, y2, x, y));
-                last_ctrl = Some((x2, y2, true));
-                cx = x;
-                cy = y;
-            }
-            b'Q' => {
-                let (x1, y1) = (lx.number()? + ox, lx.number()? + oy);
-                let (x, y) = (lx.number()? + ox, lx.number()? + oy);
+            kind @ (b'Q' | b'T') => {
+                let (x1, y1) = if kind == b'Q' { lx.point(from)? } else { mirrored(false) };
+                let (x, y) = lx.point(from)?;
                 out.push(Seg::QuadTo(x1, y1, x, y));
-                last_ctrl = Some((x1, y1, false));
-                cx = x;
-                cy = y;
-            }
-            b'T' => {
-                let (x1, y1) = match last_ctrl {
-                    Some((lx_, ly_, false)) => (2.0 * cx - lx_, 2.0 * cy - ly_),
-                    _ => (cx, cy),
-                };
-                let (x, y) = (lx.number()? + ox, lx.number()? + oy);
-                out.push(Seg::QuadTo(x1, y1, x, y));
-                last_ctrl = Some((x1, y1, false));
-                cx = x;
-                cy = y;
+                last_ctrl = Some(((x1, y1), false));
+                (x, y)
             }
             b'A' => {
-                let rx = lx.number()?.abs();
-                let ry = lx.number()?.abs();
+                let (rx, ry) = (lx.number()?.abs(), lx.number()?.abs());
                 let rot = lx.number()?;
-                let large = lx.flag()?;
-                let sweep = lx.flag()?;
-                let (x, y) = (lx.number()? + ox, lx.number()? + oy);
+                let (large, sweep) = (lx.flag()?, lx.flag()?);
+                let (x, y) = lx.point(from)?;
                 out.push(Seg::ArcTo(rx, ry, rot, large, sweep, x, y));
-                cx = x;
-                cy = y;
-                last_ctrl = None;
+                (x, y)
             }
             b'Z' => {
                 out.push(Seg::Close);
-                cx = sx;
-                cy = sy;
-                last_ctrl = None;
                 cmd = None;
+                start
             }
             other => return Err(ParseError(format!("unsupported command '{}'", other as char))),
-        }
+        };
     }
     Ok(out)
 }
@@ -295,11 +261,13 @@ pub fn arc_to_cubics(x1: f32, y1: f32, rx: f32, ry: f32, rot_deg: f32, large: bo
 }
 
 /// Convenience: SVG `<circle>` as path data (two arcs).
+#[cfg(test)]
 pub fn circle(cx: f32, cy: f32, r: f32) -> String {
     format!("M{} {}a{r} {r} 0 1 0 {} 0a{r} {r} 0 1 0 {} 0", cx - r, cy, 2.0 * r, -2.0 * r)
 }
 
 /// Convenience: SVG `<rect>` with corner radius as path data.
+#[cfg(test)]
 pub fn rect(x: f32, y: f32, w: f32, h: f32, rx: f32) -> String {
     let r = rx.min(w / 2.0).min(h / 2.0);
     if r <= 0.0 {
@@ -360,6 +328,17 @@ mod tests {
     fn smooth_cubic_reflects() {
         let segs = parse("M0 0 C1 1 2 1 3 0 S5 -1 6 0").unwrap();
         assert_eq!(segs[2], Seg::CubicTo(4.0, -1.0, 5.0, -1.0, 6.0, 0.0));
+    }
+
+    /// El control reflejado solo sale de una curva de su misma clase, y en
+    /// relativo se cuenta igual; una línea entre medias lo olvida.
+    #[test]
+    fn smooth_curves_reflect_only_their_own_kind() {
+        let segs = parse("m1 1 q2 4 4 0 t4 0 s1 2 3 0 l1 0 t2 0 z t1 1").unwrap();
+        assert_eq!(segs[2], Seg::QuadTo(7.0, -3.0, 9.0, 1.0));
+        assert_eq!(segs[3], Seg::CubicTo(9.0, 1.0, 10.0, 3.0, 12.0, 1.0));
+        assert_eq!(segs[5], Seg::QuadTo(13.0, 1.0, 15.0, 1.0));
+        assert_eq!(segs[7], Seg::QuadTo(1.0, 1.0, 2.0, 2.0));
     }
 
     #[test]

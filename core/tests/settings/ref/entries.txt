@@ -1,0 +1,3317 @@
+set.autostart
+  keys: ["autostart"]
+  section: general layer: Shown
+  title: "Start with Windows"
+  words: "startup boot login"
+  json autostart=true
+  default: Bool(true) shown "On"
+  set false: autostart=false
+  control: switch
+set.hover
+  keys: ["hover"]
+  section: notch layer: Shown
+  title: "Open the notch"
+  subtitle: "When the pointer reaches it"
+  words: "delay speed hover pointer mouse"
+  json hover="Normal"
+  default: Index(1) shown "Normal"
+  set 0: hover="Fast"
+  set 1:
+  set 2: hover="Slow"
+  set 3: hover="ClickOnly"
+  set 4: hover="Custom"
+  control: choice ["Fast", "Normal", "Slow", "Click only", "Custom"]
+set.hover.ms
+  keys: ["open_close.open_ms"]
+  section: notch layer: Shown
+  title: "Opening delay"
+  needs: false why "Choose Custom to set it"
+  json open_close.open_ms=120
+  default: Int(120) shown "0.12 s"
+  set 0: open_close.open_ms=0
+  set 2000: open_close.open_ms=2000
+  control: stepper 0..2000 step 50 label "0.12 s"
+set.close
+  keys: ["open_close.close"]
+  section: notch layer: Shown
+  title: "Close the notch"
+  subtitle: "When the pointer leaves it"
+  words: "delay speed hover pointer mouse"
+  json open_close.close="Normal"
+  default: Index(1) shown "Normal"
+  set 0: open_close.close="Fast"
+  set 1:
+  set 2: open_close.close="Slow"
+  set 3: open_close.close="Never"
+  set 4: open_close.close="Custom"
+  control: choice ["Fast", "Normal", "Slow", "Never", "Custom"]
+set.close.ms
+  keys: ["open_close.close_ms"]
+  section: notch layer: Shown
+  title: "Closing delay"
+  needs: false why "Choose Custom to set it"
+  json open_close.close_ms=350
+  default: Int(350) shown "0.35 s"
+  set 0: open_close.close_ms=0
+  set 2000: open_close.close_ms=2000
+  control: stepper 0..2000 step 50 label "0.35 s"
+set.open_page
+  keys: ["open_close.page"]
+  section: notch layer: Shown
+  title: "Page when opening"
+  subtitle: "Smart: what's playing, the running Pomodoro or the overdue tasks"
+  json open_close.page="last"
+  default: Index(0) shown "The last one"
+  set 0:
+  set 1: open_close.page="smart"
+  set 2: open_close.page="music"
+  set 3: open_close.page="pomodoro"
+  set 4: open_close.page="water"
+  set 5: open_close.page="shelf"
+  set 6: open_close.page="todo"
+  set 7: open_close.page="devices"
+  set 8: open_close.page="clipboard"
+  set 9: open_close.page="desktops"
+  set 10: open_close.page="resources"
+  control: choice ["The last one", "Smart", "Music & video", "Pomodoro", "Water", "Shelf", "Tasks", "Devices", "Clipboard", "Desktops", "System resources"]
+set.lift
+  keys: ["lift_on_hover"]
+  section: closed layer: Shown
+  title: "Lift on hover"
+  subtitle: "The closed notch grows a little under the pointer"
+  json lift_on_hover=true
+  default: Bool(true) shown "On"
+  set false: lift_on_hover=false
+  control: switch
+set.right_click
+  keys: ["actions.right_click"]
+  section: notch layer: Shown
+  title: "Right-click on the notch"
+  words: "gesture mouse button scroll action"
+  json actions.right_click="minimal.toggle"
+  default: Index(2) shown "Minimal"
+  set 0: actions.right_click="nothing"
+  set 1: actions.right_click="notch.toggle"
+  set 2:
+  set 3: actions.right_click="display.next"
+  set 4: actions.right_click="media.play_pause"
+  set 5: actions.right_click="media.next"
+  set 6: actions.right_click="media.prev"
+  set 7: actions.right_click="pomodoro.toggle"
+  set 8: actions.right_click="water.add"
+  set 9: actions.right_click="todo.new"
+  set 10: actions.right_click="alerts.pause"
+  set 11: actions.right_click="settings.open"
+  set 12: actions.right_click="page=music"
+  set 13: actions.right_click="page=pomodoro"
+  set 14: actions.right_click="page=water"
+  set 15: actions.right_click="page=shelf"
+  set 16: actions.right_click="page=todo"
+  set 17: actions.right_click="page=devices"
+  set 18: actions.right_click="page=clipboard"
+  set 19: actions.right_click="page=desktops"
+  set 20: actions.right_click="page=resources"
+  control: choice ["Nothing", "Open or close the notch", "Minimal", "Next display", "Play or pause", "Next song", "Previous song", "Start or pause the Pomodoro", "Drink", "New task", "Pause notifications", "Open Settings", "Open Music and video", "Open Pomodoro", "Open Water", "Open Shelf", "Open Tasks", "Open Devices", "Open Clipboard", "Open Desktops", "Open System resources"]
+set.middle_click
+  keys: ["actions.middle_click"]
+  section: notch layer: Shown
+  title: "Middle-click on the notch"
+  words: "gesture mouse button scroll action"
+  json actions.middle_click="nothing"
+  default: Index(0) shown "Nothing"
+  set 0:
+  set 1: actions.middle_click="notch.toggle"
+  set 2: actions.middle_click="minimal.toggle"
+  set 3: actions.middle_click="display.next"
+  set 4: actions.middle_click="media.play_pause"
+  set 5: actions.middle_click="media.next"
+  set 6: actions.middle_click="media.prev"
+  set 7: actions.middle_click="pomodoro.toggle"
+  set 8: actions.middle_click="water.add"
+  set 9: actions.middle_click="todo.new"
+  set 10: actions.middle_click="alerts.pause"
+  set 11: actions.middle_click="settings.open"
+  set 12: actions.middle_click="page=music"
+  set 13: actions.middle_click="page=pomodoro"
+  set 14: actions.middle_click="page=water"
+  set 15: actions.middle_click="page=shelf"
+  set 16: actions.middle_click="page=todo"
+  set 17: actions.middle_click="page=devices"
+  set 18: actions.middle_click="page=clipboard"
+  set 19: actions.middle_click="page=desktops"
+  set 20: actions.middle_click="page=resources"
+  control: choice ["Nothing", "Open or close the notch", "Minimal", "Next display", "Play or pause", "Next song", "Previous song", "Start or pause the Pomodoro", "Drink", "New task", "Pause notifications", "Open Settings", "Open Music and video", "Open Pomodoro", "Open Water", "Open Shelf", "Open Tasks", "Open Devices", "Open Clipboard", "Open Desktops", "Open System resources"]
+set.double_click
+  keys: ["actions.double_click"]
+  section: notch layer: Shown
+  title: "Double-click on the closed notch"
+  subtitle: "A single click then waits a moment to tell them apart"
+  words: "gesture mouse button scroll action"
+  json actions.double_click="nothing"
+  default: Index(0) shown "Nothing"
+  set 0:
+  set 1: actions.double_click="notch.toggle"
+  set 2: actions.double_click="minimal.toggle"
+  set 3: actions.double_click="display.next"
+  set 4: actions.double_click="media.play_pause"
+  set 5: actions.double_click="media.next"
+  set 6: actions.double_click="media.prev"
+  set 7: actions.double_click="pomodoro.toggle"
+  set 8: actions.double_click="water.add"
+  set 9: actions.double_click="todo.new"
+  set 10: actions.double_click="alerts.pause"
+  set 11: actions.double_click="settings.open"
+  set 12: actions.double_click="page=music"
+  set 13: actions.double_click="page=pomodoro"
+  set 14: actions.double_click="page=water"
+  set 15: actions.double_click="page=shelf"
+  set 16: actions.double_click="page=todo"
+  set 17: actions.double_click="page=devices"
+  set 18: actions.double_click="page=clipboard"
+  set 19: actions.double_click="page=desktops"
+  set 20: actions.double_click="page=resources"
+  control: choice ["Nothing", "Open or close the notch", "Minimal", "Next display", "Play or pause", "Next song", "Previous song", "Start or pause the Pomodoro", "Drink", "New task", "Pause notifications", "Open Settings", "Open Music and video", "Open Pomodoro", "Open Water", "Open Shelf", "Open Tasks", "Open Devices", "Open Clipboard", "Open Desktops", "Open System resources"]
+set.wheel
+  keys: ["actions.wheel"]
+  section: notch layer: Shown
+  title: "Wheel on the closed notch"
+  words: "gesture mouse button scroll action"
+  json actions.wheel="nothing"
+  default: Index(0) shown "Nothing"
+  set 0:
+  set 1: actions.wheel="volume"
+  set 2: actions.wheel="page"
+  set 3: actions.wheel="track"
+  control: choice ["Nothing", "Volume", "Change page", "Change song"]
+set.language
+  keys: ["language", "language_chosen"]
+  section: language layer: Shown
+  title: "Language"
+  words: "translate english spanish"
+  json language="en"
+  json language_chosen=false
+  control: custom Language
+set.autostart_asked
+  keys: ["autostart_asked"]
+  section: general layer: Internal
+  title: "Start with Windows already asked"
+  json autostart_asked=false
+  control: special
+set.welcome
+  keys: []
+  section: general layer: Shown
+  title: "See the welcome again"
+  subtitle: "The first steps, one by one; your settings stay as they are"
+  words: "tour guide first steps tutorial start"
+  control: custom Welcome
+set.welcome_done
+  keys: ["welcome_done"]
+  section: general layer: Internal
+  title: "Welcome already seen"
+  json welcome_done=false
+  control: special
+set.look_offered
+  keys: ["look_offered"]
+  section: general layer: Internal
+  title: "Last new look offered"
+  json look_offered=0
+  control: special
+set.news_seen
+  keys: ["news_seen"]
+  section: about layer: Internal
+  title: "Last version whose news were shown"
+  json news_seen=""
+  control: special
+set.rules
+  keys: ["rules"]
+  section: rules layer: Shown
+  title: "Rules"
+  subtitle: "When something happens, Notchi does what you say"
+  json rules=true
+  default: Bool(true) shown "On"
+  set false: rules=false
+  control: switch
+set.rules.list
+  keys: []
+  section: rules layer: Shown
+  title: "Your rules"
+  words: "automation when then trigger schedule reminder open program"
+  control: special
+set.rules_ok
+  keys: ["rules_ok"]
+  section: rules layer: Internal
+  title: "Rules that may open programs"
+  json rules_ok=[]
+  control: special
+set.commands
+  keys: []
+  section: rules layer: Shown
+  title: "Commands from outside"
+  words: "command line terminal shortcut script"
+  control: special
+set.profiles
+  keys: []
+  section: rules layer: Shown
+  title: "Profiles"
+  words: "light saving minimum usage default look"
+  control: special
+set.version
+  keys: ["settings_version"]
+  section: about layer: Internal
+  title: "Settings file version"
+  json settings_version=32
+  control: special
+set.monitor
+  keys: ["displays.show", "displays.chosen"]
+  section: display layer: Shown
+  title: "Notch display"
+  json displays.show="main"
+  json displays.chosen=[]
+  control: special
+set.monitor.main
+  keys: ["displays.show", "displays.chosen"]
+  section: display layer: Shown
+  title: "Follow the main display"
+  subtitle: "If the main display changes, the notch moves with it"
+  json displays.show="main"
+  json displays.chosen=[]
+  control: custom FollowMain
+set.monitor.several
+  keys: ["displays.show", "displays.chosen"]
+  section: display layer: Shown
+  title: "Notch on several displays"
+  subtitle: "On all of them, or only on the ones you mark above"
+  words: "Experimental"
+  json displays.show="main"
+  json displays.chosen=[]
+  control: custom SeveralDisplays
+set.monitor.alerts
+  keys: ["displays.alerts", "displays.alerts_on"]
+  section: display layer: Shown
+  title: "Where notifications show"
+  json displays.alerts="cursor"
+  json displays.alerts_on=null
+  control: custom AlertsOn
+set.scale
+  keys: ["scale"]
+  section: display layer: Shown
+  title: "Notch size"
+  subtitle: "100%"
+  words: "big small scale zoom"
+  json scale=1.0
+  default: Float(1.0) shown "100%"
+  set 0.8: scale=0.800000011920929
+  set 1.6: scale=1.600000023841858
+  control: slider 0.8..1.6 step 0.05
+set.style
+  keys: ["style"]
+  section: appearance layer: Shown
+  title: "Style"
+  words: "theme skin color glass"
+  json style="Classic"
+  control: special
+set.style.rusty
+  keys: ["follow_rusty_skin"]
+  section: appearance layer: Shown
+  title: "Follow the Rusty Files skin"
+  json follow_rusty_skin=false
+  control: special
+set.rusty.material
+  keys: ["rusty.material"]
+  section: appearance layer: Shown
+  title: "Material"
+  subtitle: "Same as in Rusty Files"
+  words: "transparent blur"
+  json rusty.material=true
+  default: Bool(true) shown "On"
+  set false: rusty.material=false
+  control: switch
+set.rusty.accent
+  keys: ["rusty.accent"]
+  section: appearance layer: Shown
+  title: "Accent"
+  subtitle: "Same as in Rusty Files"
+  json rusty.accent=true
+  default: Bool(true) shown "On"
+  set false: rusty.accent=false
+  control: switch
+set.rusty.font
+  keys: ["rusty.font"]
+  section: appearance layer: Shown
+  title: "Font"
+  subtitle: "Same as in Rusty Files"
+  json rusty.font=true
+  default: Bool(true) shown "On"
+  set false: rusty.font=false
+  control: switch
+set.rusty.text_size
+  keys: ["rusty.text_size"]
+  section: appearance layer: Shown
+  title: "Text size"
+  subtitle: "Same as in Rusty Files"
+  words: "big small scale zoom"
+  json rusty.text_size=true
+  default: Bool(true) shown "On"
+  set false: rusty.text_size=false
+  control: switch
+set.glass
+  keys: ["frost_glass", "liquid_glass"]
+  section: appearance layer: Shown
+  title: "Glass"
+  words: "transparent blur"
+  json frost_glass={"blur":1.0,"blur_quality":"Balanced","dispersion":0.0,"fluency":"Normal","freeze_in_rest":true,"lens":0.0,"mode":"Dark","rim":1.0,"saturation":1.1200000047683716,"see_through":0.5399999618530273,"shadow":1.0}
+  json liquid_glass={"blur":1.0,"blur_quality":"Balanced","dispersion":0.02500000037252903,"fluency":"Normal","freeze_in_rest":true,"lens":1.0,"mode":"Auto","rim":1.0,"saturation":1.600000023841858,"see_through":0.800000011920929,"shadow":1.0}
+  control: special
+set.skin.name
+  keys: ["skin.name"]
+  section: appearance layer: Shown
+  title: "Name"
+  subtitle: "The name it is saved with in My skins"
+  words: "skin theme colour color custom editor"
+  needs: true why "Choose a style other than Rusty Files to edit it"
+  json skin.name=""
+  default: Text("") shown ""
+  set x: skin.name="x"
+  control: text max 40 placeholder "My skin"
+set.skin.ground
+  keys: ["skin.ground"]
+  section: appearance layer: Shown
+  title: "Background"
+  words: "skin theme colour color custom editor"
+  needs: true why "With glass, the glass paints it"
+  json skin.ground=""
+  default: Text("") shown "As the style"
+  set #123456: skin.ground="#123456"
+  control: color accent=false ["As the style", "Black", "Graphite", "Navy", "Plum", "Forest", "White", "Cream", "Coral", "Mint", "Sky", "Lavender", "Sun", "Pink", "Custom"]
+set.skin.ground_alpha
+  keys: ["skin.ground_alpha"]
+  section: appearance layer: Shown
+  title: "Background opacity"
+  subtitle: "100%"
+  words: "transparent translucent"
+  needs: true why "With glass, the glass paints it"
+  json skin.ground_alpha=null
+  default: Float(1.0) shown "100%"
+  set 0: skin.ground_alpha=0.0
+  set 1:
+  control: slider 0..1 step 0.05
+set.skin.ink
+  keys: ["skin.ink"]
+  section: appearance layer: Shown
+  title: "Text and icons"
+  words: "skin theme colour color custom editor"
+  needs: true why "Choose a style other than Rusty Files to edit it"
+  json skin.ink=""
+  default: Text("") shown "As the style"
+  set #123456: skin.ink="#123456"
+  control: color accent=false ["As the style", "Black", "Graphite", "Navy", "Plum", "Forest", "White", "Cream", "Coral", "Mint", "Sky", "Lavender", "Sun", "Pink", "Custom"]
+set.skin.dim
+  keys: ["skin.dim"]
+  section: appearance layer: Shown
+  title: "Secondary text dimming"
+  subtitle: "100%"
+  words: "skin theme colour color custom editor"
+  needs: true why "Choose a style other than Rusty Files to edit it"
+  json skin.dim=1.0
+  default: Float(1.0) shown "100%"
+  set 0.5: skin.dim=0.5
+  set 1.5: skin.dim=1.5
+  control: slider 0.5..1.5 step 0.05
+set.skin.border
+  keys: ["skin.border"]
+  section: appearance layer: Shown
+  title: "Border"
+  words: "skin theme colour color custom editor"
+  needs: true why "With glass, the glass paints it"
+  json skin.border=""
+  default: Text("") shown "As the style"
+  set #123456: skin.border="#123456"
+  control: color accent=false ["As the style", "Black", "Graphite", "Navy", "Plum", "Forest", "White", "Cream", "Coral", "Mint", "Sky", "Lavender", "Sun", "Pink", "Custom"]
+set.skin.border_alpha
+  keys: ["skin.border_alpha"]
+  section: appearance layer: Shown
+  title: "Border opacity"
+  subtitle: "7%"
+  words: "skin theme colour color custom editor"
+  needs: true why "With glass, the glass paints it"
+  json skin.border_alpha=null
+  default: Float(0.07) shown "7%"
+  set 0: skin.border_alpha=0.0
+  set 1: skin.border_alpha=1.0
+  control: slider 0..1 step 0.05
+set.skin.border_w
+  keys: ["skin.border_w"]
+  section: appearance layer: Shown
+  title: "Border width"
+  subtitle: "1.0 dp"
+  words: "outline edge stroke"
+  needs: true why "With glass, the glass paints it"
+  json skin.border_w=1.0
+  default: Float(1.0) shown "1.0 dp"
+  set 0: skin.border_w=0.0
+  set 3: skin.border_w=3.0
+  control: slider 0..3 step 0.5
+set.skin.accent
+  keys: ["skin.accent"]
+  section: appearance layer: Shown
+  title: "Accent"
+  subtitle: "Notchi's blue: buttons, Music and Clipboard"
+  words: "skin theme colour color custom editor"
+  needs: true why "Turn off following Rusty Files' accent to edit it"
+  json skin.accent=""
+  default: Text("") shown "As the style"
+  set #123456: skin.accent="#123456"
+  control: color accent=true ["As the style", "Black", "Graphite", "Navy", "Plum", "Forest", "White", "Cream", "Coral", "Mint", "Sky", "Lavender", "Sun", "Pink", "Windows accent", "Custom"]
+set.skin.focus
+  keys: ["skin.focus"]
+  section: appearance layer: Shown
+  title: "Pomodoro focus"
+  words: "skin theme colour color custom editor"
+  needs: true why "Choose a style other than Rusty Files to edit it"
+  json skin.focus=""
+  default: Text("") shown "As the style"
+  set #123456: skin.focus="#123456"
+  control: color accent=true ["As the style", "Black", "Graphite", "Navy", "Plum", "Forest", "White", "Cream", "Coral", "Mint", "Sky", "Lavender", "Sun", "Pink", "Windows accent", "Custom"]
+set.skin.rest
+  keys: ["skin.rest"]
+  section: appearance layer: Shown
+  title: "Pomodoro break"
+  words: "skin theme colour color custom editor"
+  needs: true why "Choose a style other than Rusty Files to edit it"
+  json skin.rest=""
+  default: Text("") shown "As the style"
+  set #123456: skin.rest="#123456"
+  control: color accent=true ["As the style", "Black", "Graphite", "Navy", "Plum", "Forest", "White", "Cream", "Coral", "Mint", "Sky", "Lavender", "Sun", "Pink", "Windows accent", "Custom"]
+set.skin.water
+  keys: ["skin.water"]
+  section: appearance layer: Shown
+  title: "Water"
+  words: "skin theme colour color custom editor"
+  needs: true why "Choose a style other than Rusty Files to edit it"
+  json skin.water=""
+  default: Text("") shown "As the style"
+  set #123456: skin.water="#123456"
+  control: color accent=true ["As the style", "Black", "Graphite", "Navy", "Plum", "Forest", "White", "Cream", "Coral", "Mint", "Sky", "Lavender", "Sun", "Pink", "Windows accent", "Custom"]
+set.skin.corners
+  keys: ["skin.corners"]
+  section: appearance layer: Shown
+  title: "Corners"
+  subtitle: "100%"
+  words: "shape radius round square"
+  needs: true why "Choose a style other than Rusty Files to edit it"
+  json skin.corners=1.0
+  default: Float(1.0) shown "100%"
+  set 0: skin.corners=0.0
+  set 1.5: skin.corners=1.5
+  control: slider 0..1.5 step 0.05
+set.skin.shoulders
+  keys: ["skin.shoulders"]
+  section: appearance layer: Shown
+  title: "Shoulders"
+  subtitle: "The curves that join the notch to the top edge"
+  words: "shape ears"
+  needs: true why "Choose a style other than Rusty Files to edit it"
+  json skin.shoulders=22.0
+  default: Float(22.0) shown "22 dp"
+  set 0: skin.shoulders=0.0
+  set 22:
+  control: slider 0..22 step 1
+set.skin.mine
+  keys: []
+  section: appearance layer: Shown
+  title: "My skins"
+  words: "skin save export import share notchiskin"
+  control: special
+set.minimal
+  keys: ["minimal"]
+  section: closed layer: Shown
+  title: "Minimal"
+  subtitle: "The closed notch shrinks to a thin line"
+  words: "line thin small"
+  json minimal=false
+  default: Bool(false) shown "Off"
+  set true: minimal=true
+  control: switch
+set.time_format
+  keys: ["time_format"]
+  section: language layer: Shown
+  title: "Time format"
+  words: "clock"
+  json time_format="System"
+  default: Index(0) shown "Like Windows"
+  set 0:
+  set 1: time_format="H24"
+  set 2: time_format="H12"
+  set 3: time_format="Custom"
+  control: choice ["Like Windows", "24 h", "12 h", "Custom"]
+set.fmt.time
+  keys: ["formats.time_pattern"]
+  section: language layer: Shown
+  title: "Time pattern"
+  subtitle: "H 24 h, h 12 h, mm minutes, tt AM or PM; words in 'quotes'"
+  words: "custom clock separator"
+  needs: false why "Choose Custom to set it"
+  json formats.time_pattern=""
+  default: Text("") shown ""
+  set x: formats.time_pattern="x"
+  control: text max 80 placeholder "HH:mm"
+set.fmt.zero
+  keys: ["formats.hour_zero"]
+  section: language layer: Shown
+  title: "Zero before the hour"
+  needs: true why "Your own pattern decides it"
+  json formats.hour_zero="System"
+  default: Index(0) shown "Like Windows"
+  set 0:
+  set 1: formats.hour_zero="On"
+  set 2: formats.hour_zero="Off"
+  control: choice ["Like Windows", "09:05", "9:05"]
+set.fmt.am_pm
+  keys: ["formats.am_pm"]
+  section: language layer: Shown
+  title: "AM and PM"
+  words: "12 h morning afternoon"
+  json formats.am_pm="System"
+  default: Index(0) shown "Like Windows"
+  set 0:
+  set 1: formats.am_pm="Upper"
+  set 2: formats.am_pm="Lower"
+  set 3: formats.am_pm="Dots"
+  control: choice ["Like Windows", "AM, PM", "am, pm", "a. m., p. m."]
+set.link.seconds
+  keys: []
+  section: language layer: Shown
+  title: "Seconds: the clock piece with seconds"
+  control: link set.closed.center
+set.date_format
+  keys: ["date_format"]
+  section: language layer: Shown
+  title: "Date format"
+  words: "clock calendar"
+  json date_format="Full"
+  default: Index(0) shown "Full"
+  set 0:
+  set 1: date_format="Short"
+  set 2: date_format="DayMonth"
+  set 3: date_format="Numeric"
+  set 4: date_format="Custom"
+  control: choice ["Full", "Short", "Day and month", "Numbers", "Custom"]
+set.fmt.date
+  keys: ["formats.date_pattern"]
+  section: language layer: Shown
+  title: "Date pattern"
+  subtitle: "d day, M month, y year, ddd and MMM names; words in 'quotes'"
+  words: "custom day month year"
+  needs: false why "Choose Custom to set it"
+  json formats.date_pattern=""
+  default: Text("") shown ""
+  set x: formats.date_pattern="x"
+  control: text max 80 placeholder "ddd d MMM yyyy"
+set.fmt.order
+  keys: ["formats.date_order"]
+  section: language layer: Shown
+  title: "Date order"
+  words: "day month year"
+  needs: true why "Your own pattern decides it"
+  json formats.date_order="System"
+  default: Index(0) shown "Like Windows"
+  set 0:
+  set 1: formats.date_order="DayMonthYear"
+  set 2: formats.date_order="MonthDayYear"
+  set 3: formats.date_order="YearMonthDay"
+  control: choice ["Like Windows", "Day, month, year", "Month, day, year", "Year, month, day"]
+set.fmt.separator
+  keys: ["formats.date_separator"]
+  section: language layer: Shown
+  title: "Date separator"
+  subtitle: "When the month is a number"
+  needs: true why "Your own pattern decides it"
+  json formats.date_separator="System"
+  default: Index(0) shown "Like Windows"
+  set 0:
+  set 1: formats.date_separator="Slash"
+  set 2: formats.date_separator="Dash"
+  set 3: formats.date_separator="Dot"
+  set 4: formats.date_separator="Space"
+  control: choice ["Like Windows", "22/12", "22-12", "22.12", "22 12"]
+set.fmt.month
+  keys: ["formats.date_month"]
+  section: language layer: Shown
+  title: "The month"
+  needs: true why "Your own pattern decides it"
+  json formats.date_month="System"
+  default: Index(0) shown "Like Windows"
+  set 0:
+  set 1: formats.date_month="Name"
+  set 2: formats.date_month="Number"
+  control: choice ["Like Windows", "With its name", "With a number"]
+set.fmt.year
+  keys: ["formats.date_year"]
+  section: language layer: Shown
+  title: "The year"
+  needs: true why "Your own pattern decides it"
+  json formats.date_year="System"
+  default: Index(0) shown "Like Windows"
+  set 0:
+  set 1: formats.date_year="Four"
+  set 2: formats.date_year="Two"
+  control: choice ["Like Windows", "2026", "26"]
+set.fmt.region
+  keys: ["formats.region"]
+  section: language layer: Shown
+  title: "Region for the formats"
+  subtitle: "The other formats follow it"
+  words: "country locale"
+  json formats.region=""
+  default: Text("") shown "Like Windows"
+  control: custom FormatRegion
+set.fmt.presets
+  keys: []
+  section: language layer: Shown
+  title: "Set all the formats"
+  words: "preset ISO 8601 windows"
+  control: custom FormatPresets
+set.fmt.calendar
+  keys: ["formats.calendar"]
+  section: language layer: Shown
+  title: "Calendar"
+  subtitle: "For today's date"
+  words: "islamic persian hebrew thai japanese gregorian"
+  json formats.calendar="System"
+  default: Index(0) shown "Like Windows"
+  set 0:
+  set 1: formats.calendar="Gregorian"
+  set 2: formats.calendar="Hijri"
+  set 3: formats.calendar="UmAlQura"
+  set 4: formats.calendar="Persian"
+  set 5: formats.calendar="Hebrew"
+  set 6: formats.calendar="Thai"
+  set 7: formats.calendar="Japanese"
+  set 8: formats.calendar="Korean"
+  set 9: formats.calendar="Taiwan"
+  control: choice ["Like Windows", "Gregorian", "Islamic (Hijri)", "Islamic (Umm al-Qura)", "Persian", "Hebrew", "Thai Buddhist", "Japanese", "Korean", "Taiwan"]
+set.fmt.second
+  keys: ["formats.second_calendar"]
+  section: language layer: Shown
+  title: "Second calendar"
+  subtitle: "On each day of the planner"
+  words: "islamic persian hebrew thai japanese"
+  json formats.second_calendar="System"
+  default: Index(0) shown "Like Windows"
+  set 0:
+  set 1: formats.second_calendar="None"
+  set 2: formats.second_calendar="Hijri"
+  set 3: formats.second_calendar="UmAlQura"
+  set 4: formats.second_calendar="Persian"
+  set 5: formats.second_calendar="Hebrew"
+  set 6: formats.second_calendar="Thai"
+  set 7: formats.second_calendar="Japanese"
+  set 8: formats.second_calendar="Korean"
+  set 9: formats.second_calendar="Taiwan"
+  control: choice ["Like Windows", "None", "Islamic (Hijri)", "Islamic (Umm al-Qura)", "Persian", "Hebrew", "Thai Buddhist", "Japanese", "Korean", "Taiwan"]
+set.fmt.week
+  keys: ["formats.week_number"]
+  section: language layer: Shown
+  title: "Week number"
+  subtitle: "On the planner's calendar"
+  json formats.week_number="None"
+  default: Index(0) shown "None"
+  set 0:
+  set 1: formats.week_number="Iso"
+  set 2: formats.week_number="Us"
+  control: choice ["None", "ISO 8601", "US (week 1 has January 1)"]
+set.fmt.decimal
+  keys: ["formats.decimal"]
+  section: language layer: Shown
+  title: "Decimals"
+  words: "comma point separator"
+  json formats.decimal="System"
+  default: Index(0) shown "Like Windows"
+  set 0:
+  set 1: formats.decimal="Comma"
+  set 2: formats.decimal="Point"
+  control: choice ["Like Windows", "0,5", "0.5"]
+set.fmt.thousands
+  keys: ["formats.thousands"]
+  section: language layer: Shown
+  title: "Thousands"
+  words: "comma point separator"
+  json formats.thousands="System"
+  default: Index(0) shown "Like Windows"
+  set 0:
+  set 1: formats.thousands="Point"
+  set 2: formats.thousands="Comma"
+  set 3: formats.thousands="Space"
+  set 4: formats.thousands="Apostrophe"
+  control: choice ["Like Windows", "12.345", "12,345", "12 345", "12’345"]
+set.fmt.grouping
+  keys: ["formats.grouping"]
+  section: language layer: Shown
+  title: "Digit grouping"
+  words: "lakh crore indian"
+  json formats.grouping="System"
+  default: Index(0) shown "Like Windows"
+  set 0:
+  set 1: formats.grouping="Three"
+  set 2: formats.grouping="Indian"
+  set 3: formats.grouping="None"
+  control: choice ["Like Windows", "1 234 567", "12 34 567", "1234567"]
+set.fmt.digits
+  keys: ["formats.digits"]
+  section: language layer: Shown
+  title: "Digits"
+  words: "arabic persian numerals"
+  json formats.digits="System"
+  default: Index(0) shown "Like Windows"
+  set 0:
+  set 1: formats.digits="Latin"
+  set 2: formats.digits="ArabicIndic"
+  set 3: formats.digits="Persian"
+  set 4: formats.digits="Devanagari"
+  set 5: formats.digits="Bengali"
+  set 6: formats.digits="Thai"
+  control: choice ["Like Windows", "0123456789", "٠١٢٣٤٥٦٧٨٩", "۰۱۲۳۴۵۶۷۸۹", "०१२३४५६७८९", "০১২৩৪৫৬৭৮৯", "๐๑๒๓๔๕๖๗๘๙"]
+set.fmt.percent
+  keys: ["formats.percent"]
+  section: language layer: Shown
+  title: "Percentages"
+  json formats.percent="System"
+  default: Index(0) shown "Like Windows"
+  set 0:
+  set 1: formats.percent="Space"
+  set 2: formats.percent="Tight"
+  set 3: formats.percent="Before"
+  set 4: formats.percent="BeforeSpace"
+  control: choice ["Like Windows", "50 %", "50%", "%50", "% 50"]
+set.fmt.size
+  keys: ["formats.file_size"]
+  section: language layer: Shown
+  title: "File sizes"
+  words: "KB MB GB KiB MiB"
+  json formats.file_size="System"
+  default: Index(0) shown "1 MB = 1024 KB"
+  set 0:
+  set 1: formats.file_size="Decimal"
+  set 2: formats.file_size="Binary"
+  control: choice ["1 MB = 1024 KB", "1 MB = 1000 KB", "1 MiB = 1024 KiB"]
+set.fmt.duration
+  keys: ["formats.durations"]
+  section: language layer: Shown
+  title: "Durations"
+  words: "minutes hours"
+  json formats.durations="Words"
+  default: Index(0) shown "25 min"
+  set 0:
+  set 1: formats.durations="Clock"
+  set 2: formats.durations="Letter"
+  control: choice ["25 min", "0:25", "25m"]
+set.first_day
+  keys: ["first_weekday"]
+  section: language layer: Shown
+  title: "First day of the week"
+  subtitle: "Where the calendar's weeks begin"
+  words: "week monday sunday saturday calendar start"
+  json first_weekday="System"
+  default: Index(0) shown "Like Windows"
+  set 0:
+  set 1: first_weekday="Monday"
+  set 2: first_weekday="Tuesday"
+  set 3: first_weekday="Wednesday"
+  set 4: first_weekday="Thursday"
+  set 5: first_weekday="Friday"
+  set 6: first_weekday="Saturday"
+  set 7: first_weekday="Sunday"
+  control: choice ["Like Windows", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+set.workdays
+  keys: ["workdays"]
+  section: language layer: Shown
+  title: "Workdays"
+  subtitle: "Tasks that repeat on workdays follow them"
+  words: "weekend weekdays work repeat tasks"
+  json workdays=0
+  default: Index(0) shown "Like Windows"
+  set 0:
+  set 1: workdays=62
+  set 2: workdays=31
+  set 3: workdays=126
+  set 4: workdays=95
+  set 5: workdays=190
+  control: choice ["Like Windows", "Monday to Friday", "Sunday to Thursday", "Monday to Saturday", "Saturday to Thursday", "Custom"]
+set.workdays.days
+  keys: ["workdays"]
+  section: language layer: Shown
+  title: "Which days"
+  needs: false why "Choose Custom to set it"
+  json workdays=0
+  default: Int(0) shown "Like Windows"
+  control: custom WorkDays
+set.units
+  keys: ["units"]
+  section: language layer: Shown
+  title: "Units"
+  subtitle: "For the water"
+  words: "metric ounces liters litres water ml oz imperial measure"
+  json units="System"
+  default: Index(0) shown "Like Windows"
+  set 0:
+  set 1: units="Metric"
+  set 2: units="Us"
+  set 3: units="Imperial"
+  set 4: units="Cups"
+  control: choice ["Like Windows", "Metric (ml, L)", "US (fl oz)", "Imperial (fl oz)", "Cups (240 ml)"]
+set.capture
+  keys: ["hide_in_capture"]
+  section: notch layer: Shown
+  title: "In screenshots and screen sharing"
+  subtitle: "Screenshots, recordings and video calls don't show it"
+  words: "privacy record share hide"
+  json hide_in_capture=false
+  default: Bool(false) shown "Off"
+  set true: hide_in_capture=true
+  control: switch
+set.fullscreen
+  keys: ["hide_fullscreen"]
+  section: notch layer: Shown
+  title: "In full screen"
+  subtitle: "Games, videos and presentations"
+  words: "hide"
+  json hide_fullscreen=true
+  default: Bool(true) shown "On"
+  set false: hide_fullscreen=false
+  control: switch
+set.page.music
+  keys: ["pages.music"]
+  section: pages layer: Shown
+  title: "Music & video"
+  icon: Music
+  json pages.music=true
+  default: Bool(true) shown "On"
+  set false: pages.music=false
+  control: switch
+set.page.pomodoro
+  keys: ["pages.pomodoro"]
+  section: pages layer: Shown
+  title: "Pomodoro"
+  icon: Timer
+  json pages.pomodoro=true
+  default: Bool(true) shown "On"
+  set false: pages.pomodoro=false
+  control: switch
+set.page.water
+  keys: ["pages.water"]
+  section: pages layer: Shown
+  title: "Water"
+  icon: Drop
+  json pages.water=true
+  default: Bool(true) shown "On"
+  set false: pages.water=false
+  control: switch
+set.page.shelf
+  keys: ["pages.shelf"]
+  section: pages layer: Shown
+  title: "Shelf"
+  icon: Tray
+  json pages.shelf=true
+  default: Bool(true) shown "On"
+  set false: pages.shelf=false
+  control: switch
+set.page.todo
+  keys: ["pages.todo"]
+  section: pages layer: Shown
+  title: "Tasks"
+  icon: ListChecks
+  json pages.todo=true
+  default: Bool(true) shown "On"
+  set false: pages.todo=false
+  control: switch
+set.page.devices
+  keys: ["pages.devices"]
+  section: pages layer: Shown
+  title: "Devices"
+  icon: Battery
+  json pages.devices=false
+  default: Bool(false) shown "Off"
+  set true: pages.devices=true
+  control: switch
+set.page.clipboard
+  keys: ["pages.clipboard"]
+  section: pages layer: Shown
+  title: "Clipboard"
+  icon: Clipboard
+  json pages.clipboard=true
+  default: Bool(true) shown "On"
+  set false: pages.clipboard=false
+  control: switch
+set.page.desktops
+  keys: ["pages.desktops"]
+  section: pages layer: Shown
+  title: "Desktops"
+  icon: Desktops
+  json pages.desktops=false
+  default: Bool(false) shown "Off"
+  set true: pages.desktops=true
+  control: switch
+set.page.resources
+  keys: ["pages.resources"]
+  section: pages layer: Shown
+  title: "System resources"
+  icon: Resources
+  json pages.resources=false
+  default: Bool(false) shown "Off"
+  set true: pages.resources=true
+  control: switch
+set.page.order
+  keys: ["pages.order"]
+  section: pages layer: Shown
+  title: "Page order"
+  json pages.order=["music","pomodoro","water","shelf","todo","devices","clipboard","desktops","resources"]
+  control: special
+set.clip.keep
+  keys: ["keep_clipboard"]
+  section: clipboard layer: Shown
+  title: "Save clipboard history"
+  subtitle: "Otherwise it's cleared when Notchi closes"
+  icon: Clipboard
+  words: "disk save"
+  json keep_clipboard=false
+  default: Bool(false) shown "Off"
+  set true: keep_clipboard=true
+  control: switch
+set.al.paused
+  keys: ["alerts.paused"]
+  section: notices layer: Shown
+  title: "Pause notifications"
+  subtitle: "Until you turn it off; also in the tray menu"
+  words: "notification alert sound chime do not disturb"
+  json alerts.paused=false
+  default: Bool(false) shown "Off"
+  set true: alerts.paused=true
+  control: switch
+set.al.quiet
+  keys: ["alerts.quiet"]
+  section: notices layer: Shown
+  title: "Quiet hours"
+  words: "notification alert sound chime do not disturb"
+  json alerts.quiet=false
+  default: Bool(false) shown "Off"
+  set true: alerts.quiet=true
+  control: switch
+set.al.from
+  keys: ["alerts.quiet_from"]
+  section: notices layer: Shown
+  title: "From"
+  needs: false why "Turn on Quiet hours to choose it"
+  json alerts.quiet_from=22
+  default: Int(22) shown "22:00"
+  set 0: alerts.quiet_from=0
+  set 23: alerts.quiet_from=23
+  control: stepper 0..23 step 1 label "22:00"
+set.al.to
+  keys: ["alerts.quiet_to"]
+  section: notices layer: Shown
+  title: "To"
+  needs: false why "Turn on Quiet hours to choose it"
+  json alerts.quiet_to=8
+  default: Int(8) shown "08:00"
+  set 0: alerts.quiet_to=0
+  set 23: alerts.quiet_to=23
+  control: stepper 0..23 step 1 label "08:00"
+set.al.windows
+  keys: ["alerts.follow_windows"]
+  section: notices layer: Shown
+  title: "Follow Windows' Do not disturb"
+  subtitle: "Also with a presentation or a full-screen app"
+  words: "notification alert sound chime do not disturb"
+  json alerts.follow_windows=true
+  default: Bool(true) shown "On"
+  set false: alerts.follow_windows=false
+  control: switch
+set.al.focus
+  keys: ["alerts.during_focus"]
+  section: notices layer: Shown
+  title: "During Pomodoro focus"
+  words: "notification alert sound chime do not disturb"
+  json alerts.during_focus=false
+  default: Bool(false) shown "Off"
+  set true: alerts.during_focus=true
+  control: switch
+set.al.sound
+  keys: ["alerts.sound"]
+  section: notices layer: Shown
+  title: "Sound"
+  subtitle: "Windows sounds, at Windows' volume"
+  words: "notification alert sound chime do not disturb"
+  json alerts.sound="reminder"
+  default: Index(0) shown "Reminder"
+  set 0:
+  set 1: alerts.sound="notification"
+  set 2: alerts.sound="message"
+  set 3: alerts.sound="mail"
+  set 4: alerts.sound="text_message"
+  set 5: alerts.sound="asterisk"
+  set 6: alerts.sound="exclamation"
+  control: choice ["Reminder", "Notification", "Message", "Mail", "Text message", "Asterisk", "Exclamation"]
+set.al.test
+  keys: []
+  section: notices layer: Shown
+  title: "Try the sound"
+  control: custom TestSound
+set.al.length
+  keys: ["alerts.length"]
+  section: notices layer: Shown
+  title: "How long they last"
+  words: "duration time seconds"
+  json alerts.length="Normal"
+  default: Index(1) shown "Normal"
+  set 0: alerts.length="Short"
+  set 1:
+  set 2: alerts.length="Long"
+  set 3: alerts.length="Custom"
+  control: choice ["Short", "Normal", "Long", "Custom"]
+set.al.pct
+  keys: ["alerts.length_pct"]
+  section: notices layer: Shown
+  title: "Custom length"
+  subtitle: "Of the normal length"
+  needs: false why "Choose Custom to set it"
+  json alerts.length_pct=100
+  default: Int(100) shown "100%"
+  set 25: alerts.length_pct=25
+  set 400: alerts.length_pct=400
+  control: stepper 25..400 step 25 label "100%"
+set.n.charger
+  keys: ["notices.charger", "alerts.each.charger.sound"]
+  section: notices layer: Shown
+  title: "Charger"
+  icon: Bolt
+  words: "notification alert sound chime do not disturb"
+  json notices.charger=true
+  json alerts.each.charger.sound="off"
+  default: Index(1) shown "No sound"
+  set 0: notices.charger=false
+  set 1:
+  set 2: alerts.each.charger.sound="general"
+  set 3: alerts.each.charger.sound="reminder"
+  set 4: alerts.each.charger.sound="notification"
+  set 5: alerts.each.charger.sound="message"
+  set 6: alerts.each.charger.sound="mail"
+  set 7: alerts.each.charger.sound="text_message"
+  set 8: alerts.each.charger.sound="asterisk"
+  set 9: alerts.each.charger.sound="exclamation"
+  control: choice ["Off", "No sound", "Same as all", "Reminder", "Notification", "Message", "Mail", "Text message", "Asterisk", "Exclamation"]
+set.n.headphones
+  keys: ["notices.headphones", "alerts.each.headphones.sound"]
+  section: notices layer: Shown
+  title: "Headphones"
+  icon: Headphones
+  words: "notification alert sound chime do not disturb"
+  json notices.headphones=true
+  json alerts.each.headphones.sound="off"
+  default: Index(1) shown "No sound"
+  set 0: notices.headphones=false
+  set 1:
+  set 2: alerts.each.headphones.sound="general"
+  set 3: alerts.each.headphones.sound="reminder"
+  set 4: alerts.each.headphones.sound="notification"
+  set 5: alerts.each.headphones.sound="message"
+  set 6: alerts.each.headphones.sound="mail"
+  set 7: alerts.each.headphones.sound="text_message"
+  set 8: alerts.each.headphones.sound="asterisk"
+  set 9: alerts.each.headphones.sound="exclamation"
+  control: choice ["Off", "No sound", "Same as all", "Reminder", "Notification", "Message", "Mail", "Text message", "Asterisk", "Exclamation"]
+set.n.network
+  keys: ["notices.network", "alerts.each.network.sound"]
+  section: notices layer: Shown
+  title: "Internet"
+  icon: Wifi
+  words: "notification alert sound chime do not disturb"
+  json notices.network=true
+  json alerts.each.network.sound="off"
+  default: Index(1) shown "No sound"
+  set 0: notices.network=false
+  set 1:
+  set 2: alerts.each.network.sound="general"
+  set 3: alerts.each.network.sound="reminder"
+  set 4: alerts.each.network.sound="notification"
+  set 5: alerts.each.network.sound="message"
+  set 6: alerts.each.network.sound="mail"
+  set 7: alerts.each.network.sound="text_message"
+  set 8: alerts.each.network.sound="asterisk"
+  set 9: alerts.each.network.sound="exclamation"
+  control: choice ["Off", "No sound", "Same as all", "Reminder", "Notification", "Message", "Mail", "Text message", "Asterisk", "Exclamation"]
+set.n.pc_battery
+  keys: ["alerts.pc_battery", "alerts.each.pc_battery.sound"]
+  section: notices layer: Shown
+  title: "Computer battery"
+  subtitle: "Below 20% unplugged, or full while charging"
+  icon: Battery
+  words: "notification alert sound chime do not disturb"
+  json alerts.pc_battery=false
+  json alerts.each.pc_battery.sound="off"
+  default: Index(0) shown "Off"
+  set 0:
+  set 1: alerts.pc_battery=true
+  set 2: alerts.pc_battery=true alerts.each.pc_battery.sound="general"
+  set 3: alerts.pc_battery=true alerts.each.pc_battery.sound="reminder"
+  set 4: alerts.pc_battery=true alerts.each.pc_battery.sound="notification"
+  set 5: alerts.pc_battery=true alerts.each.pc_battery.sound="message"
+  set 6: alerts.pc_battery=true alerts.each.pc_battery.sound="mail"
+  set 7: alerts.pc_battery=true alerts.each.pc_battery.sound="text_message"
+  set 8: alerts.pc_battery=true alerts.each.pc_battery.sound="asterisk"
+  set 9: alerts.pc_battery=true alerts.each.pc_battery.sound="exclamation"
+  control: choice ["Off", "No sound", "Same as all", "Reminder", "Notification", "Message", "Mail", "Text message", "Asterisk", "Exclamation"]
+set.n.song
+  keys: ["alerts.song"]
+  section: notices layer: Shown
+  title: "New song"
+  subtitle: "Title and artist when a song starts"
+  icon: Music
+  json alerts.song=false
+  default: Bool(false) shown "Off"
+  set true: alerts.song=true
+  control: switch
+set.h.volume
+  keys: ["huds.volume"]
+  section: notices layer: Shown
+  title: "Volume"
+  icon: Volume
+  json huds.volume=true
+  default: Bool(true) shown "On"
+  set false: huds.volume=false
+  control: switch
+set.h.brightness
+  keys: ["huds.brightness"]
+  section: notices layer: Shown
+  title: "Brightness"
+  icon: Sun
+  json huds.brightness=true
+  default: Bool(true) shown "On"
+  set false: huds.brightness=false
+  control: switch
+set.h.caps
+  keys: ["huds.caps_lock"]
+  section: notices layer: Shown
+  title: "Caps Lock"
+  icon: CapsLock
+  json huds.caps_lock=true
+  default: Bool(true) shown "On"
+  set false: huds.caps_lock=false
+  control: switch
+set.h.language
+  keys: ["huds.language"]
+  section: notices layer: Shown
+  title: "Keyboard language"
+  icon: Keyboard
+  json huds.language=true
+  default: Bool(true) shown "On"
+  set false: huds.language=false
+  control: switch
+set.al.s.pomodoro
+  keys: ["alerts.each.pomodoro.sound"]
+  section: notices layer: Shown
+  title: "Pomodoro phase end"
+  icon: Timer
+  words: "notification alert sound chime do not disturb"
+  json alerts.each.pomodoro.sound="general"
+  default: Index(1) shown "Same as all"
+  set 0: alerts.each.pomodoro.sound="off"
+  set 1:
+  set 2: alerts.each.pomodoro.sound="reminder"
+  set 3: alerts.each.pomodoro.sound="notification"
+  set 4: alerts.each.pomodoro.sound="message"
+  set 5: alerts.each.pomodoro.sound="mail"
+  set 6: alerts.each.pomodoro.sound="text_message"
+  set 7: alerts.each.pomodoro.sound="asterisk"
+  set 8: alerts.each.pomodoro.sound="exclamation"
+  control: choice ["No sound", "Same as all", "Reminder", "Notification", "Message", "Mail", "Text message", "Asterisk", "Exclamation"]
+set.al.s.water
+  keys: ["alerts.each.water.sound"]
+  section: notices layer: Shown
+  title: "Water and counters"
+  icon: Drop
+  words: "notification alert sound chime do not disturb"
+  needs: true why "Turn on the reminders of the water or a counter to choose it"
+  json alerts.each.water.sound="general"
+  default: Index(1) shown "Same as all"
+  set 0: alerts.each.water.sound="off"
+  set 1:
+  set 2: alerts.each.water.sound="reminder"
+  set 3: alerts.each.water.sound="notification"
+  set 4: alerts.each.water.sound="message"
+  set 5: alerts.each.water.sound="mail"
+  set 6: alerts.each.water.sound="text_message"
+  set 7: alerts.each.water.sound="asterisk"
+  set 8: alerts.each.water.sound="exclamation"
+  control: choice ["No sound", "Same as all", "Reminder", "Notification", "Message", "Mail", "Text message", "Asterisk", "Exclamation"]
+set.al.s.task
+  keys: ["alerts.each.task.sound"]
+  section: notices layer: Shown
+  title: "\"It's time\""
+  icon: ListChecks
+  words: "notification alert sound chime do not disturb"
+  needs: true why "Turn on \"It's time\" alerts to choose it"
+  json alerts.each.task.sound="general"
+  default: Index(1) shown "Same as all"
+  set 0: alerts.each.task.sound="off"
+  set 1:
+  set 2: alerts.each.task.sound="reminder"
+  set 3: alerts.each.task.sound="notification"
+  set 4: alerts.each.task.sound="message"
+  set 5: alerts.each.task.sound="mail"
+  set 6: alerts.each.task.sound="text_message"
+  set 7: alerts.each.task.sound="asterisk"
+  set 8: alerts.each.task.sound="exclamation"
+  control: choice ["No sound", "Same as all", "Reminder", "Notification", "Message", "Mail", "Text message", "Asterisk", "Exclamation"]
+set.al.s.low_battery
+  keys: ["alerts.each.low_battery.sound"]
+  section: notices layer: Shown
+  title: "Device low battery"
+  icon: Battery
+  words: "notification alert sound chime do not disturb"
+  needs: false why "Turn on the low battery alert to choose it"
+  json alerts.each.low_battery.sound="off"
+  default: Index(0) shown "No sound"
+  set 0:
+  set 1: alerts.each.low_battery.sound="general"
+  set 2: alerts.each.low_battery.sound="reminder"
+  set 3: alerts.each.low_battery.sound="notification"
+  set 4: alerts.each.low_battery.sound="message"
+  set 5: alerts.each.low_battery.sound="mail"
+  set 6: alerts.each.low_battery.sound="text_message"
+  set 7: alerts.each.low_battery.sound="asterisk"
+  set 8: alerts.each.low_battery.sound="exclamation"
+  control: choice ["No sound", "Same as all", "Reminder", "Notification", "Message", "Mail", "Text message", "Asterisk", "Exclamation"]
+set.al.ms.charger
+  keys: ["alerts.each.charger.ms"]
+  section: notices layer: AllSettings
+  title: "Charger: length"
+  json alerts.each.charger.ms=0
+  default: Int(0) shown "Same as all (2.5 s)"
+  set 0:
+  set 120000: alerts.each.charger.ms=120000
+  control: stepper 0..120000 step 500 label "Same as all (2.5 s)"
+set.al.ms.headphones
+  keys: ["alerts.each.headphones.ms"]
+  section: notices layer: AllSettings
+  title: "Headphones: length"
+  json alerts.each.headphones.ms=0
+  default: Int(0) shown "Same as all (2.5 s)"
+  set 0:
+  set 120000: alerts.each.headphones.ms=120000
+  control: stepper 0..120000 step 500 label "Same as all (2.5 s)"
+set.al.ms.network
+  keys: ["alerts.each.network.ms"]
+  section: notices layer: AllSettings
+  title: "Internet: length"
+  json alerts.each.network.ms=0
+  default: Int(0) shown "Same as all (2.5 s)"
+  set 0:
+  set 120000: alerts.each.network.ms=120000
+  control: stepper 0..120000 step 500 label "Same as all (2.5 s)"
+set.al.ms.pc_battery
+  keys: ["alerts.each.pc_battery.ms"]
+  section: notices layer: AllSettings
+  title: "Computer battery: length"
+  json alerts.each.pc_battery.ms=0
+  default: Int(0) shown "Same as all (2.5 s)"
+  set 0:
+  set 120000: alerts.each.pc_battery.ms=120000
+  control: stepper 0..120000 step 500 label "Same as all (2.5 s)"
+set.al.ms.song
+  keys: ["alerts.each.song.ms"]
+  section: notices layer: AllSettings
+  title: "New song: length"
+  json alerts.each.song.ms=0
+  default: Int(0) shown "Same as all (2.5 s)"
+  set 0:
+  set 120000: alerts.each.song.ms=120000
+  control: stepper 0..120000 step 500 label "Same as all (2.5 s)"
+set.al.ms.volume
+  keys: ["alerts.each.volume.ms"]
+  section: notices layer: AllSettings
+  title: "Volume: length"
+  json alerts.each.volume.ms=0
+  default: Int(0) shown "Same as all (1.5 s)"
+  set 0:
+  set 120000: alerts.each.volume.ms=120000
+  control: stepper 0..120000 step 500 label "Same as all (1.5 s)"
+set.al.ms.brightness
+  keys: ["alerts.each.brightness.ms"]
+  section: notices layer: AllSettings
+  title: "Brightness: length"
+  json alerts.each.brightness.ms=0
+  default: Int(0) shown "Same as all (1.5 s)"
+  set 0:
+  set 120000: alerts.each.brightness.ms=120000
+  control: stepper 0..120000 step 500 label "Same as all (1.5 s)"
+set.al.ms.caps_lock
+  keys: ["alerts.each.caps_lock.ms"]
+  section: notices layer: AllSettings
+  title: "Caps Lock: length"
+  json alerts.each.caps_lock.ms=0
+  default: Int(0) shown "Same as all (1.5 s)"
+  set 0:
+  set 120000: alerts.each.caps_lock.ms=120000
+  control: stepper 0..120000 step 500 label "Same as all (1.5 s)"
+set.al.ms.language
+  keys: ["alerts.each.language.ms"]
+  section: notices layer: AllSettings
+  title: "Keyboard language: length"
+  json alerts.each.language.ms=0
+  default: Int(0) shown "Same as all (1.5 s)"
+  set 0:
+  set 120000: alerts.each.language.ms=120000
+  control: stepper 0..120000 step 500 label "Same as all (1.5 s)"
+set.al.ms.pomodoro
+  keys: ["alerts.each.pomodoro.ms"]
+  section: notices layer: AllSettings
+  title: "Pomodoro phase end: open for"
+  json alerts.each.pomodoro.ms=0
+  default: Int(0) shown "Same as all (3.0 s)"
+  set 0:
+  set 120000: alerts.each.pomodoro.ms=120000
+  control: stepper 0..120000 step 500 label "Same as all (3.0 s)"
+set.al.ms.water
+  keys: ["alerts.each.water.ms"]
+  section: notices layer: AllSettings
+  title: "Water reminder: length"
+  json alerts.each.water.ms=0
+  default: Int(0) shown "Same as all (20.0 s)"
+  set 0:
+  set 120000: alerts.each.water.ms=120000
+  control: stepper 0..120000 step 500 label "Same as all (20.0 s)"
+set.al.ms.task
+  keys: ["alerts.each.task.ms"]
+  section: notices layer: AllSettings
+  title: "\"It's time\": length"
+  json alerts.each.task.ms=0
+  default: Int(0) shown "Same as all (20.0 s)"
+  set 0:
+  set 120000: alerts.each.task.ms=120000
+  control: stepper 0..120000 step 500 label "Same as all (20.0 s)"
+set.al.ms.low_battery
+  keys: ["alerts.each.low_battery.ms"]
+  section: notices layer: AllSettings
+  title: "Device low battery: length"
+  json alerts.each.low_battery.ms=0
+  default: Int(0) shown "Same as all (2.5 s)"
+  set 0:
+  set 120000: alerts.each.low_battery.ms=120000
+  control: stepper 0..120000 step 500 label "Same as all (2.5 s)"
+set.dev.enabled
+  keys: ["devices.enabled"]
+  section: devices layer: Shown
+  title: "Read the battery of wireless devices"
+  subtitle: "Asks the devices every few minutes"
+  icon: Battery
+  words: "mouse headset keyboard controller Bluetooth"
+  json devices.enabled=false
+  default: Bool(false) shown "Off"
+  set true: devices.enabled=true
+  control: switch
+set.dev.bar
+  keys: ["devices.in_bar"]
+  section: devices layer: Shown
+  title: "Show in the bar"
+  needs: false why "Turn on battery reading to use it"
+  json devices.in_bar=true
+  default: Bool(true) shown "On"
+  set false: devices.in_bar=false
+  control: switch
+set.dev.page
+  keys: ["pages.devices"]
+  section: devices layer: Shown
+  title: "Show the page on the notch"
+  json pages.devices=false
+  default: Bool(false) shown "Off"
+  set true: pages.devices=true
+  control: switch
+set.dev.alert
+  keys: ["devices.low_alert"]
+  section: devices layer: Shown
+  title: "Low battery alert"
+  icon: Bell
+  needs: false why "Turn on battery reading to use it"
+  json devices.low_alert=true
+  default: Bool(true) shown "On"
+  set false: devices.low_alert=false
+  control: switch
+set.dev.threshold
+  keys: ["devices.low_threshold"]
+  section: devices layer: Shown
+  title: "Threshold"
+  needs: false why "Turn on battery reading to use it"
+  json devices.low_threshold=15
+  default: Int(15) shown "15%"
+  set 5: devices.low_threshold=5
+  set 50: devices.low_threshold=50
+  control: stepper 5..50 step 5 label "15%"
+set.dev.show
+  keys: ["devices.hidden"]
+  section: devices layer: Shown
+  title: "Hidden devices"
+  json devices.hidden=[]
+  control: special
+set.mascot
+  keys: ["mascot"]
+  section: closed layer: Shown
+  title: "Mascot"
+  subtitle: "Appears on the notch when you're away from the PC"
+  words: "Bolitas"
+  json mascot=true
+  default: Bool(true) shown "On"
+  set false: mascot=false
+  control: switch
+set.mascot.after
+  keys: ["mascot_after_s"]
+  section: closed layer: Shown
+  title: "Appears after"
+  needs: true why "Turn on the mascot to choose it"
+  json mascot_after_s=90
+  default: Index(2) shown "1.5 min"
+  set 0: mascot_after_s=30
+  set 1: mascot_after_s=60
+  set 2:
+  set 3: mascot_after_s=180
+  control: choice ["30 s", "1 min", "1.5 min", "3 min"]
+set.mascot.character
+  keys: ["mascot_character"]
+  section: closed layer: Shown
+  title: "Character"
+  subtitle: "How often it blinks and looks around"
+  needs: true why "Turn on the mascot to choose it"
+  json mascot_character="Normal"
+  default: Index(1) shown "Normal"
+  set 0: mascot_character="Calm"
+  set 1:
+  set 2: mascot_character="Restless"
+  control: choice ["Calm", "Normal", "Restless"]
+set.reduce_motion
+  keys: ["reduce_motion"]
+  section: accessibility layer: Shown
+  title: "Reduce motion"
+  subtitle: "The notch changes size without bouncing"
+  words: "animation movement accessibility bounce"
+  json reduce_motion="Off"
+  default: Index(2) shown "Off"
+  set 0: reduce_motion="System"
+  set 1: reduce_motion="On"
+  set 2:
+  control: choice ["Like Windows", "On", "Off"]
+set.lyrics
+  keys: ["lyrics_online"]
+  section: music layer: Shown
+  title: "Lyrics"
+  subtitle: "Synced lyrics on the Music page"
+  words: "LRCLIB karaoke internet"
+  json lyrics_online=true
+  default: Bool(true) shown "On"
+  set false: lyrics_online=false
+  control: switch
+set.music.scroll
+  keys: ["scroll_titles"]
+  section: music layer: Shown
+  title: "Scroll long titles"
+  subtitle: "Once, when the song changes or the notch opens"
+  words: "song artist marquee text move"
+  json scroll_titles=false
+  default: Bool(false) shown "Off"
+  set true: scroll_titles=true
+  control: switch
+set.music.open
+  keys: ["song_opens_app"]
+  section: music layer: Shown
+  title: "Click the song to go to its app"
+  subtitle: "Brings its window to the front, with a video too"
+  json song_opens_app=true
+  default: Bool(true) shown "On"
+  set false: song_opens_app=false
+  control: switch
+set.music.tab
+  keys: ["song_opens_tab"]
+  section: music layer: Shown
+  title: "Go to the browser tab"
+  subtitle: "When what's playing is in a tab you're not looking at"
+  needs: true why "Turn on: Click the song to go to its app"
+  json song_opens_tab=true
+  default: Bool(true) shown "On"
+  set false: song_opens_tab=false
+  control: switch
+set.music.players
+  keys: ["players"]
+  section: music layer: Shown
+  title: "Players"
+  words: "app browser ignore block favorite preferred source"
+  json players=[]
+  control: special
+set.closed.formats
+  keys: ["closed.formats"]
+  section: closed layer: Shown
+  title: "Format"
+  words: "slot battery clock time seconds date equalizer thumbnail song water tasks cpu ram processor memory network disk"
+  json closed.formats={}
+  control: special
+set.closed.left
+  keys: ["closed.left"]
+  section: closed layer: Shown
+  title: "Left"
+  words: "slot battery clock time seconds date equalizer thumbnail song water tasks cpu ram processor memory network disk"
+  json closed.left="battery"
+  default: Index(5) shown "PC battery"
+  control: piece swap=false ["Nothing", "Time", "Time with seconds", "Date", "Date and time", "PC battery", "Equalizer", "Video thumbnail", "Song cover", "Song", "Pomodoro", "Pomodoro with seconds", "Water", "Tasks left today", "Device battery", "Processor", "Memory", "Network", "Disk", "Disk space"] field=Battery
+set.closed.left.format
+  keys: ["closed.formats"]
+  section: closed layer: Shown
+  title: "Format"
+  json closed.formats={}
+  default: Index(0) shown "Ring"
+  set full:
+  set ring_figure: closed.formats={"battery":"ring_figure"}
+  set icon: closed.formats={"battery":"icon"}
+  set figure: closed.formats={"battery":"figure"}
+  set number: closed.formats={"battery":"number"}
+  control: format ["Ring", "Ring · 72%", "Icon · 72%", "72%", "72"]
+set.closed.center
+  keys: ["closed.center"]
+  section: closed layer: Shown
+  title: "Center"
+  words: "slot battery clock time seconds date equalizer thumbnail song water tasks cpu ram processor memory network disk"
+  json closed.center="time"
+  default: Index(1) shown "Time"
+  control: piece swap=false ["Nothing", "Time", "Time with seconds", "Date", "Date and time", "PC battery", "Equalizer", "Video thumbnail", "Song cover", "Song", "Pomodoro", "Pomodoro with seconds", "Water", "Tasks left today", "Device battery", "Processor", "Memory", "Network", "Disk", "Disk space"] field=Time
+set.closed.center.format
+  keys: ["closed.formats"]
+  section: closed layer: Shown
+  title: "Format"
+  json closed.formats={}
+  control: format []
+set.closed.right
+  keys: ["closed.right"]
+  section: closed layer: Shown
+  title: "Right"
+  words: "slot battery clock time seconds date equalizer thumbnail song water tasks cpu ram processor memory network disk"
+  json closed.right="equalizer"
+  default: Index(6) shown "Equalizer"
+  control: piece swap=false ["Nothing", "Time", "Time with seconds", "Date", "Date and time", "PC battery", "Equalizer", "Video thumbnail", "Song cover", "Song", "Pomodoro", "Pomodoro with seconds", "Water", "Tasks left today", "Device battery", "Processor", "Memory", "Network", "Disk", "Disk space"] field=Equalizer
+set.closed.right.format
+  keys: ["closed.formats"]
+  section: closed layer: Shown
+  title: "Format"
+  json closed.formats={}
+  control: format []
+set.closed.width
+  keys: ["closed.width"]
+  section: closed layer: Shown
+  title: "Width"
+  words: "size narrow wide"
+  json closed.width="auto"
+  default: Index(0) shown "Automatic"
+  set 0:
+  set 1: closed.width="compact"
+  set 2: closed.width="normal"
+  set 3: closed.width="wide"
+  control: choice ["Automatic", "Compact", "Normal", "Wide"]
+set.closed.pomodoro
+  keys: ["closed.while_pomodoro.piece"]
+  section: closed layer: Shown
+  title: "With the Pomodoro running"
+  json closed.while_pomodoro.piece="nothing"
+  default: Index(0) shown "No change"
+  control: piece swap=true ["No change", "Time", "Time with seconds", "Date", "Date and time", "PC battery", "Equalizer", "Video thumbnail", "Song cover", "Song", "Pomodoro", "Pomodoro with seconds", "Water", "Tasks left today", "Device battery", "Processor", "Memory", "Network", "Disk", "Disk space"] field=Nothing
+set.closed.pomodoro.format
+  keys: ["closed.formats"]
+  section: closed layer: Shown
+  title: "Format"
+  json closed.formats={}
+  control: format []
+set.closed.pomodoro.slot
+  keys: ["closed.while_pomodoro.slot"]
+  section: closed layer: Shown
+  title: "Where it goes"
+  needs: false why "Choose what shows to place it"
+  json closed.while_pomodoro.slot="center"
+  default: Index(1) shown "Center"
+  set 0: closed.while_pomodoro.slot="left"
+  set 1:
+  set 2: closed.while_pomodoro.slot="right"
+  control: choice ["Left", "Center", "Right"]
+set.closed.cover
+  keys: ["closed.cover"]
+  section: closed layer: Shown
+  title: "Song cover with music"
+  subtitle: "In the battery's place"
+  needs: true why "To use it, show the battery, or nothing on the left"
+  json closed.cover=true
+  default: Bool(true) shown "On"
+  set false: closed.cover=false
+  control: switch
+set.closed.music
+  keys: ["closed.while_music.piece"]
+  section: closed layer: Shown
+  title: "With music"
+  json closed.while_music.piece="nothing"
+  default: Index(0) shown "No change"
+  control: piece swap=true ["No change", "Time", "Time with seconds", "Date", "Date and time", "PC battery", "Equalizer", "Video thumbnail", "Song cover", "Song", "Pomodoro", "Pomodoro with seconds", "Water", "Tasks left today", "Device battery", "Processor", "Memory", "Network", "Disk", "Disk space"] field=Nothing
+set.closed.music.format
+  keys: ["closed.formats"]
+  section: closed layer: Shown
+  title: "Format"
+  json closed.formats={}
+  control: format []
+set.closed.music.slot
+  keys: ["closed.while_music.slot"]
+  section: closed layer: Shown
+  title: "Where it goes"
+  needs: false why "Choose what shows to place it"
+  json closed.while_music.slot="center"
+  default: Index(1) shown "Center"
+  set 0: closed.while_music.slot="left"
+  set 1:
+  set 2: closed.while_music.slot="right"
+  control: choice ["Left", "Center", "Right"]
+set.closed.video
+  keys: ["closed.while_video.piece"]
+  section: closed layer: Shown
+  title: "With a video"
+  needs: true why "Turn on the Music & video page or the equalizer to use it"
+  json closed.while_video.piece="video_thumb"
+  default: Index(7) shown "Video thumbnail"
+  control: piece swap=true ["No change", "Time", "Time with seconds", "Date", "Date and time", "PC battery", "Equalizer", "Video thumbnail", "Song cover", "Song", "Pomodoro", "Pomodoro with seconds", "Water", "Tasks left today", "Device battery", "Processor", "Memory", "Network", "Disk", "Disk space"] field=VideoThumb
+set.closed.video.format
+  keys: ["closed.formats"]
+  section: closed layer: Shown
+  title: "Format"
+  needs: true why "Turn on the Music & video page or the equalizer to use it"
+  json closed.formats={}
+  control: format []
+set.closed.video.slot
+  keys: ["closed.while_video.slot"]
+  section: closed layer: Shown
+  title: "Where it goes"
+  needs: true why "Choose what shows to place it"
+  json closed.while_video.slot="left"
+  default: Index(0) shown "Left"
+  set 0:
+  set 1: closed.while_video.slot="center"
+  set 2: closed.while_video.slot="right"
+  control: choice ["Left", "Center", "Right"]
+set.lyrics_mode
+  keys: ["lyrics_mode"]
+  section: music layer: AllSettings
+  title: "Open in Lyrics mode"
+  json lyrics_mode=false
+  default: Bool(false) shown "Off"
+  set true: lyrics_mode=true
+  control: switch
+set.pomo.preset
+  keys: []
+  section: pomodoro layer: Shown
+  title: "Preset"
+  subtitle: "Sets everything at once"
+  control: custom PomoPreset
+set.pomo.save
+  keys: []
+  section: pomodoro layer: Shown
+  title: "Save as my preset"
+  subtitle: "Durations, names and what starts on its own"
+  control: custom SavePreset
+set.pomo.delete
+  keys: []
+  section: pomodoro layer: Shown
+  title: "Delete this preset"
+  subtitle: "Only the ones you saved"
+  control: custom DeletePreset
+set.pomo.mine
+  keys: ["pomodoro_presets"]
+  section: pomodoro layer: AllSettings
+  title: "My presets"
+  json pomodoro_presets=[]
+  control: special
+set.pomo.rounds
+  keys: ["pomodoro.rounds"]
+  section: pomodoro layer: Shown
+  title: "Repeat the cycle"
+  json pomodoro.rounds=0
+  default: Int(0) shown "Without end"
+  set 0:
+  set 20: pomodoro.rounds=20
+  control: stepper 0..20 step 1 label "Without end"
+set.pomo.by_phase
+  keys: ["pomodoro.by_phase", "pomodoro.phases"]
+  section: pomodoro layer: Shown
+  title: "Phase by phase"
+  subtitle: "Your own list of phases, each with its name, time, color and sound"
+  words: "cycle timer countdown stopwatch steps order"
+  json pomodoro.by_phase=false
+  json pomodoro.phases=[]
+  default: Bool(false) shown "Off"
+  set true: pomodoro.by_phase=true pomodoro.phases=[{"auto":false,"color":"","kind":"focus","min":25,"name":"","open":true,"sound":"general"},{"auto":true,"color":"","kind":"short_break","min":5,"name":"","open":true,"sound":"general"},{"auto":false,"color":"","kind":"focus","min":25,"name":"","open":true,"sound":"general"},{"auto":true,"color":"","kind":"short_break","min":5,"name":"","open":true,"sound":"general"},{"auto":false,"color":"","kind":"focus","min":25,"name":"","open":true,"sound":"general"},{"auto":true,"color":"","kind":"short_break","min":5,"name":"","open":true,"sound":"general"},{"auto":false,"color":"","kind":"focus","min":25,"name":"","open":true,"sound":"general"},{"auto":true,"color":"","kind":"long_break","min":15,"name":"","open":true,"sound":"general"}]
+  control: switch
+set.pomo.phases
+  keys: []
+  section: pomodoro layer: Shown
+  title: "Phase"
+  control: special
+set.pomo.name.focus
+  keys: ["pomodoro.focus_name"]
+  section: pomodoro layer: Shown
+  title: "Focus name"
+  needs: true why "Each phase of your list has its own"
+  json pomodoro.focus_name=""
+  default: Text("") shown ""
+  set x: pomodoro.focus_name="x"
+  control: text max 24 placeholder "Focus"
+set.pomo.name.short
+  keys: ["pomodoro.short_name"]
+  section: pomodoro layer: Shown
+  title: "Break name"
+  needs: true why "Each phase of your list has its own"
+  json pomodoro.short_name=""
+  default: Text("") shown ""
+  set x: pomodoro.short_name="x"
+  control: text max 24 placeholder "Break"
+set.pomo.name.long
+  keys: ["pomodoro.long_name"]
+  section: pomodoro layer: Shown
+  title: "Long break name"
+  needs: true why "Each phase of your list has its own"
+  json pomodoro.long_name=""
+  default: Text("") shown ""
+  set x: pomodoro.long_name="x"
+  control: text max 24 placeholder "Long break"
+set.pomo.focus
+  keys: ["pomodoro.focus_min"]
+  section: pomodoro layer: Shown
+  title: "Focus"
+  needs: true why "Each phase of your list has its own"
+  json pomodoro.focus_min=25
+  default: Int(25) shown "25 min"
+  set 1: pomodoro.focus_min=1
+  set 120: pomodoro.focus_min=120
+  control: stepper 1..120 step 5 label "25 min"
+set.pomo.short
+  keys: ["pomodoro.short_min"]
+  section: pomodoro layer: Shown
+  title: "Break"
+  needs: true why "Each phase of your list has its own"
+  json pomodoro.short_min=5
+  default: Int(5) shown "5 min"
+  set 1: pomodoro.short_min=1
+  set 60: pomodoro.short_min=60
+  control: stepper 1..60 step 1 label "5 min"
+set.pomo.long
+  keys: ["pomodoro.long_min"]
+  section: pomodoro layer: Shown
+  title: "Long break"
+  needs: true why "Each phase of your list has its own"
+  json pomodoro.long_min=15
+  default: Int(15) shown "15 min"
+  set 1: pomodoro.long_min=1
+  set 60: pomodoro.long_min=60
+  control: stepper 1..60 step 5 label "15 min"
+set.pomo.every
+  keys: ["pomodoro.long_every"]
+  section: pomodoro layer: Shown
+  title: "Long break"
+  needs: true why "Each phase of your list has its own"
+  json pomodoro.long_every=4
+  default: Int(4) shown "Every 4"
+  set 0: pomodoro.long_every=0
+  set 8: pomodoro.long_every=8
+  control: stepper 0..8 step 1 label "Every 4"
+set.pomo.auto
+  keys: ["pomodoro.auto_breaks"]
+  section: pomodoro layer: Shown
+  title: "Breaks start on their own"
+  needs: true why "Each phase of your list has its own"
+  json pomodoro.auto_breaks=true
+  default: Bool(true) shown "On"
+  set false: pomodoro.auto_breaks=false
+  control: switch
+set.pomo.autofocus
+  keys: ["pomodoro.auto_focus"]
+  section: pomodoro layer: Shown
+  title: "Focus starts on its own"
+  needs: true why "Each phase of your list has its own"
+  json pomodoro.auto_focus=false
+  default: Bool(false) shown "Off"
+  set true: pomodoro.auto_focus=true
+  control: switch
+set.pomo.launch
+  keys: ["pomodoro.start_on_launch"]
+  section: pomodoro layer: Shown
+  title: "Start when Notchi opens"
+  subtitle: "Notchi starts with Windows, so focus begins as soon as you sit down"
+  json pomodoro.start_on_launch=false
+  default: Bool(false) shown "Off"
+  set true: pomodoro.start_on_launch=true
+  control: switch
+set.pomo.open
+  keys: ["pomodoro.open_on_end"]
+  section: pomodoro layer: Shown
+  title: "Open the notch when each phase ends"
+  subtitle: "And when a countdown ends"
+  json pomodoro.open_on_end=true
+  default: Bool(true) shown "On"
+  set false: pomodoro.open_on_end=false
+  control: switch
+set.water.goal
+  keys: ["water.goal_ml"]
+  section: water layer: Shown
+  title: "Daily goal"
+  json water.goal_ml=1500
+  default: Int(1500) shown "1,500 ml"
+  set 250: water.goal_ml=250
+  set 5000: water.goal_ml=5000
+  control: stepper 250..5000 step 250 label "1,500 ml"
+set.water.sip
+  keys: ["water.sip_ml"]
+  section: water layer: Shown
+  title: "Sip size"
+  json water.sip_ml=250
+  default: Int(250) shown "250 ml"
+  set 50: water.sip_ml=50
+  set 1000: water.sip_ml=1000
+  control: stepper 50..1000 step 50 label "250 ml"
+set.water.sip2
+  keys: ["water.sip2_ml"]
+  section: water layer: Shown
+  title: "Second size"
+  subtitle: "With more than one size, the page shows a button for each"
+  json water.sip2_ml=0
+  default: Int(0) shown "None"
+  set 0:
+  set 1000: water.sip2_ml=1000
+  control: stepper 0..1000 step 50 label "None"
+set.water.sip3
+  keys: ["water.sip3_ml"]
+  section: water layer: Shown
+  title: "Third size"
+  json water.sip3_ml=0
+  default: Int(0) shown "None"
+  set 0:
+  set 1000: water.sip3_ml=1000
+  control: stepper 0..1000 step 50 label "None"
+set.water.reminders
+  keys: ["water.reminders"]
+  section: water layer: Shown
+  title: "Reminders"
+  json water.reminders=true
+  default: Bool(true) shown "On"
+  set false: water.reminders=false
+  control: switch
+set.water.from
+  keys: ["water.from_hour"]
+  section: water layer: Shown
+  title: "From"
+  needs: true why "Turn on reminders to choose it"
+  json water.from_hour=9
+  default: Int(9) shown "09:00"
+  set 0: water.from_hour=0
+  set 17: water.from_hour=17
+  control: stepper 0..17 step 1 label "09:00"
+set.water.to
+  keys: ["water.to_hour"]
+  section: water layer: Shown
+  title: "Until"
+  needs: true why "Turn on reminders to choose it"
+  json water.to_hour=18
+  default: Int(18) shown "18:00"
+  set 10: water.to_hour=10
+  set 24: water.to_hour=24
+  control: stepper 10..24 step 1 label "18:00"
+set.water.every
+  keys: ["water.every_min"]
+  section: water layer: Shown
+  title: "Every"
+  needs: true why "Turn on reminders to choose it"
+  json water.every_min=60
+  default: Int(60) shown "60 min"
+  set 15: water.every_min=15
+  set 240: water.every_min=240
+  control: stepper 15..240 step 15 label "60 min"
+set.water.days
+  keys: ["water.days"]
+  section: water layer: Shown
+  title: "Only on these days"
+  needs: true why "Turn on reminders to choose it"
+  json water.days=0
+  default: Int(0) shown "Every day"
+  control: custom WaterDays
+set.water.text
+  keys: ["water.text"]
+  section: water layer: Shown
+  title: "Reminder text"
+  needs: true why "Turn on reminders to choose it"
+  json water.text=""
+  default: Text("") shown ""
+  set x: water.text="x"
+  control: text max 48 placeholder "Time to drink some water"
+set.counters.list
+  keys: []
+  section: water layer: Shown
+  title: "Your counters"
+  words: "count coffee breaks pills steps habit goal tracker"
+  control: special
+set.counters
+  keys: ["counters"]
+  section: water layer: AllSettings
+  title: "Your counters"
+  json counters=[]
+  control: special
+set.todo.alerts
+  keys: ["todo.alerts"]
+  section: todo layer: Shown
+  title: "\"It's time\" alerts"
+  subtitle: "An alert when a task's time comes"
+  json todo.alerts=true
+  default: Bool(true) shown "On"
+  set false: todo.alerts=false
+  control: switch
+set.todo.snooze
+  keys: ["todo.snooze_min"]
+  section: todo layer: Shown
+  title: "Snooze"
+  needs: true why "Turn on \"It's time\" alerts to choose it"
+  json todo.snooze_min=10
+  default: Int(10) shown "10 min"
+  set 1: todo.snooze_min=1
+  set 60: todo.snooze_min=60
+  control: stepper 1..60 step 5 label "10 min"
+set.todo.show
+  keys: ["todo.show"]
+  section: todo layer: Shown
+  title: "What the page shows"
+  json todo.show="TodayOverdue"
+  default: Index(1) shown "Today and overdue"
+  set 0: todo.show="Today"
+  set 1:
+  set 2: todo.show="Week"
+  control: choice ["Today", "Today and overdue", "Next 7 days"]
+set.todo.order
+  keys: ["todo.order"]
+  section: todo layer: Shown
+  title: "Task order"
+  subtitle: "On the page and in the planner"
+  words: "sort priority tag"
+  json todo.order="Time"
+  default: Index(0) shown "By time"
+  set 0:
+  set 1: todo.order="Priority"
+  set 2: todo.order="Tag"
+  control: choice ["By time", "By priority", "By tag"]
+set.todo.list
+  keys: ["todo.default_list"]
+  section: todo layer: Shown
+  title: "List for new tasks"
+  json todo.default_list=0
+  control: custom DefaultList
+set.todo.lead
+  keys: ["todo.lead"]
+  section: todo layer: Shown
+  title: "Alert ahead"
+  needs: true why "Turn on \"It's time\" alerts to choose it"
+  json todo.lead="AtTime"
+  default: Index(0) shown "At the time"
+  set 0:
+  set 1: todo.lead="Min5"
+  set 2: todo.lead="Min10"
+  set 3: todo.lead="Min15"
+  set 4: todo.lead="Min30"
+  set 5: todo.lead="Custom"
+  control: choice ["At the time", "5 min before", "10 min before", "15 min before", "30 min before", "Custom"]
+set.todo.lead_min
+  keys: ["todo.lead_min"]
+  section: todo layer: Shown
+  title: "Minutes ahead"
+  needs: false why "Choose Custom to set it"
+  json todo.lead_min=20
+  default: Int(20) shown "20 min"
+  set 1: todo.lead_min=1
+  set 1440: todo.lead_min=1440
+  control: stepper 1..1440 step 5 label "20 min"
+set.shelf.click
+  keys: ["shelf_click"]
+  section: shelf layer: Shown
+  title: "Clicking a card"
+  words: "open folder explorer reveal"
+  json shelf_click="Open"
+  default: Index(0) shown "Opens it"
+  set 0:
+  set 1: shelf_click="Reveal"
+  control: choice ["Opens it", "Shows it in its folder"]
+set.shelf.clear
+  keys: []
+  section: shelf layer: Shown
+  title: "Remove everything from the Shelf"
+  subtitle: "The files stay where they are"
+  control: custom ClearShelf
+set.clip.clear
+  keys: []
+  section: clipboard layer: Shown
+  title: "Clear the history"
+  subtitle: "Pinned items stay"
+  control: custom ClearClipboard
+set.shelf.max
+  keys: ["limits.shelf"]
+  section: shelf layer: Shown
+  title: "Maximum items"
+  subtitle: "More files to check each time"
+  words: "limit maximum capacity size how many"
+  json limits.shelf=100
+  default: Int(100) shown "100"
+  set 25: limits.shelf=25
+  set 1000: limits.shelf=1000
+  control: stepper 25..1000 step 25 label "100"
+set.clip.max
+  keys: ["limits.clips"]
+  section: clipboard layer: Shown
+  title: "History size"
+  subtitle: "Takes memory: up to 8 MB of text in all"
+  words: "limit maximum capacity size how many"
+  json limits.clips=50
+  default: Int(50) shown "50"
+  set 25: limits.clips=25
+  set 500: limits.clips=500
+  control: stepper 25..500 step 25 label "50"
+set.clip.pins
+  keys: ["limits.pinned"]
+  section: clipboard layer: Shown
+  title: "Maximum pinned items"
+  subtitle: "Takes memory: up to 4 MB of text"
+  words: "limit maximum capacity size how many"
+  json limits.pinned=20
+  default: Int(20) shown "20"
+  set 5: limits.pinned=5
+  set 100: limits.pinned=100
+  control: stepper 5..100 step 5 label "20"
+set.clip.chars
+  keys: ["limits.clip_chars"]
+  section: clipboard layer: AllSettings
+  title: "Characters per copied text"
+  subtitle: "Takes memory"
+  words: "limit maximum capacity size how many"
+  json limits.clip_chars=16000
+  default: Int(16000) shown "16,000"
+  set 4000: limits.clip_chars=4000
+  set 100000: limits.clip_chars=100000
+  control: stepper 4000..100000 step 4000 label "16,000"
+set.todo.lists
+  keys: ["limits.lists"]
+  section: todo layer: AllSettings
+  title: "Maximum lists"
+  subtitle: "A longer list menu"
+  words: "limit maximum capacity size how many"
+  json limits.lists=200
+  default: Int(200) shown "200"
+  set 1: limits.lists=1
+  set 200:
+  control: stepper 1..200 step 1 label "200"
+set.todo.max
+  keys: ["limits.tasks"]
+  section: todo layer: AllSettings
+  title: "Maximum open tasks"
+  subtitle: "Slower to save"
+  words: "limit maximum capacity size how many"
+  json limits.tasks=10000
+  default: Int(10000) shown "10,000"
+  set 50: limits.tasks=50
+  set 10000:
+  control: stepper 50..10000 step 50 label "10,000"
+set.todo.title
+  keys: ["limits.title"]
+  section: todo layer: AllSettings
+  title: "Characters in a task's title"
+  subtitle: "Cut where it doesn't fit"
+  words: "limit maximum capacity size how many"
+  json limits.title=200
+  default: Int(200) shown "200"
+  set 50: limits.title=50
+  set 500: limits.title=500
+  control: stepper 50..500 step 50 label "200"
+set.todo.note
+  keys: ["limits.note"]
+  section: todo layer: AllSettings
+  title: "Characters in a task's note"
+  subtitle: "Slower to save"
+  words: "limit maximum capacity size how many"
+  json limits.note=300
+  default: Int(300) shown "300"
+  set 100: limits.note=100
+  set 1000: limits.note=1000
+  control: stepper 100..1000 step 100 label "300"
+set.pomo.name.max
+  keys: ["limits.phase_name"]
+  section: pomodoro layer: AllSettings
+  title: "Characters in a phase's name"
+  subtitle: "Cut where it doesn't fit"
+  words: "limit maximum capacity size how many"
+  json limits.phase_name=24
+  default: Int(24) shown "24"
+  set 8: limits.phase_name=8
+  set 60: limits.phase_name=60
+  control: stepper 8..60 step 4 label "24"
+set.music.page
+  keys: ["pages.music"]
+  section: music layer: Shown
+  title: "Show the page on the notch"
+  json pages.music=true
+  default: Bool(true) shown "On"
+  set false: pages.music=false
+  control: switch
+set.pomo.page
+  keys: ["pages.pomodoro"]
+  section: pomodoro layer: Shown
+  title: "Show the page on the notch"
+  json pages.pomodoro=true
+  default: Bool(true) shown "On"
+  set false: pages.pomodoro=false
+  control: switch
+set.water.page
+  keys: ["pages.water"]
+  section: water layer: Shown
+  title: "Show the page on the notch"
+  json pages.water=true
+  default: Bool(true) shown "On"
+  set false: pages.water=false
+  control: switch
+set.todo.page
+  keys: ["pages.todo"]
+  section: todo layer: Shown
+  title: "Show the page on the notch"
+  json pages.todo=true
+  default: Bool(true) shown "On"
+  set false: pages.todo=false
+  control: switch
+set.shelf.page
+  keys: ["pages.shelf"]
+  section: shelf layer: Shown
+  title: "Show the page on the notch"
+  json pages.shelf=true
+  default: Bool(true) shown "On"
+  set false: pages.shelf=false
+  control: switch
+set.clip.page
+  keys: ["pages.clipboard"]
+  section: clipboard layer: Shown
+  title: "Show the page on the notch"
+  json pages.clipboard=true
+  default: Bool(true) shown "On"
+  set false: pages.clipboard=false
+  control: switch
+set.desk.page
+  keys: ["pages.desktops"]
+  section: desktops layer: Shown
+  title: "Show the page on the notch"
+  json pages.desktops=false
+  default: Bool(false) shown "Off"
+  set true: pages.desktops=true
+  control: switch
+set.desk.titles
+  keys: ["desktops.titles"]
+  section: desktops layer: Shown
+  title: "Window titles"
+  subtitle: "Turned off, only the icons show"
+  json desktops.titles=true
+  default: Bool(true) shown "On"
+  set false: desktops.titles=false
+  control: switch
+set.desk.on
+  keys: ["desktops.show"]
+  section: desktops layer: Shown
+  title: "Show on"
+  json desktops.show="all"
+  default: Index(0) shown "Wherever there's a notch"
+  set 0:
+  set 1: desktops.show="main"
+  set 2: desktops.show="chosen"
+  control: choice ["Wherever there's a notch", "The main one", "The ones I choose"]
+set.desk.chosen
+  keys: ["desktops.chosen"]
+  section: desktops layer: Shown
+  title: "The ones I choose"
+  json desktops.chosen=[]
+  control: special
+set.res.page
+  keys: ["pages.resources"]
+  section: resources layer: Shown
+  title: "Show the page on the notch"
+  json pages.resources=false
+  default: Bool(false) shown "Off"
+  set true: pages.resources=true
+  control: switch
+set.res.view
+  keys: ["resources.view"]
+  section: resources layer: Shown
+  title: "How the page looks"
+  json resources.view="mixed"
+  default: Index(0) shown "Mixed"
+  set 0:
+  set 1: resources.view="bars"
+  set 2: resources.view="figures"
+  set 3: resources.view="rings"
+  set 4: resources.view="graphs"
+  control: choice ["Mixed", "Bars", "Large figures", "Rings", "Graphs"]
+set.res.show
+  keys: ["resources.show"]
+  section: resources layer: Shown
+  title: "What the page shows"
+  words: "cpu ram gpu usage performance monitor speed"
+  json resources.show=["cpu","memory","gpu","network"]
+  control: special
+set.res.gpu
+  keys: ["resources.gpu"]
+  section: resources layer: Shown
+  title: "Graphics card"
+  json resources.gpu=""
+  default: Text("The busiest one") shown "The busiest one"
+  control: custom Part(Gpu)
+set.res.disk
+  keys: ["resources.disk"]
+  section: resources layer: Shown
+  title: "Disk"
+  json resources.disk=""
+  default: Text("Windows (C:)") shown "Windows (C:)"
+  control: custom Part(Disk)
+set.res.net
+  keys: ["resources.net"]
+  section: resources layer: Shown
+  title: "Network adapter"
+  json resources.net=""
+  default: Text("Automatic") shown "Automatic"
+  control: custom Part(Net)
+set.res.every
+  keys: ["resources.every_s"]
+  section: resources layer: Shown
+  title: "How often it measures"
+  json resources.every_s=1
+  default: Index(0) shown "1 s"
+  set 0:
+  set 1: resources.every_s=2
+  set 2: resources.every_s=5
+  control: choice ["1 s", "2 s", "5 s"]
+set.res.keep
+  keys: ["resources.keep_measuring"]
+  section: resources layer: Shown
+  title: "Keep measuring while closed"
+  subtitle: "Fills the chart: one reading every 5 s, all the time"
+  json resources.keep_measuring=false
+  default: Bool(false) shown "Off"
+  set true: resources.keep_measuring=true
+  control: switch
+set.res.bits
+  keys: ["resources.net_bits"]
+  section: resources layer: Shown
+  title: "Network speed"
+  json resources.net_bits=false
+  default: Index(0) shown "12 MB/s"
+  set 0:
+  set 1: resources.net_bits=true
+  control: choice ["12 MB/s", "100 Mb/s"]
+set.res.warn
+  keys: ["resources.warn"]
+  section: resources layer: Shown
+  title: "Warn when it's very high"
+  subtitle: "The figure turns orange, with a triangle"
+  json resources.warn=true
+  default: Bool(true) shown "On"
+  set false: resources.warn=false
+  control: switch
+set.res.warn.load
+  keys: ["resources.warn_load"]
+  section: resources layer: Shown
+  title: "Processor, Graphics, Disk"
+  needs: true why "Turn on the warning to choose it"
+  json resources.warn_load=90
+  default: Int(90) shown "90%"
+  set 50: resources.warn_load=50
+  set 100: resources.warn_load=100
+  control: stepper 50..100 step 5 label "90%"
+set.res.warn.memory
+  keys: ["resources.warn_memory"]
+  section: resources layer: Shown
+  title: "Memory"
+  needs: true why "Turn on the warning to choose it"
+  json resources.warn_memory=85
+  default: Int(85) shown "85%"
+  set 50: resources.warn_memory=50
+  set 100: resources.warn_memory=100
+  control: stepper 50..100 step 5 label "85%"
+set.res.warn.space
+  keys: ["resources.warn_space"]
+  section: resources layer: Shown
+  title: "Disk space"
+  needs: true why "Turn on the warning to choose it"
+  json resources.warn_space=90
+  default: Int(90) shown "90%"
+  set 50: resources.warn_space=50
+  set 100: resources.warn_space=100
+  control: stepper 50..100 step 5 label "90%"
+set.res.closed_every
+  keys: ["resources.closed_every_s"]
+  section: resources layer: Shown
+  title: "How often it measures when closed"
+  json resources.closed_every_s=5
+  default: Index(1) shown "5 s"
+  set 0: resources.closed_every_s=2
+  set 1:
+  set 2: resources.closed_every_s=10
+  set 3: resources.closed_every_s=30
+  control: choice ["2 s", "5 s", "10 s", "30 s"]
+set.link.res_size
+  keys: []
+  section: resources layer: Shown
+  title: "File sizes"
+  control: link set.fmt.size
+set.link.res_left
+  keys: []
+  section: resources layer: Shown
+  title: "Left"
+  control: link set.closed.left
+set.link.res_center
+  keys: []
+  section: resources layer: Shown
+  title: "Center"
+  control: link set.closed.center
+set.link.res_right
+  keys: []
+  section: resources layer: Shown
+  title: "Right"
+  control: link set.closed.right
+set.link.res_saver
+  keys: []
+  section: resources layer: Shown
+  title: "Battery saver"
+  control: link set.saver.resources
+set.link.capture
+  keys: []
+  section: appearance layer: Shown
+  title: "Hide in screenshots"
+  control: link set.capture
+set.link.cover
+  keys: []
+  section: music layer: Shown
+  title: "Song cover with music"
+  control: link set.closed.cover
+set.link.video_thumb
+  keys: []
+  section: music layer: Shown
+  title: "Video thumbnail on the closed notch"
+  control: link set.closed.video
+set.link.workdays
+  keys: []
+  section: todo layer: Shown
+  title: "Workdays"
+  control: link set.workdays
+set.link.pomo_sound
+  keys: []
+  section: pomodoro layer: Shown
+  title: "Sound"
+  control: link set.al.s.pomodoro
+set.link.pomo_color
+  keys: []
+  section: pomodoro layer: Shown
+  title: "Focus color"
+  control: link set.skin.focus
+set.link.pomo_closed
+  keys: []
+  section: pomodoro layer: Shown
+  title: "Countdown on the closed notch"
+  control: link set.closed.pomodoro
+set.link.pomo_dnd
+  keys: []
+  section: pomodoro layer: Shown
+  title: "Do not disturb while focusing"
+  control: link set.al.focus
+set.link.lyrics
+  keys: []
+  section: privacy layer: Shown
+  title: "Lyrics from the internet (LRCLIB)"
+  control: link set.lyrics
+set.link.clip_keep
+  keys: []
+  section: privacy layer: Shown
+  title: "Clipboard history"
+  control: link set.clip.keep
+set.link.privacy_capture
+  keys: []
+  section: privacy layer: Shown
+  title: "Hide in screenshots"
+  control: link set.capture
+set.about.version
+  keys: []
+  section: about layer: Shown
+  title: "Version"
+  control: custom Version
+set.about.news
+  keys: []
+  section: about layer: Shown
+  title: "What's new"
+  words: "news changes updates version changelog release"
+  control: custom News
+set.news_on_update
+  keys: ["news_on_update"]
+  section: about layer: Shown
+  title: "Show what's new after updating"
+  subtitle: "A window, once per version. It never takes the keyboard"
+  json news_on_update=true
+  default: Bool(true) shown "On"
+  set false: news_on_update=false
+  control: switch
+set.about.data
+  keys: []
+  section: privacy layer: Shown
+  title: "Data folder"
+  control: custom DataFolder
+set.about.log
+  keys: []
+  section: privacy layer: Shown
+  title: "Logs folder"
+  control: custom LogsFolder
+set.about.licenses
+  keys: []
+  section: about layer: Shown
+  title: "Licenses"
+  control: custom Licenses
+set.export
+  keys: []
+  section: privacy layer: Shown
+  title: "Export settings"
+  subtitle: "A file with all your settings"
+  words: "backup copy save file"
+  control: custom Export
+set.import
+  keys: []
+  section: privacy layer: Shown
+  title: "Import settings"
+  subtitle: "Applies the settings from an exported file"
+  words: "backup copy load open file"
+  control: custom Import
+set.reset_all
+  keys: []
+  section: privacy layer: Shown
+  title: "Reset all settings"
+  subtitle: "Doesn't touch your tasks, water, Shelf or clipboard"
+  words: "defaults factory"
+  control: custom ResetAll
+set.running
+  keys: []
+  section: advanced layer: Shown
+  title: "What's running"
+  words: "services usage consumption battery cpu"
+  control: special
+set.saver.glass
+  keys: ["battery_saver.glass"]
+  section: advanced layer: Shown
+  title: "Turn off the glass"
+  json battery_saver.glass=false
+  default: Bool(false) shown "Off"
+  set true: battery_saver.glass=true
+  control: switch
+set.saver.equalizer
+  keys: ["battery_saver.equalizer"]
+  section: advanced layer: Shown
+  title: "Turn off the equalizer"
+  json battery_saver.equalizer=false
+  default: Bool(false) shown "Off"
+  set true: battery_saver.equalizer=true
+  control: switch
+set.saver.mascot
+  keys: ["battery_saver.mascot"]
+  section: advanced layer: Shown
+  title: "Turn off the mascot"
+  json battery_saver.mascot=false
+  default: Bool(false) shown "Off"
+  set true: battery_saver.mascot=true
+  control: switch
+set.saver.devices
+  keys: ["battery_saver.devices"]
+  section: advanced layer: Shown
+  title: "Stop reading device batteries"
+  json battery_saver.devices=false
+  default: Bool(false) shown "Off"
+  set true: battery_saver.devices=true
+  control: switch
+set.saver.resources
+  keys: ["battery_saver.resources"]
+  section: advanced layer: Shown
+  title: "Hide system resources on the closed notch"
+  json battery_saver.resources=true
+  default: Bool(true) shown "On"
+  set false: battery_saver.resources=false
+  control: switch
+set.all
+  keys: []
+  section: advanced layer: Shown
+  title: "All settings"
+  words: "advanced list settings.json"
+  control: special
+set.as.hud_level
+  keys: ["shown_as.hud_level"]
+  section: notices layer: Shown
+  title: "Volume, Brightness"
+  words: "Format"
+  json shown_as.hud_level="bar_number"
+  default: Index(0) shown "▬▬▬ 62"
+  set 0:
+  set 1: shown_as.hud_level="bar_percent"
+  set 2: shown_as.hud_level="bar"
+  set 3: shown_as.hud_level="percent"
+  control: choice ["▬▬▬ 62", "▬▬▬ 62%", "▬▬▬", "62%"]
+set.as.hud_mute
+  keys: ["shown_as.hud_mute"]
+  section: notices layer: Shown
+  title: "Mute"
+  words: "Format"
+  needs: true why "Turn on: Volume"
+  json shown_as.hud_mute="text"
+  default: Index(0) shown "Mute"
+  set 0:
+  set 1: shown_as.hud_mute="icon"
+  control: choice ["Mute", "Icon"]
+set.as.hud_caps
+  keys: ["shown_as.hud_caps"]
+  section: notices layer: Shown
+  title: "Caps Lock"
+  words: "Format"
+  needs: true why "Turn on: Caps Lock"
+  json shown_as.hud_caps="phrase"
+  default: Index(0) shown "Caps Lock on"
+  set 0:
+  set 1: shown_as.hud_caps="name"
+  set 2: shown_as.hud_caps="icon"
+  control: choice ["Caps Lock on", "Caps Lock", "Icon"]
+set.as.hud_language
+  keys: ["shown_as.hud_language"]
+  section: notices layer: Shown
+  title: "Keyboard language"
+  words: "Format"
+  needs: true why "Turn on: Keyboard language"
+  json shown_as.hud_language="both"
+  default: Index(0) shown "SPA  Español"
+  set 0:
+  set 1: shown_as.hud_language="short"
+  set 2: shown_as.hud_language="name"
+  control: choice ["SPA  Español", "SPA", "Español"]
+set.as.charger
+  keys: ["shown_as.charger_notice"]
+  section: notices layer: Shown
+  title: "Charger"
+  words: "Format"
+  needs: true why "Turn on: Charger"
+  json shown_as.charger_notice="percent"
+  default: Index(0) shown "Charging · 80%"
+  set 0:
+  set 1: shown_as.charger_notice="plain"
+  control: choice ["Charging · 80%", "Charging"]
+set.as.headphones
+  keys: ["shown_as.headphones_notice"]
+  section: notices layer: Shown
+  title: "Headphones"
+  words: "Format"
+  needs: true why "Turn on: Headphones"
+  json shown_as.headphones_notice="full"
+  default: Index(0) shown "Headphones · Connected · 80%"
+  set 0:
+  set 1: shown_as.headphones_notice="percent"
+  set 2: shown_as.headphones_notice="name"
+  control: choice ["Headphones · Connected · 80%", "Headphones · 80%", "Headphones"]
+set.as.network
+  keys: ["shown_as.network_notice"]
+  section: notices layer: Shown
+  title: "Internet"
+  words: "Format"
+  needs: true why "Turn on: Internet"
+  json shown_as.network_notice="name"
+  default: Index(0) shown "Back online · Ethernet"
+  set 0:
+  set 1: shown_as.network_notice="plain"
+  control: choice ["Back online · Ethernet", "Back online"]
+set.as.pc_battery
+  keys: ["shown_as.pc_battery_notice"]
+  section: notices layer: Shown
+  title: "Computer battery"
+  words: "Format"
+  needs: false why "Turn on: Computer battery"
+  json shown_as.pc_battery_notice="percent"
+  default: Index(0) shown "Low battery · 15%"
+  set 0:
+  set 1: shown_as.pc_battery_notice="plain"
+  control: choice ["Low battery · 15%", "Low battery"]
+set.as.song
+  keys: ["shown_as.song_notice"]
+  section: notices layer: Shown
+  title: "New song"
+  words: "Format"
+  needs: false why "Turn on: New song"
+  json shown_as.song_notice="both"
+  default: Index(0) shown "Marea · Alba Ruiz"
+  set 0:
+  set 1: shown_as.song_notice="title"
+  set 2: shown_as.song_notice="artist"
+  set 3: shown_as.song_notice="artist_title"
+  set 4: shown_as.song_notice="title_artist"
+  control: choice ["Marea · Alba Ruiz", "Marea", "Alba Ruiz", "Alba Ruiz – Marea", "Marea – Alba Ruiz"]
+set.as.counter
+  keys: ["shown_as.counter_notice"]
+  section: notices layer: Shown
+  title: "Water and counters"
+  words: "Format"
+  json shown_as.counter_notice="total"
+  default: Index(0) shown "1.2 L of 2 L today"
+  set 0:
+  set 1: shown_as.counter_notice="percent"
+  set 2: shown_as.counter_notice="left"
+  set 3: shown_as.counter_notice="none"
+  control: choice ["1.2 L of 2 L today", "60%", "0.8 L to go", "None"]
+set.as.task
+  keys: ["shown_as.task_notice"]
+  section: notices layer: Shown
+  title: "\"It's time\""
+  words: "Format"
+  json shown_as.task_notice="time"
+  default: Index(0) shown "At 19:05"
+  set 0:
+  set 1: shown_as.task_notice="left"
+  set 2: shown_as.task_notice="both"
+  control: choice ["At 19:05", "in 10 min", "At 19:05 · in 10 min"]
+set.as.device
+  keys: ["shown_as.device_notice"]
+  section: notices layer: Shown
+  title: "Device low battery"
+  words: "Format"
+  json shown_as.device_notice="full"
+  default: Index(0) shown "Low battery · 15%"
+  set 0:
+  set 1: shown_as.device_notice="percent"
+  control: choice ["Low battery · 15%", "15%"]
+set.as.song_line
+  keys: ["shown_as.song_line"]
+  section: music layer: Shown
+  title: "Song"
+  words: "Format"
+  json shown_as.song_line="artist_album"
+  default: Index(0) shown "Alba Ruiz - Marea"
+  set 0:
+  set 1: shown_as.song_line="artist"
+  set 2: shown_as.song_line="artist_dot_album"
+  set 3: shown_as.song_line="artist_app"
+  control: choice ["Alba Ruiz - Marea", "Alba Ruiz", "Alba Ruiz · Marea", "Alba Ruiz · Spotify"]
+set.as.video_line
+  keys: ["shown_as.video_line"]
+  section: music layer: Shown
+  title: "Video"
+  words: "Format"
+  json shown_as.video_line="channel_app"
+  default: Index(0) shown "Rutas Lentas · Edge"
+  set 0:
+  set 1: shown_as.video_line="channel"
+  set 2: shown_as.video_line="app"
+  control: choice ["Rutas Lentas · Edge", "Rutas Lentas", "Edge"]
+set.as.song_time
+  keys: ["shown_as.song_time"]
+  section: music layer: Shown
+  title: "Duration"
+  words: "Format"
+  json shown_as.song_time="left"
+  default: Index(0) shown "-2:10"
+  set 0:
+  set 1: shown_as.song_time="total"
+  set 2: shown_as.song_time="both"
+  set 3: shown_as.song_time="none"
+  control: choice ["-2:10", "3:33", "1:23 / 3:33", "None"]
+set.as.task_due
+  keys: ["shown_as.task_due"]
+  section: todo layer: Shown
+  title: "Date"
+  words: "Format"
+  json shown_as.task_due="day"
+  default: Index(0) shown "Mon 26"
+  set 0:
+  set 1: shown_as.task_due="ago"
+  set 2: shown_as.task_due="date"
+  control: choice ["Mon 26", "2 days ago", "Oct 26"]
+set.as.last_seen
+  keys: ["shown_as.last_seen"]
+  section: devices layer: Shown
+  title: "Time"
+  words: "Format"
+  json shown_as.last_seen="ago"
+  default: Index(0) shown "seen 2 h ago"
+  set 0:
+  set 1: shown_as.last_seen="ago_long"
+  set 2: shown_as.last_seen="time"
+  set 3: shown_as.last_seen="none"
+  control: choice ["seen 2 h ago", "seen 2 h 15 min ago", "16:40", "None"]
+set.as.clip_age
+  keys: ["shown_as.clip_age"]
+  section: clipboard layer: Shown
+  title: "Time"
+  words: "Format"
+  json shown_as.clip_age="ago"
+  default: Index(0) shown "2 h"
+  set 0:
+  set 1: shown_as.clip_age="ago_long"
+  set 2: shown_as.clip_age="time"
+  set 3: shown_as.clip_age="none"
+  control: choice ["2 h", "2 h 15 min", "16:40", "None"]
+set.as.header_date
+  keys: ["shown_as.header_date"]
+  section: pages layer: Shown
+  title: "Date"
+  words: "Format"
+  json shown_as.header_date="short"
+  default: Index(0) shown "10/28/2026"
+  set 0:
+  set 1: shown_as.header_date="closed"
+  set 2: shown_as.header_date="day"
+  set 3: shown_as.header_date="none"
+  control: choice ["10/28/2026", "Closed notch", "Wed 28", "None"]
+set.as.header_battery
+  keys: ["shown_as.header_battery"]
+  section: pages layer: Shown
+  title: "Computer battery"
+  words: "Format"
+  json shown_as.header_battery="ring"
+  default: Index(0) shown "○"
+  set 0:
+  set 1: shown_as.header_battery="both"
+  set 2: shown_as.header_battery="percent"
+  control: choice ["○", "○ 80%", "80%"]
+set.as.header_devices
+  keys: ["shown_as.header_devices"]
+  section: pages layer: Shown
+  title: "Devices"
+  words: "Format"
+  needs: false why "Turn on: Show in the bar"
+  json shown_as.header_devices="rings"
+  default: Index(0) shown "○ ○"
+  set 0:
+  set 1: shown_as.header_devices="percent"
+  set 2: shown_as.header_devices="lowest"
+  control: choice ["○ ○", "35%  80%", "○"]
+set.as.skip
+  keys: ["shown_as.skip"]
+  section: music layer: Shown
+  title: "Jump in a video"
+  words: "Format"
+  json shown_as.skip="10"
+  default: Index(0) shown "−10 / +10"
+  set 0:
+  set 1: shown_as.skip="5"
+  set 2: shown_as.skip="15"
+  set 3: shown_as.skip="30"
+  control: choice ["−10 / +10", "−5 / +5", "−15 / +15", "−30 / +30"]
+set.as.page_volume
+  keys: ["shown_as.page_volume"]
+  section: music layer: Shown
+  title: "Volume"
+  words: "Format"
+  json shown_as.page_volume="bar"
+  default: Index(0) shown "▬▬▬"
+  set 0:
+  set 1: shown_as.page_volume="bar_number"
+  set 2: shown_as.page_volume="bar_percent"
+  control: choice ["▬▬▬", "▬▬▬ 62", "▬▬▬ 62%"]
+set.as.pomodoro_label
+  keys: ["shown_as.pomodoro_label"]
+  section: pomodoro layer: Shown
+  title: "Phase"
+  words: "Format"
+  json shown_as.pomodoro_label="of"
+  default: Index(0) shown "Focus · 1 of 4"
+  set 0:
+  set 1: shown_as.pomodoro_label="name"
+  set 2: shown_as.pomodoro_label="slash"
+  set 3: shown_as.pomodoro_label="dots"
+  control: choice ["Focus · 1 of 4", "Focus", "Focus · 1/4", "Focus · ●○○○"]
+set.as.pomodoro_count
+  keys: ["shown_as.pomodoro_count"]
+  section: pomodoro layer: Shown
+  title: "Time left"
+  words: "Format"
+  json shown_as.pomodoro_count="clock"
+  default: Index(0) shown "25:00"
+  set 0:
+  set 1: shown_as.pomodoro_count="minutes"
+  set 2: shown_as.pomodoro_count="ends"
+  control: choice ["25:00", "25 min", "→ 19:20"]
+set.as.timer_count
+  keys: ["shown_as.timer_count"]
+  section: pomodoro layer: Shown
+  title: "Countdown, Stopwatch"
+  words: "Format"
+  json shown_as.timer_count="clock"
+  default: Index(0) shown "1:02:05"
+  set 0:
+  set 1: shown_as.timer_count="words"
+  control: choice ["1:02:05", "1 h 3 min"]
+set.as.water_amount
+  keys: ["shown_as.water_amount"]
+  section: water layer: Shown
+  title: "Amount"
+  words: "Format"
+  needs: true why "Units: Metric (ml, L)"
+  json shown_as.water_amount="liters"
+  default: Index(0) shown "0.75 L / 1.25 L"
+  set 0:
+  set 1: shown_as.water_amount="ml"
+  set 2: shown_as.water_amount="ml_small"
+  control: choice ["0.75 L / 1.25 L", "750 ml / 1,250 ml", "750 ml / 1.25 L"]
+set.as.goal_line
+  keys: ["shown_as.goal_line"]
+  section: water layer: Shown
+  title: "Daily goal"
+  words: "Format"
+  json shown_as.goal_line="full"
+  default: Index(0) shown "of 2 L · 60%"
+  set 0:
+  set 1: shown_as.goal_line="goal"
+  set 2: shown_as.goal_line="percent"
+  set 3: shown_as.goal_line="left"
+  control: choice ["of 2 L · 60%", "of 2 L", "60%", "0.8 L to go"]
+set.as.shelf_count
+  keys: ["shown_as.shelf_count"]
+  section: shelf layer: Shown
+  title: "How many there are"
+  words: "Format"
+  json shown_as.shelf_count="items"
+  default: Index(0) shown "3 items"
+  set 0:
+  set 1: shown_as.shelf_count="number"
+  set 2: shown_as.shelf_count="size"
+  control: choice ["3 items", "3", "3 · 12 MB"]
+set.as.shelf_name
+  keys: ["shown_as.shelf_name"]
+  section: shelf layer: Shown
+  title: "Name"
+  words: "Format"
+  json shown_as.shelf_name="full"
+  default: Index(0) shown "Notchi.pdf"
+  set 0:
+  set 1: shown_as.shelf_name="stem"
+  control: choice ["Notchi.pdf", "Notchi"]
+set.as.shelf_line
+  keys: ["shown_as.shelf_line"]
+  section: shelf layer: Shown
+  title: "Below each file"
+  words: "Format"
+  json shown_as.shelf_line="size"
+  default: Index(0) shown "1.2 MB"
+  set 0:
+  set 1: shown_as.shelf_line="kind"
+  set 2: shown_as.shelf_line="both"
+  set 3: shown_as.shelf_line="none"
+  control: choice ["1.2 MB", "PDF", "PDF · 1.2 MB", "None"]
+set.as.todo_count
+  keys: ["shown_as.todo_count"]
+  section: todo layer: Shown
+  title: "Tasks left today"
+  words: "Format"
+  json shown_as.todo_count="done"
+  default: Index(0) shown "2/5 today"
+  set 0:
+  set 1: shown_as.todo_count="left"
+  set 2: shown_as.todo_count="percent"
+  control: choice ["2/5 today", "3 left", "40%"]
+set.as.task_priority
+  keys: ["shown_as.task_priority"]
+  section: todo layer: Shown
+  title: "Priority"
+  words: "Format"
+  json shown_as.task_priority="signs"
+  default: Index(0) shown "!!!"
+  set 0:
+  set 1: shown_as.task_priority="dot"
+  set 2: shown_as.task_priority="word"
+  control: choice ["!!!", "●", "High"]
+set.as.task_tags
+  keys: ["shown_as.task_tags"]
+  section: todo layer: Shown
+  title: "Tags"
+  words: "Format"
+  json shown_as.task_tags="hash"
+  default: Index(0) shown "#web #wifi"
+  set 0:
+  set 1: shown_as.task_tags="plain"
+  set 2: shown_as.task_tags="none"
+  control: choice ["#web #wifi", "web, wifi", "None"]
+set.as.day_title
+  keys: ["shown_as.day_title"]
+  section: todo layer: Shown
+  title: "Day"
+  words: "Format"
+  json shown_as.day_title="weekday"
+  default: Index(0) shown "Wednesday 28"
+  set 0:
+  set 1: shown_as.day_title="short"
+  set 2: shown_as.day_title="long"
+  control: choice ["Wednesday 28", "Wed, Oct 28", "October 28"]
+set.as.month_title
+  keys: ["shown_as.month_title"]
+  section: todo layer: Shown
+  title: "Month"
+  words: "Format"
+  json shown_as.month_title="year"
+  default: Index(0) shown "October 2026"
+  set 0:
+  set 1: shown_as.month_title="name"
+  set 2: shown_as.month_title="number"
+  control: choice ["October 2026", "October", "10/2026"]
+set.as.editor_date
+  keys: ["shown_as.editor_date"]
+  section: todo layer: Shown
+  title: "Day of a new task"
+  words: "Format"
+  json shown_as.editor_date="relative"
+  default: Index(0) shown "Tomorrow"
+  set 0:
+  set 1: shown_as.editor_date="date"
+  control: choice ["Tomorrow", "Thu, Oct 29"]
+set.as.task_lead
+  keys: ["shown_as.task_lead"]
+  section: todo layer: Shown
+  title: "Alert ahead"
+  words: "Format"
+  json shown_as.task_lead="before"
+  default: Index(0) shown "10 min before"
+  set 0:
+  set 1: shown_as.task_lead="time"
+  control: choice ["10 min before", "18:45"]
+set.as.device_battery
+  keys: ["shown_as.device_battery"]
+  section: devices layer: Shown
+  title: "Battery"
+  words: "Format"
+  json shown_as.device_battery="both"
+  default: Index(0) shown "○ 80%"
+  set 0:
+  set 1: shown_as.device_battery="ring"
+  set 2: shown_as.device_battery="percent"
+  control: choice ["○ 80%", "○", "80%"]
+set.as.clip_count
+  keys: ["shown_as.clip_count"]
+  section: clipboard layer: Shown
+  title: "How many there are"
+  words: "Format"
+  json shown_as.clip_count="copied"
+  default: Index(0) shown "4 copied"
+  set 0:
+  set 1: shown_as.clip_count="number"
+  set 2: shown_as.clip_count="none"
+  control: choice ["4 copied", "4", "None"]
+set.as.desktop_count
+  keys: ["shown_as.desktop_count"]
+  section: desktops layer: Shown
+  title: "How many there are"
+  words: "Format"
+  json shown_as.desktop_count="count"
+  default: Index(0) shown "3 desktops"
+  set 0:
+  set 1: shown_as.desktop_count="place"
+  set 2: shown_as.desktop_count="none"
+  control: choice ["3 desktops", "2/3", "None"]
+set.as.desktop_name
+  keys: ["shown_as.desktop_name"]
+  section: desktops layer: Shown
+  title: "Name"
+  words: "Format"
+  json shown_as.desktop_name="name"
+  default: Index(0) shown "Desktop 2"
+  set 0:
+  set 1: shown_as.desktop_name="number"
+  set 2: shown_as.desktop_name="windows"
+  control: choice ["Desktop 2", "2", "Desktop 2 · 3"]
+set.as.resource_name
+  keys: ["shown_as.resource_name"]
+  section: resources layer: Shown
+  title: "Name"
+  words: "Format"
+  json shown_as.resource_name="full"
+  default: Index(0) shown "Processor, Memory"
+  set 0:
+  set 1: shown_as.resource_name="short"
+  control: choice ["Processor, Memory", "CPU, RAM"]
+set.as.memory_row
+  keys: ["shown_as.memory_row"]
+  section: resources layer: Shown
+  title: "Memory"
+  words: "Format"
+  json shown_as.memory_row="part"
+  default: Index(0) shown "63% · 10 of 16 GB"
+  set 0:
+  set 1: shown_as.memory_row="used"
+  set 2: shown_as.memory_row="free"
+  control: choice ["63% · 10 of 16 GB", "10 GB · 63%", "63% · 6.0 GB free"]
+set.as.space_row
+  keys: ["shown_as.space_row"]
+  section: resources layer: Shown
+  title: "Disk space"
+  words: "Format"
+  json shown_as.space_row="free"
+  default: Index(0) shown "78% · 110 GB free"
+  set 0:
+  set 1: shown_as.space_row="of_total"
+  set 2: shown_as.space_row="used"
+  control: choice ["78% · 110 GB free", "78% · 390 of 500 GB", "390 GB · 78%"]
+set.as.network_row
+  keys: ["shown_as.network_row"]
+  section: resources layer: Shown
+  title: "Network"
+  words: "Format"
+  json shown_as.network_row="both"
+  default: Index(0) shown "↓ 684 KB/s · ↑ 78 KB/s"
+  set 0:
+  set 1: shown_as.network_row="down"
+  set 2: shown_as.network_row="up"
+  control: choice ["↓ 684 KB/s · ↑ 78 KB/s", "↓ 684 KB/s", "↑ 78 KB/s"]
+set.as.resource_detail
+  keys: ["shown_as.resource_detail"]
+  section: resources layer: Shown
+  title: "Details"
+  words: "Format"
+  json shown_as.resource_detail="shown"
+  default: Index(0) shown "12% · 8.6 MB/s"
+  set 0:
+  set 1: shown_as.resource_detail="none"
+  control: choice ["12% · 8.6 MB/s", "12%"]
+set.frost.mode
+  keys: ["frost_glass.mode"]
+  section: appearance layer: AllSettings
+  title: "Frosted · Mode"
+  words: "glass"
+  json frost_glass.mode="Dark"
+  default: Index(1) shown "Dark"
+  set 0: frost_glass.mode="Auto"
+  set 1:
+  set 2: frost_glass.mode="Light"
+  control: choice ["Automatic", "Dark", "Light"]
+set.frost.blur
+  keys: ["frost_glass.blur"]
+  section: appearance layer: AllSettings
+  title: "Frosted · Blur"
+  subtitle: "100%"
+  words: "glass"
+  json frost_glass.blur=1.0
+  default: Float(1.0) shown "100%"
+  set 0.25: frost_glass.blur=0.25
+  set 3: frost_glass.blur=3.0
+  control: slider 0.25..3 step 0.05
+set.frost.see_through
+  keys: ["frost_glass.see_through"]
+  section: appearance layer: AllSettings
+  title: "Frosted · Transparency"
+  subtitle: "100%"
+  words: "glass"
+  json frost_glass.see_through=0.5399999618530273
+  default: Float(0.53999996) shown "100%"
+  set 0.4: frost_glass.see_through=0.4000000059604645
+  set 1: frost_glass.see_through=1.0
+  control: slider 0.4..1 step 0.02
+set.frost.lens
+  keys: ["frost_glass.lens"]
+  section: appearance layer: AllSettings
+  title: "Frosted · Edge lens"
+  subtitle: "0%"
+  words: "glass"
+  json frost_glass.lens=0.0
+  default: Float(0.0) shown "0%"
+  set 0:
+  set 1.15: frost_glass.lens=1.149999976158142
+  control: slider 0..1.15 step 0.05
+set.frost.rim
+  keys: ["frost_glass.rim"]
+  section: appearance layer: AllSettings
+  title: "Frosted · Edge highlight"
+  subtitle: "100%"
+  words: "glass"
+  json frost_glass.rim=1.0
+  default: Float(1.0) shown "100%"
+  set 0: frost_glass.rim=0.0
+  set 2: frost_glass.rim=2.0
+  control: slider 0..2 step 0.05
+set.frost.dispersion
+  keys: ["frost_glass.dispersion"]
+  section: appearance layer: AllSettings
+  title: "Frosted · Edge rainbow"
+  subtitle: "0%"
+  words: "glass"
+  json frost_glass.dispersion=0.0
+  default: Float(0.0) shown "0%"
+  set 0:
+  set 0.08: frost_glass.dispersion=0.07999999821186066
+  control: slider 0..0.08 step 0.005
+set.frost.saturation
+  keys: ["frost_glass.saturation"]
+  section: appearance layer: AllSettings
+  title: "Frosted · Color"
+  subtitle: "100%"
+  words: "glass"
+  json frost_glass.saturation=1.1200000047683716
+  default: Float(1.12) shown "100%"
+  set 0.5: frost_glass.saturation=0.5
+  set 2.2: frost_glass.saturation=2.200000047683716
+  control: slider 0.5..2.2 step 0.05
+set.frost.shadow
+  keys: ["frost_glass.shadow"]
+  section: appearance layer: AllSettings
+  title: "Frosted · Shadow"
+  subtitle: "100%"
+  words: "glass"
+  json frost_glass.shadow=1.0
+  default: Float(1.0) shown "100%"
+  set 0: frost_glass.shadow=0.0
+  set 2: frost_glass.shadow=2.0
+  control: slider 0..2 step 0.05
+set.frost.fluency
+  keys: ["frost_glass.fluency"]
+  section: appearance layer: AllSettings
+  title: "Frosted · Smoothness"
+  words: "glass"
+  json frost_glass.fluency="Normal"
+  default: Index(1) shown "Normal"
+  set 0: frost_glass.fluency="Saver"
+  set 1:
+  set 2: frost_glass.fluency="High"
+  set 3: frost_glass.fluency="Max"
+  control: choice ["Saver", "Normal", "High", "Maximum"]
+set.frost.quality
+  keys: ["frost_glass.blur_quality"]
+  section: appearance layer: AllSettings
+  title: "Frosted · Blur quality"
+  words: "glass"
+  json frost_glass.blur_quality="Balanced"
+  default: Index(1) shown "Balanced"
+  set 0: frost_glass.blur_quality="Fast"
+  set 1:
+  set 2: frost_glass.blur_quality="Best"
+  control: choice ["Fast", "Balanced", "Best"]
+set.frost.freeze
+  keys: ["frost_glass.freeze_in_rest"]
+  section: appearance layer: AllSettings
+  title: "Frosted · Freeze when idle"
+  words: "glass"
+  json frost_glass.freeze_in_rest=true
+  default: Bool(true) shown "On"
+  set false: frost_glass.freeze_in_rest=false
+  control: switch
+set.liquid.mode
+  keys: ["liquid_glass.mode"]
+  section: appearance layer: AllSettings
+  title: "Liquid · Mode"
+  words: "glass"
+  json liquid_glass.mode="Auto"
+  default: Index(0) shown "Automatic"
+  set 0:
+  set 1: liquid_glass.mode="Dark"
+  set 2: liquid_glass.mode="Light"
+  control: choice ["Automatic", "Dark", "Light"]
+set.liquid.blur
+  keys: ["liquid_glass.blur"]
+  section: appearance layer: AllSettings
+  title: "Liquid · Blur"
+  subtitle: "100%"
+  words: "glass"
+  json liquid_glass.blur=1.0
+  default: Float(1.0) shown "100%"
+  set 0.25: liquid_glass.blur=0.25
+  set 3: liquid_glass.blur=3.0
+  control: slider 0.25..3 step 0.05
+set.liquid.see_through
+  keys: ["liquid_glass.see_through"]
+  section: appearance layer: AllSettings
+  title: "Liquid · Transparency"
+  subtitle: "100%"
+  words: "glass"
+  json liquid_glass.see_through=0.800000011920929
+  default: Float(0.8) shown "100%"
+  set 0.4: liquid_glass.see_through=0.4000000059604645
+  set 1: liquid_glass.see_through=1.0
+  control: slider 0.4..1 step 0.02
+set.liquid.lens
+  keys: ["liquid_glass.lens"]
+  section: appearance layer: AllSettings
+  title: "Liquid · Edge lens"
+  subtitle: "100%"
+  words: "glass"
+  json liquid_glass.lens=1.0
+  default: Float(1.0) shown "100%"
+  set 0: liquid_glass.lens=0.0
+  set 1.15: liquid_glass.lens=1.149999976158142
+  control: slider 0..1.15 step 0.05
+set.liquid.rim
+  keys: ["liquid_glass.rim"]
+  section: appearance layer: AllSettings
+  title: "Liquid · Edge highlight"
+  subtitle: "100%"
+  words: "glass"
+  json liquid_glass.rim=1.0
+  default: Float(1.0) shown "100%"
+  set 0: liquid_glass.rim=0.0
+  set 2: liquid_glass.rim=2.0
+  control: slider 0..2 step 0.05
+set.liquid.dispersion
+  keys: ["liquid_glass.dispersion"]
+  section: appearance layer: AllSettings
+  title: "Liquid · Edge rainbow"
+  subtitle: "100%"
+  words: "glass"
+  json liquid_glass.dispersion=0.02500000037252903
+  default: Float(0.025) shown "100%"
+  set 0: liquid_glass.dispersion=0.0
+  set 0.08: liquid_glass.dispersion=0.07999999821186066
+  control: slider 0..0.08 step 0.005
+set.liquid.saturation
+  keys: ["liquid_glass.saturation"]
+  section: appearance layer: AllSettings
+  title: "Liquid · Color"
+  subtitle: "100%"
+  words: "glass"
+  json liquid_glass.saturation=1.600000023841858
+  default: Float(1.6) shown "100%"
+  set 0.5: liquid_glass.saturation=0.5
+  set 2.2: liquid_glass.saturation=2.200000047683716
+  control: slider 0.5..2.2 step 0.05
+set.liquid.shadow
+  keys: ["liquid_glass.shadow"]
+  section: appearance layer: AllSettings
+  title: "Liquid · Shadow"
+  subtitle: "100%"
+  words: "glass"
+  json liquid_glass.shadow=1.0
+  default: Float(1.0) shown "100%"
+  set 0: liquid_glass.shadow=0.0
+  set 2: liquid_glass.shadow=2.0
+  control: slider 0..2 step 0.05
+set.liquid.fluency
+  keys: ["liquid_glass.fluency"]
+  section: appearance layer: AllSettings
+  title: "Liquid · Smoothness"
+  words: "glass"
+  json liquid_glass.fluency="Normal"
+  default: Index(1) shown "Normal"
+  set 0: liquid_glass.fluency="Saver"
+  set 1:
+  set 2: liquid_glass.fluency="High"
+  set 3: liquid_glass.fluency="Max"
+  control: choice ["Saver", "Normal", "High", "Maximum"]
+set.liquid.quality
+  keys: ["liquid_glass.blur_quality"]
+  section: appearance layer: AllSettings
+  title: "Liquid · Blur quality"
+  words: "glass"
+  json liquid_glass.blur_quality="Balanced"
+  default: Index(1) shown "Balanced"
+  set 0: liquid_glass.blur_quality="Fast"
+  set 1:
+  set 2: liquid_glass.blur_quality="Best"
+  control: choice ["Fast", "Balanced", "Best"]
+set.liquid.freeze
+  keys: ["liquid_glass.freeze_in_rest"]
+  section: appearance layer: AllSettings
+  title: "Liquid · Freeze when idle"
+  words: "glass"
+  json liquid_glass.freeze_in_rest=true
+  default: Bool(true) shown "On"
+  set false: liquid_glass.freeze_in_rest=false
+  control: switch

@@ -225,6 +225,15 @@ pub fn pace_ms(f: Fluency, open_or_moving: bool, refresh_hz: u32) -> u32 {
     }
 }
 
+/// Lo mínimo entre dos avisos de Windows de que cambió la pantalla, en ms,
+/// para copiarla cada `pace` (D420). Windows avisa en un fotograma del
+/// monitor, así que se pide medio menos: justo `pace` perdería el que toca y
+/// esperaría al siguiente.
+pub fn update_every_ms(pace: u32, refresh_hz: u32) -> u32 {
+    let hz = if refresh_hz == 0 { 60 } else { refresh_hz.max(30) };
+    pace.saturating_sub((500 / hz).max(1)).max(1)
+}
+
 /// La sombra con su factor, con un tope para que no ensucie lo de detrás.
 pub fn shadow_scaled(alpha: f32, factor: f32) -> f32 {
     (alpha * factor).clamp(0.0, 0.6)
@@ -247,6 +256,25 @@ mod tests {
 
     fn close(a: f32, b: f32) -> bool {
         (a - b).abs() < 1e-6
+    }
+
+    #[test]
+    fn windows_wakes_the_copy_at_its_own_pace() {
+        for hz in [0, 30, 60, 75, 144, 240] {
+            let frame = 1000.0 / if hz == 0 { 60.0 } else { hz as f32 };
+            for f in [Fluency::Saver, Fluency::Normal, Fluency::High, Fluency::Max] {
+                for open in [false, true] {
+                    let pace = pace_ms(f, open, hz);
+                    let every = update_every_ms(pace, hz) as f32;
+                    // El primer fotograma del monitor pasada la espera.
+                    let next = (every / frame).ceil() * frame;
+                    assert!(every >= 1.0 && next <= pace as f32 + frame, "{f:?} {open} {hz}: {next}");
+                    assert!(every + frame > pace as f32 - 1.0, "{f:?} {open} {hz}: despierta de más");
+                }
+            }
+        }
+        assert_eq!(update_every_ms(50, 60), 42, "cerrado: 20 por segundo, no 60");
+        assert_eq!(update_every_ms(0, 60), 1);
     }
 
     #[test]

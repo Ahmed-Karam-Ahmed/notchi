@@ -34,6 +34,46 @@ impl ChargerWatch {
     }
 }
 
+/// La batería del equipo que avisa por debajo de este % sin cargador (D179).
+pub const PC_LOW_PCT: u8 = 20;
+
+/// Lo que cuenta la batería del equipo (aviso nuevo de la fase 6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PcNews {
+    /// Ha bajado de [`PC_LOW_PCT`] sin cargador.
+    Low,
+    /// Ha llegado al 100 % con el cargador puesto.
+    Full,
+}
+
+/// La batería del equipo: noticia una vez por cruce, con el cargador igual
+/// que en la lectura anterior (enchufar o desenchufar ya lo cuenta el aviso
+/// del cargador). La primera lectura no cuenta nada.
+#[derive(Clone, Debug, Default)]
+pub struct PcBatteryWatch {
+    last: Option<(u8, bool)>,
+}
+
+impl PcBatteryWatch {
+    pub fn update(&mut self, has_battery: bool, percent: Option<u8>, ac: bool) -> Option<PcNews> {
+        let Some(pct) = percent.filter(|_| has_battery) else {
+            self.last = None;
+            return None;
+        };
+        let (was, was_ac) = self.last.replace((pct, ac))?;
+        if was_ac != ac {
+            return None;
+        }
+        if !ac && was > PC_LOW_PCT && pct <= PC_LOW_PCT {
+            Some(PcNews::Low)
+        } else if ac && was < 100 && pct >= 100 {
+            Some(PcNews::Full)
+        } else {
+            None
+        }
+    }
+}
+
 /// Lo que la red cuenta.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NetNews {
@@ -150,6 +190,27 @@ pub fn klid_from_hkl(hkl: u64) -> Klid {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pc_battery_once_per_crossing() {
+        let mut w = PcBatteryWatch::default();
+        assert_eq!(w.update(true, Some(21), false), None, "la primera no cuenta");
+        assert_eq!(w.update(true, Some(20), false), Some(PcNews::Low));
+        assert_eq!(w.update(true, Some(19), false), None, "una vez por cruce");
+        // Enchufar lo cuenta el cargador; luego llega al 100 %.
+        assert_eq!(w.update(true, Some(19), true), None);
+        assert_eq!(w.update(true, Some(99), true), None);
+        assert_eq!(w.update(true, Some(100), true), Some(PcNews::Full));
+        assert_eq!(w.update(true, Some(100), true), None);
+        // Desenchufar a 15 %: el cargador ya avisa; tampoco "baja".
+        assert_eq!(w.update(true, Some(15), false), None);
+        assert_eq!(w.update(true, Some(14), false), None);
+        // Sin batería o sin porcentaje, vuelve a empezar.
+        assert_eq!(w.update(false, Some(50), false), None);
+        assert_eq!(w.update(true, None, false), None);
+        assert_eq!(w.update(true, Some(30), false), None);
+        assert_eq!(w.update(true, Some(5), false), Some(PcNews::Low));
+    }
 
     #[test]
     fn charger_news_only_on_a_change() {

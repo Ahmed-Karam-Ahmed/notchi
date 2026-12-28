@@ -7,7 +7,9 @@
 use crate::events::AppEvent;
 use crate::gfx::{Image, ImageData};
 use crate::state::{MediaSession, PowerState};
+use notchi_core::desktops::{Board, Cloak, DesktopId, Place, Reading, Seen};
 use notchi_core::devices::{Battery, DeviceId, DeviceKind, DeviceReading, Source};
+use notchi_core::resources::Photo;
 use notchi_core::timeline::Timeline;
 use serde_json::Value;
 
@@ -53,11 +55,40 @@ pub fn parse(json: &str) -> Option<AppEvent> {
             wifi: n.get("wifi").and_then(Value::as_str).map(str::to_string),
         });
     }
+    if let Some(r) = v.get("resources") {
+        return Some(AppEvent::SimResources(Photo::from_value(r)));
+    }
     if let Some(b) = v.get("brightness") {
         return byte(b).map(AppEvent::Brightness);
     }
     if v.get("ask_autostart").is_some() {
         return Some(AppEvent::SimAskAutostart);
+    }
+    if v.get("welcome").is_some() {
+        return Some(AppEvent::SimWelcome);
+    }
+    if let Some(n) = v.get("news") {
+        let version = |k: &str| n.get(k).and_then(Value::as_str).map(str::to_string);
+        return Some(AppEvent::SimNews {
+            from: version("from").unwrap_or_default(),
+            to: version("to")?,
+        });
+    }
+    if let Some(d) = v.get("displays") {
+        let names = |a: &Vec<Value>| a.iter().map(|n| n.as_str().map(str::to_string)).collect::<Option<Vec<_>>>();
+        return match d {
+            Value::Null => Some(AppEvent::SimDisplays(None)),
+            d => Some(AppEvent::SimDisplays(Some(names(d.as_array()?)?))),
+        };
+    }
+    if let Some(d) = v.get("desktops") {
+        return match d {
+            Value::Null => Some(AppEvent::SimDesktops(None)),
+            d => desktops(d).map(|b| AppEvent::SimDesktops(Some(b.into()))),
+        };
+    }
+    if let Some(patch) = v.get("new_look") {
+        return Some(AppEvent::SimNewLook(patch.clone()));
     }
     if v.get("resume").is_some() {
         return Some(AppEvent::Resumed);
@@ -68,7 +99,42 @@ pub fn parse(json: &str) -> Option<AppEvent> {
     None
 }
 
-/// `{"title","artist","app","duration","position","playing","video","art"}`;
+/// `{"list":["nombre\ntítulo|programa\n-título"],"current","unlisted"}`: un
+/// texto por escritorio, con su nombre y una línea por ventana; con `-`,
+/// minimizada. Con `unlisted`, como si el registro no estuviera: los escritorios
+/// salen de sus ventanas.
+fn desktops(d: &Value) -> Option<Board> {
+    let list = d["list"].as_array()?;
+    let current = d["current"].as_u64().unwrap_or(0) as usize;
+    let mut r = Reading::default();
+    for (i, desk) in list.iter().enumerate() {
+        let id = DesktopId([i as u8 + 1; 16]);
+        r.listed.push(id);
+        let (name, windows) = desk.as_str()?.split_once('\n').unwrap_or((desk.as_str()?, ""));
+        r.names.push((id, name.into()));
+        for w in windows.lines() {
+            let (title, app) = w.rsplit_once('|').unwrap_or((w, ""));
+            let shown = title.strip_prefix('-');
+            r.windows.push(Seen {
+                hwnd: r.windows.len() as isize + 1,
+                app: app.into(),
+                title: shown.unwrap_or(title).into(),
+                place: Place::On(id),
+                here: Some(i == current),
+                minimized: shown.is_some(),
+                cloak: if i == current { Cloak::No } else { Cloak::Shell },
+                ..Seen::default()
+            });
+        }
+    }
+    r.current = r.listed.get(current).copied();
+    if d["unlisted"] == true {
+        (r.listed, r.current) = (Vec::new(), None);
+    }
+    Some(Board::new(r))
+}
+
+/// `{"title","artist","album","app","duration","position","playing","video","art"}`;
 /// `art` es `"wide"` (miniatura de vídeo) o `"square"` (carátula).
 fn media(m: &Value) -> Option<AppEvent> {
     let text = |k: &str| m.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
@@ -88,7 +154,7 @@ fn media(m: &Value) -> Option<AppEvent> {
         track_key: MediaSession::make_track_key(&title, &artist, ""),
         title,
         artist,
-        album: String::new(),
+        album: text("album"),
         art_color: art.as_ref().map(|a| a.accent_color().for_island_accent()),
         art,
         can_prev: true,
@@ -99,6 +165,9 @@ fn media(m: &Value) -> Option<AppEvent> {
         reported_video: on("video"),
         untitled: false,
         video_pending: false,
+        cover_pending: false,
+        // Detrás no viene ningún servicio que lo diga.
+        art_known: true,
     })))
 }
 
@@ -148,9 +217,15 @@ pub fn kind(ev: &AppEvent) -> &'static str {
         AppEvent::Brightness(_) => "brightness",
         AppEvent::Resumed => "resume",
         AppEvent::SimAskAutostart => "ask_autostart",
+        AppEvent::SimWelcome => "welcome",
+        AppEvent::SimNews { .. } => "news",
+        AppEvent::SimDisplays(_) => "displays",
+        AppEvent::SimDesktops(_) => "desktops",
+        AppEvent::SimNewLook(_) => "new_look",
         AppEvent::SimSettings(_) => "settings",
         AppEvent::Device(_) => "device",
         AppEvent::Media(_) => "media",
+        AppEvent::SimResources(_) => "resources",
         AppEvent::DeviceGone { .. } => "device_gone",
         _ => "other",
     }
@@ -202,8 +277,46 @@ mod tests {
         assert!(matches!(parse(r#"{"brightness":70}"#), Some(AppEvent::Brightness(70))));
         assert!(matches!(parse(r#"{"resume":true}"#), Some(AppEvent::Resumed)));
         assert!(matches!(parse(r#"{"ask_autostart":true}"#), Some(AppEvent::SimAskAutostart)));
+        assert!(matches!(parse(r#"{"welcome":true}"#), Some(AppEvent::SimWelcome)));
+        assert!(matches!(parse(r#"{"displays":null}"#), Some(AppEvent::SimDisplays(None))));
+        assert!(matches!(
+            parse(r#"{"displays":["a","b"]}"#),
+            Some(AppEvent::SimDisplays(Some(only))) if only == ["a", "b"]
+        ));
+        assert!(matches!(parse(r#"{"displays":[]}"#), Some(AppEvent::SimDisplays(Some(only))) if only.is_empty()));
+        assert!(parse(r#"{"displays":[1]}"#).is_none() && parse(r#"{"displays":3}"#).is_none());
+        assert!(matches!(
+            parse(r#"{"news":{"from":"0.2.0","to":"0.3.0"}}"#),
+            Some(AppEvent::SimNews { from, to }) if from == "0.2.0" && to == "0.3.0"
+        ));
+        assert!(parse(r#"{"news":{"from":"0.2.0"}}"#).is_none());
+        assert!(matches!(parse(r#"{"new_look":{"style":"Smoke"}}"#), Some(AppEvent::SimNewLook(v)) if v["style"] == "Smoke"));
+        assert!(matches!(parse(r#"{"desktops":null}"#), Some(AppEvent::SimDesktops(None))));
+        assert!(parse(r#"{"desktops":{}}"#).is_none() && parse(r#"{"desktops":{"list":[1]}}"#).is_none());
         assert!(parse(r#"{"nada":1}"#).is_none());
         assert!(parse("no es json").is_none());
+    }
+
+    #[test]
+    fn sim_parses_the_desktops() {
+        use notchi_core::desktops::Label;
+        let board = |json: &str| match parse(json) {
+            Some(AppEvent::SimDesktops(Some(b))) => b,
+            other => panic!("{other:?}"),
+        };
+        let list = r#""list":["Casa\nCorreo|a.exe\n-Notas",""]"#;
+        let b = board(&format!(r#"{{"desktops":{{{list},"current":1}}}}"#));
+        assert_eq!((b.desktops.len(), b.current, b.ordered), (2, Some(1), true));
+        assert!(b.desktops[0].label == Label::Name("Casa".into()) && b.desktops[1].label == Label::Number(2));
+        let [mail, notes] = &b.desktops[0].windows[..] else {
+            panic!("{b:?}")
+        };
+        assert_eq!((mail.title.as_str(), mail.app.as_str(), mail.minimized), ("Correo", "a.exe", false));
+        assert!(notes.minimized && b.desktops[1].windows.is_empty());
+        // Sin el registro solo queda el que tiene ventanas, y sin nombre.
+        let b = board(&format!(r#"{{"desktops":{{{list},"unlisted":true}}}}"#));
+        assert_eq!((b.desktops.len(), b.current, b.ordered), (1, Some(0), false));
+        assert_eq!(board(r#"{"desktops":{"list":[]}}"#).desktops.len(), 0);
     }
 
     #[test]
@@ -239,13 +352,14 @@ mod tests {
 
     #[test]
     fn sim_parses_media() {
-        let j = r#"{"media":{"title":"Un vídeo","artist":"Canal","app":"Edge","duration":100,"position":60,"art":"wide"}}"#;
+        let j = r#"{"media":{"title":"Un vídeo","artist":"Canal","album":"Lista","app":"Edge","duration":100,"position":60,"art":"wide"}}"#;
         match parse(j) {
             Some(AppEvent::Media(Some(m))) => {
                 assert_eq!(
                     (m.title.as_str(), m.artist.as_str(), m.app_name.as_str()),
                     ("Un vídeo", "Canal", "Edge")
                 );
+                assert_eq!(m.album, "Lista");
                 assert_eq!((m.timeline.position_s, m.timeline.duration_s), (60.0, 100.0));
                 assert!(m.is_video() && m.can_seek && m.can_next && !m.is_playing());
                 assert_eq!(m.art.map(|a| (a.width, a.height)), Some((110, 62)));
@@ -268,6 +382,13 @@ mod tests {
         assert!(matches!(none, AppEvent::Media(None)));
         assert_eq!(kind(&none), "media");
         assert!(parse(r#"{"media":{"artist":"sin título"}}"#).is_none());
+    }
+
+    #[test]
+    fn sim_parses_a_photo_of_the_resources() {
+        let e = parse(r#"{"resources":{"cpu":42}}"#).unwrap();
+        assert_eq!(kind(&e), "resources");
+        assert!(matches!(e, AppEvent::SimResources(p) if p.before.len() == 1));
     }
 
     #[test]

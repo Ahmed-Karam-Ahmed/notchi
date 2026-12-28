@@ -11,7 +11,7 @@
 
 use notchi_core::devices::schedule::QUERY_TIMEOUT_MS;
 use notchi_core::devices::table::{Collection, Query, Transport};
-use windows::core::{GUID, PCWSTR};
+use windows::core::{Owned, GUID, PCWSTR};
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
     CM_Get_DevNode_PropertyW, CM_Get_Device_Interface_ListW, CM_Get_Device_Interface_List_SizeW, CM_Get_Device_Interface_PropertyW,
     CM_Locate_DevNodeW, CM_GET_DEVICE_INTERFACE_LIST_PRESENT, CM_LOCATE_DEVNODE_NORMAL, CR_SUCCESS,
@@ -22,7 +22,7 @@ use windows::Win32::Devices::HumanInterfaceDevice::{
     HIDP_STATUS_SUCCESS, HIDP_VALUE_CAPS, PHIDP_PREPARSED_DATA,
 };
 use windows::Win32::Devices::Properties::{DEVPKEY_Device_ContainerId, DEVPKEY_Device_InstanceId, DEVPROPTYPE};
-use windows::Win32::Foundation::{CloseHandle, GENERIC_READ, GENERIC_WRITE, HANDLE};
+use windows::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE, HANDLE};
 use windows::Win32::Storage::FileSystem::{
     CreateFileW, ReadFile, WriteFile, FILE_FLAG_OVERLAPPED, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
 };
@@ -110,14 +110,11 @@ fn describe(path: Vec<u16>) -> Option<HidInfo> {
         ..Default::default()
     };
     // SAFETY: `h` es un handle abierto y `attrs` vive durante la llamada.
-    let ok = unsafe { HidD_GetAttributes(h, &mut attrs) }.as_bool();
-    let caps = if ok { caps_of(h) } else { None };
-    let product = if ok { product_of(h) } else { None };
-    // SAFETY: el handle es nuestro.
-    let _ = unsafe { CloseHandle(h) };
-    let (caps, pre) = caps?;
-    // SAFETY: lo pidió `caps_of` y no se usa más.
-    unsafe { HidD_FreePreparsedData(pre) };
+    let ok = unsafe { HidD_GetAttributes(*h, &mut attrs) }.as_bool();
+    let caps = if ok { caps_of(*h) } else { None };
+    let product = if ok { product_of(*h) } else { None };
+    drop(h);
+    let (caps, _) = caps?;
     let instance_id = instance_id_of(&path).unwrap_or_default();
     let container = container_of(&instance_id);
     Some(HidInfo {
@@ -137,8 +134,8 @@ fn describe(path: Vec<u16>) -> Option<HidInfo> {
     })
 }
 
-fn open_raw(path: &[u16], access: u32) -> Option<HANDLE> {
-    // SAFETY: `path` termina en 0.
+fn open_raw(path: &[u16], access: u32) -> Option<Owned<HANDLE>> {
+    // SAFETY: `path` termina en 0, y el handle es nuestro.
     unsafe {
         CreateFileW(
             PCWSTR(path.as_ptr()),
@@ -149,26 +146,34 @@ fn open_raw(path: &[u16], access: u32) -> Option<HANDLE> {
             FILE_FLAG_OVERLAPPED,
             None,
         )
+        .map(|h| Owned::new(h))
     }
     .ok()
     .filter(|h| !h.is_invalid())
 }
 
-/// Las capacidades y los datos preparados (que hay que soltar).
-fn caps_of(h: HANDLE) -> Option<(HIDP_CAPS, PHIDP_PREPARSED_DATA)> {
+/// Los datos preparados de una colección, que hay que devolver.
+struct Preparsed(PHIDP_PREPARSED_DATA);
+
+impl Drop for Preparsed {
+    fn drop(&mut self) {
+        // SAFETY: los pidió `caps_of`, y solo él los da.
+        unsafe { HidD_FreePreparsedData(self.0) };
+    }
+}
+
+/// Las capacidades y los datos preparados.
+fn caps_of(h: HANDLE) -> Option<(HIDP_CAPS, Preparsed)> {
     let mut pre = PHIDP_PREPARSED_DATA::default();
     // SAFETY: `h` es un handle HID abierto.
     if !unsafe { HidD_GetPreparsedData(h, &mut pre) }.as_bool() {
         return None;
     }
+    let pre = Preparsed(pre);
     let mut caps = HIDP_CAPS::default();
     // SAFETY: `pre` es válido hasta que se suelte.
-    if unsafe { HidP_GetCaps(pre, &mut caps) } != HIDP_STATUS_SUCCESS {
-        // SAFETY: lo acabamos de pedir.
-        unsafe { HidD_FreePreparsedData(pre) };
-        return None;
-    }
-    Some((caps, pre))
+    let ok = unsafe { HidP_GetCaps(pre.0, &mut caps) } == HIDP_STATUS_SUCCESS;
+    ok.then_some((caps, pre))
 }
 
 fn product_of(h: HANDLE) -> Option<String> {
@@ -248,11 +253,13 @@ fn cap_allowed(page: u16, usage: u16, transport: Transport) -> bool {
     !exclusive || transport == Transport::Feature
 }
 
-/// Una colección abierta, con su evento para la E/S superpuesta.
+/// Una colección abierta, con su evento para la E/S superpuesta. Al soltarla
+/// no queda E/S pendiente (se cancela y se espera en `wait`), y se devuelve
+/// todo en el orden de los campos.
 pub struct HidHandle {
-    h: HANDLE,
-    event: HANDLE,
-    pre: PHIDP_PREPARSED_DATA,
+    pre: Preparsed,
+    event: Owned<HANDLE>,
+    h: Owned<HANDLE>,
     caps: HIDP_CAPS,
 }
 
@@ -269,36 +276,10 @@ pub fn open(info: &HidInfo, zero_access: bool) -> Option<HidHandle> {
     }
     let access = if zero_access { 0 } else { (GENERIC_READ | GENERIC_WRITE).0 };
     let h = open_raw(&info.path, access)?;
-    let Some((caps, pre)) = caps_of(h) else {
-        // SAFETY: el handle es nuestro.
-        let _ = unsafe { CloseHandle(h) };
-        return None;
-    };
-    // SAFETY: un evento sin nombre de reinicio manual.
-    let event = match unsafe { CreateEventW(None, true, false, PCWSTR::null()) } {
-        Ok(e) => e,
-        Err(_) => {
-            // SAFETY: lo acabamos de abrir.
-            unsafe {
-                HidD_FreePreparsedData(pre);
-                let _ = CloseHandle(h);
-            }
-            return None;
-        }
-    };
-    Some(HidHandle { h, event, pre, caps })
-}
-
-impl Drop for HidHandle {
-    fn drop(&mut self) {
-        // SAFETY: todo es nuestro; no queda E/S pendiente (se cancela y se
-        // espera en `wait`).
-        unsafe {
-            HidD_FreePreparsedData(self.pre);
-            let _ = CloseHandle(self.event);
-            let _ = CloseHandle(self.h);
-        }
-    }
+    let (caps, pre) = caps_of(*h)?;
+    // SAFETY: un evento sin nombre de reinicio manual, nuestro.
+    let event = unsafe { Owned::new(CreateEventW(None, true, false, PCWSTR::null()).ok()?) };
+    Some(HidHandle { pre, event, h, caps })
 }
 
 fn padded(bytes: &[u8], len: u16) -> Vec<u8> {
@@ -344,11 +325,11 @@ impl HidHandle {
 
     fn write(&self, buf: &[u8], timeout_ms: u32) -> Option<()> {
         let mut ov = OVERLAPPED {
-            hEvent: self.event,
+            hEvent: *self.event,
             ..Default::default()
         };
         // SAFETY: `buf` y `ov` viven hasta que la operación acaba (`wait`).
-        let started = unsafe { WriteFile(self.h, Some(buf), None, Some(&mut ov)) };
+        let started = unsafe { WriteFile(*self.h, Some(buf), None, Some(&mut ov)) };
         self.wait(started, &ov, timeout_ms).map(|_| ())
     }
 
@@ -359,11 +340,11 @@ impl HidHandle {
             return None;
         }
         let mut ov = OVERLAPPED {
-            hEvent: self.event,
+            hEvent: *self.event,
             ..Default::default()
         };
         // SAFETY: `buf` y `ov` viven hasta que la operación acaba (`wait`).
-        let started = unsafe { ReadFile(self.h, Some(&mut buf), None, Some(&mut ov)) };
+        let started = unsafe { ReadFile(*self.h, Some(&mut buf), None, Some(&mut ov)) };
         let n = self.wait(started, &ov, timeout_ms)?;
         buf.truncate(n as usize);
         Some(buf)
@@ -380,13 +361,13 @@ impl HidHandle {
         }
         let mut n = 0u32;
         // SAFETY: `ov` es la estructura de la operación en curso.
-        if unsafe { GetOverlappedResultEx(self.h, ov, &mut n, timeout_ms, false) }.is_ok() {
+        if unsafe { GetOverlappedResultEx(*self.h, ov, &mut n, timeout_ms, false) }.is_ok() {
             return Some(n);
         }
         // SAFETY: cancelar y esperar a que acabe sin plazo.
         unsafe {
-            let _ = CancelIoEx(self.h, Some(ov));
-            let _ = GetOverlappedResultEx(self.h, ov, &mut n, u32::MAX, false);
+            let _ = CancelIoEx(*self.h, Some(ov));
+            let _ = GetOverlappedResultEx(*self.h, ov, &mut n, u32::MAX, false);
         }
         None
     }
@@ -410,7 +391,7 @@ impl HidHandle {
         let mut caps = vec![HIDP_VALUE_CAPS::default(); count as usize];
         let mut len = count;
         // SAFETY: `caps` tiene `len` elementos.
-        if unsafe { HidP_GetValueCaps(ty, caps.as_mut_ptr(), &mut len, self.pre) } != HIDP_STATUS_SUCCESS {
+        if unsafe { HidP_GetValueCaps(ty, caps.as_mut_ptr(), &mut len, self.pre.0) } != HIDP_STATUS_SUCCESS {
             return Vec::new();
         }
         caps.truncate(len as usize);
@@ -461,7 +442,7 @@ impl HidHandle {
     /// hace hidapi.
     fn ioctl(&self, code: u32, input: Option<&[u8]>, output: Option<&mut [u8]>, timeout_ms: u32) -> Option<u32> {
         let mut ov = OVERLAPPED {
-            hEvent: self.event,
+            hEvent: *self.event,
             ..Default::default()
         };
         let (in_ptr, in_len, out_ptr, out_len) = match (input, output) {
@@ -473,7 +454,7 @@ impl HidHandle {
             _ => return None,
         };
         // SAFETY: los búferes y `ov` viven hasta que la operación acaba (`wait`).
-        let started = unsafe { DeviceIoControl(self.h, code, in_ptr, in_len, out_ptr, out_len, None, Some(&mut ov)) };
+        let started = unsafe { DeviceIoControl(*self.h, code, in_ptr, in_len, out_ptr, out_len, None, Some(&mut ov)) };
         self.wait(started, &ov, timeout_ms)
     }
 
@@ -485,7 +466,7 @@ impl HidHandle {
         };
         let mut v = 0u32;
         // SAFETY: `report` es el informe del mismo tipo y `pre` es válido.
-        let r = unsafe { HidP_GetUsageValue(ty, cap.usage_page, cap.link_collection, cap.usage, &mut v, self.pre, report) };
+        let r = unsafe { HidP_GetUsageValue(ty, cap.usage_page, cap.link_collection, cap.usage, &mut v, self.pre.0, report) };
         (r == HIDP_STATUS_SUCCESS).then_some(v as i32)
     }
 }

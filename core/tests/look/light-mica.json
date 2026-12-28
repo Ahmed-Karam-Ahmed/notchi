@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "theme": "light",
+  "theme_setting": "light",
+  "language": "de",
+  "accent": "#005FB8",
+  "font": "Segoe UI",
+  "text_percent": 100,
+  "material": "mica",
+  "glass": null,
+  "colors": {
+    "window": "#F3F3F300",
+    "sidebar": "#F3F3F300",
+    "content": "#FFFFFF80",
+    "card": "#FFFFFFB3",
+    "text": "#000000E4",
+    "text_secondary": "#0000009E",
+    "text_tertiary": "#00000072",
+    "border": "#0000000F",
+    "divider": "#00000014",
+    "accent": "#005FB8",
+    "accent_text": "#FFFFFF",
+    "hover": "#0000000A",
+    "pressed": "#00000006",
+    "selection": "#005FB833",
+    "danger": "#C42B1C"
+  }
+}

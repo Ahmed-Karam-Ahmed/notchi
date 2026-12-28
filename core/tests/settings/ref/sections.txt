@@ -1,0 +1,276 @@
+general
+  title: "General" group: "Notchi"
+  visible: true
+  reset: []
+  card ["set.autostart"]
+  card ["set.welcome"]
+language
+  title: "Language and region" group: "Notchi"
+  visible: true
+  reset: ["language", "language_chosen", "time_format", "formats.time_pattern", "formats.hour_zero", "formats.am_pm", "date_format", "formats.date_pattern", "formats.date_order", "formats.date_separator", "formats.date_month", "formats.date_year", "formats.region", "formats.calendar", "formats.second_calendar", "formats.week_number", "formats.decimal", "formats.thousands", "formats.grouping", "formats.digits", "formats.percent", "formats.file_size", "formats.durations", "first_weekday", "workdays", "units"]
+  special FormatSample []
+  card ["set.language"]
+  header "Region"
+  card ["set.fmt.region", "set.fmt.presets"]
+  header "Time"
+  card ["set.time_format", "set.fmt.time", "set.fmt.zero", "set.fmt.am_pm", "set.link.seconds"]
+  header "Date"
+  card ["set.date_format", "set.fmt.date", "set.fmt.order", "set.fmt.separator", "set.fmt.month", "set.fmt.year"]
+  header "Calendar"
+  card ["set.fmt.calendar", "set.fmt.second"]
+  header "Week"
+  card ["set.first_day", "set.workdays", "set.workdays.days", "set.fmt.week"]
+  header "Numbers"
+  card ["set.fmt.decimal", "set.fmt.thousands", "set.fmt.grouping", "set.fmt.digits", "set.fmt.percent"]
+  header "Measures"
+  card ["set.units", "set.fmt.size", "set.fmt.duration"]
+notch
+  title: "Notch" group: "Notchi"
+  visible: true
+  reset: ["hover", "open_close.open_ms", "open_close.close", "open_close.close_ms", "open_close.page", "actions.right_click", "actions.middle_click", "actions.double_click", "actions.wheel", "hide_in_capture", "hide_fullscreen"]
+  header "Open and close"
+  card ["set.hover", "set.hover.ms", "set.close", "set.close.ms"]
+  card ["set.open_page"]
+  header "Gestures"
+  card ["set.right_click", "set.middle_click", "set.double_click", "set.wheel"]
+  header "Hide the notch"
+  card ["set.fullscreen", "set.capture"]
+  special GlassNote []
+closed
+  title: "Closed notch" group: "Notchi"
+  visible: true
+  reset: ["lift_on_hover", "minimal", "mascot", "mascot_after_s", "mascot_character", "closed.formats", "closed.left", "closed.center", "closed.right", "closed.width", "closed.while_pomodoro.piece", "closed.while_pomodoro.slot", "closed.cover", "closed.while_music.piece", "closed.while_music.slot", "closed.while_video.piece", "closed.while_video.slot"]
+  special ClosedPreview ["set.closed.formats"]
+  header "What it shows"
+  card ["set.closed.left", "set.closed.left.format", "set.closed.center", "set.closed.center.format", "set.closed.right", "set.closed.right.format", "set.closed.width"]
+  header "While something happens"
+  card ["set.closed.pomodoro", "set.closed.pomodoro.format", "set.closed.pomodoro.slot"]
+  card ["set.closed.cover", "set.closed.music", "set.closed.music.format", "set.closed.music.slot"]
+  card ["set.closed.video", "set.closed.video.format", "set.closed.video.slot"]
+  header "Shape"
+  card ["set.minimal", "set.lift"]
+  header "Mascot"
+  card ["set.mascot", "set.mascot.after", "set.mascot.character"]
+  note "It doesn't appear while music is playing, in full screen or in minimal mode." when None
+display
+  title: "Display" group: "Notchi"
+  visible: true
+  reset: ["displays.show", "displays.chosen", "displays.alerts", "displays.alerts_on", "scale"]
+  special Monitors ["set.monitor"]
+  note "Click a display to put the notch on it." when Some(true)
+  note "Click a display to add or remove its notch. At least one always stays." when Some(false)
+  card ["set.monitor.main"]
+  special SeveralDisplays ["set.monitor.several", "set.monitor.alerts"]
+  card ["set.scale"]
+appearance
+  title: "Appearance" group: "Notchi"
+  visible: true
+  reset: ["style", "follow_rusty_skin", "rusty.material", "rusty.accent", "rusty.font", "rusty.text_size", "frost_glass", "liquid_glass", "skin.name", "skin.ground", "skin.ground_alpha", "skin.ink", "skin.dim", "skin.border", "skin.border_alpha", "skin.border_w", "skin.accent", "skin.focus", "skin.rest", "skin.water", "skin.corners", "skin.shoulders"]
+  header "Style"
+  special Styles ["set.style", "set.style.rusty", "set.rusty.material", "set.rusty.accent", "set.rusty.font", "set.rusty.text_size"]
+  special Capture ["set.link.capture"]
+  header "Edit the skin"
+  card ["set.skin.name", "set.skin.ground", "set.skin.ground_alpha", "set.skin.ink", "set.skin.dim", "set.skin.border", "set.skin.border_alpha", "set.skin.border_w"]
+  header "Accents"
+  card ["set.skin.accent", "set.skin.focus", "set.skin.rest", "set.skin.water"]
+  header "Shape"
+  card ["set.skin.corners", "set.skin.shoulders"]
+  special MySkins ["set.skin.mine"]
+  special Glass ["set.glass"]
+pages
+  title: "Pages" group: "Pages"
+  visible: true
+  reset: ["pages.music", "pages.pomodoro", "pages.water", "pages.shelf", "pages.todo", "pages.devices", "pages.clipboard", "pages.desktops", "pages.resources", "pages.order", "shown_as.header_date", "shown_as.header_battery", "shown_as.header_devices"]
+  special PageList ["set.page.music", "set.page.pomodoro", "set.page.water", "set.page.shelf", "set.page.todo", "set.page.devices", "set.page.clipboard", "set.page.desktops", "set.page.resources", "set.page.order"]
+  header "Above the pages"
+  card ["set.as.header_date", "set.as.header_battery", "set.as.header_devices"]
+  note "The arrows change the order of the pages and › opens their options. At least one page always stays on." when None
+music
+  title: "Music & video" group: "Pages"
+  visible: true
+  reset: ["lyrics_online", "scroll_titles", "song_opens_app", "song_opens_tab", "players", "pages.music", "shown_as.song_line", "shown_as.video_line", "shown_as.song_time", "shown_as.skip", "shown_as.page_volume"]
+  card ["set.music.page"]
+  card ["set.link.cover", "set.link.video_thumb"]
+  card ["set.music.scroll"]
+  card ["set.music.open", "set.music.tab"]
+  header "What it shows"
+  card ["set.as.song_line", "set.as.video_line", "set.as.song_time", "set.as.skip", "set.as.page_volume"]
+  card ["set.lyrics"]
+  header "Players"
+  special PlayerList ["set.music.players"]
+  note "Preferred is the one you see whenever it plays. Never keeps an app out of the notch, such as a browser." when None
+  note "The only thing Notchi sends over the internet: the song's title, artist, album and length, to LRCLIB." when None
+pomodoro
+  title: "Pomodoro" group: "Pages"
+  visible: true
+  reset: ["pomodoro.rounds", "pomodoro.by_phase", "pomodoro.phases", "pomodoro.focus_name", "pomodoro.short_name", "pomodoro.long_name", "pomodoro.focus_min", "pomodoro.short_min", "pomodoro.long_min", "pomodoro.long_every", "pomodoro.auto_breaks", "pomodoro.auto_focus", "pomodoro.start_on_launch", "pomodoro.open_on_end", "pages.pomodoro", "shown_as.pomodoro_label", "shown_as.pomodoro_count", "shown_as.timer_count"]
+  card ["set.pomo.page"]
+  card ["set.pomo.preset", "set.pomo.save", "set.pomo.delete"]
+  card ["set.pomo.rounds", "set.pomo.by_phase"]
+  special Phases ["set.pomo.phases"]
+  card ["set.pomo.name.focus", "set.pomo.name.short", "set.pomo.name.long"]
+  card ["set.pomo.focus", "set.pomo.short", "set.pomo.long", "set.pomo.every"]
+  card ["set.pomo.auto", "set.pomo.autofocus", "set.pomo.launch"]
+  card ["set.pomo.open"]
+  header "What it shows"
+  card ["set.as.pomodoro_label", "set.as.pomodoro_count", "set.as.timer_count"]
+  header "Related"
+  card ["set.link.pomo_color", "set.link.pomo_closed", "set.link.pomo_sound", "set.link.pomo_dnd"]
+water
+  title: "Water and counters" group: "Pages"
+  visible: true
+  reset: ["water.goal_ml", "water.sip_ml", "water.sip2_ml", "water.sip3_ml", "water.reminders", "water.from_hour", "water.to_hour", "water.every_min", "water.days", "water.text", "pages.water", "shown_as.water_amount", "shown_as.goal_line"]
+  card ["set.water.page"]
+  card ["set.water.goal", "set.water.sip", "set.water.sip2", "set.water.sip3"]
+  card ["set.water.reminders", "set.water.from", "set.water.to", "set.water.every", "set.water.days", "set.water.text"]
+  header "What it shows"
+  card ["set.as.water_amount", "set.as.goal_line"]
+  header "Your counters"
+  special Counters ["set.counters.list"]
+todo
+  title: "Tasks" group: "Pages"
+  visible: true
+  reset: ["todo.alerts", "todo.snooze_min", "todo.show", "todo.order", "todo.default_list", "todo.lead", "todo.lead_min", "pages.todo", "shown_as.task_due", "shown_as.todo_count", "shown_as.task_priority", "shown_as.task_tags", "shown_as.day_title", "shown_as.month_title", "shown_as.editor_date", "shown_as.task_lead"]
+  card ["set.todo.page"]
+  card ["set.todo.show", "set.todo.order", "set.todo.list"]
+  card ["set.todo.alerts", "set.todo.lead", "set.todo.lead_min", "set.todo.snooze"]
+  header "What it shows"
+  card ["set.as.todo_count", "set.as.task_due", "set.as.task_priority", "set.as.task_tags", "set.as.task_lead"]
+  card ["set.as.day_title", "set.as.month_title", "set.as.editor_date"]
+  card ["set.link.workdays"]
+shelf
+  title: "Shelf" group: "Pages"
+  visible: true
+  reset: ["shelf_click", "limits.shelf", "pages.shelf", "shown_as.shelf_count", "shown_as.shelf_name", "shown_as.shelf_line"]
+  card ["set.shelf.page"]
+  card ["set.shelf.click"]
+  card ["set.shelf.max"]
+  header "What it shows"
+  card ["set.as.shelf_count", "set.as.shelf_name", "set.as.shelf_line"]
+  card ["set.shelf.clear"]
+clipboard
+  title: "Clipboard" group: "Pages"
+  visible: true
+  reset: ["keep_clipboard", "limits.clips", "limits.pinned", "pages.clipboard", "shown_as.clip_age", "shown_as.clip_count"]
+  card ["set.clip.page"]
+  card ["set.clip.keep", "set.clip.clear"]
+  card ["set.clip.max", "set.clip.pins"]
+  header "What it shows"
+  card ["set.as.clip_count", "set.as.clip_age"]
+  note "Anything password managers mark as private never enters the history, and nothing leaves your PC." when None
+devices
+  title: "Devices" group: "Pages"
+  visible: true
+  reset: ["devices.enabled", "devices.in_bar", "pages.devices", "devices.low_alert", "devices.low_threshold", "devices.hidden", "shown_as.last_seen", "shown_as.device_battery"]
+  card ["set.dev.page"]
+  card ["set.dev.enabled", "set.dev.bar"]
+  card ["set.dev.alert", "set.dev.threshold"]
+  header "What it shows"
+  card ["set.as.device_battery", "set.as.last_seen"]
+  header "Detected"
+  special DeviceList ["set.dev.show"]
+desktops
+  title: "Desktops" group: "Pages"
+  visible: true
+  reset: ["pages.desktops", "desktops.titles", "desktops.show", "desktops.chosen", "shown_as.desktop_count", "shown_as.desktop_name"]
+  card ["set.desk.page"]
+  card ["set.desk.titles"]
+  header "What it shows"
+  card ["set.as.desktop_count", "set.as.desktop_name"]
+  card ["set.desk.on"]
+  special DesktopsOn ["set.desk.chosen"]
+resources
+  title: "System resources" group: "Pages"
+  visible: true
+  reset: ["pages.resources", "resources.view", "resources.show", "resources.gpu", "resources.disk", "resources.net", "resources.every_s", "resources.keep_measuring", "resources.net_bits", "resources.warn", "resources.warn_load", "resources.warn_memory", "resources.warn_space", "resources.closed_every_s", "shown_as.resource_name", "shown_as.memory_row", "shown_as.space_row", "shown_as.network_row", "shown_as.resource_detail"]
+  card ["set.res.page", "set.res.view"]
+  special ResourceSample []
+  header "What the page shows"
+  special ResourceList ["set.res.show"]
+  card ["set.as.resource_name", "set.as.memory_row", "set.as.space_row", "set.as.network_row", "set.as.resource_detail"]
+  card ["set.res.gpu", "set.res.disk", "set.res.net"]
+  card ["set.res.every", "set.res.keep"]
+  note "Keep measuring uses little power, but it doesn't stop while the PC is plugged in. On battery, the battery saver stops it. If the chart shows the graphics, it also takes some 7 MB of memory." when Some(true)
+  card ["set.res.bits", "set.link.res_size"]
+  card ["set.res.warn", "set.res.warn.load", "set.res.warn.memory", "set.res.warn.space"]
+  note "The processor may not match Task Manager, which also counts its speed. Shutting down with fast startup doesn't reset the uptime. Temperatures don't show: Windows only gives them to an administrator." when None
+  header "Closed notch"
+  card ["set.link.res_left", "set.link.res_center", "set.link.res_right"]
+  card ["set.res.closed_every", "set.link.res_saver"]
+notices
+  title: "Notifications and sounds" group: "System"
+  visible: true
+  reset: ["alerts.paused", "alerts.quiet", "alerts.quiet_from", "alerts.quiet_to", "alerts.follow_windows", "alerts.during_focus", "alerts.sound", "alerts.length", "alerts.length_pct", "notices.charger", "alerts.each.charger.sound", "notices.headphones", "alerts.each.headphones.sound", "notices.network", "alerts.each.network.sound", "alerts.pc_battery", "alerts.each.pc_battery.sound", "alerts.song", "huds.volume", "huds.brightness", "huds.caps_lock", "huds.language", "alerts.each.pomodoro.sound", "alerts.each.water.sound", "alerts.each.task.sound", "alerts.each.low_battery.sound", "shown_as.hud_level", "shown_as.hud_mute", "shown_as.hud_caps", "shown_as.hud_language", "shown_as.charger_notice", "shown_as.headphones_notice", "shown_as.network_notice", "shown_as.pc_battery_notice", "shown_as.song_notice", "shown_as.counter_notice", "shown_as.task_notice", "shown_as.device_notice"]
+  header "Do not disturb"
+  card ["set.al.paused"]
+  card ["set.al.quiet", "set.al.from", "set.al.to"]
+  card ["set.al.windows", "set.al.focus"]
+  note "While it's quiet, nothing shows or sounds: reminders wait and come out afterwards. HUDs still show, since they answer what you do." when None
+  header "Sound and length"
+  card ["set.al.sound", "set.al.test"]
+  card ["set.al.length", "set.al.pct"]
+  note "Each notification can have its own length in Advanced > All settings." when None
+  header "Notifications"
+  card ["set.n.charger", "set.n.headphones", "set.n.network", "set.n.pc_battery", "set.n.song"]
+  header "What it shows"
+  card ["set.as.charger", "set.as.headphones", "set.as.network", "set.as.pc_battery", "set.as.song"]
+  header "HUD"
+  card ["set.h.volume", "set.h.brightness", "set.h.caps", "set.h.language"]
+  note "With Caps Lock and Keyboard language off, Notchi stops watching the keyboard." when None
+  card ["set.as.hud_level", "set.as.hud_mute", "set.as.hud_caps", "set.as.hud_language"]
+  header "Reminders"
+  card ["set.al.s.pomodoro", "set.al.s.water", "set.al.s.task", "set.al.s.low_battery"]
+  note "Whether they show is set in their own section; here, their sound." when None
+  card ["set.as.counter", "set.as.task", "set.as.device"]
+accessibility
+  title: "Accessibility" group: "System"
+  visible: true
+  reset: ["reduce_motion"]
+  header "Motion"
+  card ["set.reduce_motion"]
+  note "Like Windows follows Animation effects in the Windows settings. Fades stay." when None
+rules
+  title: "Rules and profiles" group: "System"
+  visible: true
+  reset: []
+  card ["set.rules"]
+  header "Your rules"
+  special Rules ["set.rules.list"]
+  note "Rules run only while Notchi is open. A rule never opens Settings or takes the keyboard, and never plays a sound in Do not disturb." when None
+  header "Profiles"
+  special Profiles ["set.profiles"]
+  note "A profile only changes the look and what runs. Your language, pages, water, Pomodoro and tasks stay as they are." when None
+  header "Commands from outside"
+  special Commands ["set.commands"]
+privacy
+  title: "Privacy and data" group: "System"
+  visible: true
+  reset: []
+  header "Internet"
+  card ["set.link.lyrics"]
+  note "Notchi only connects to the internet to look up lyrics, on LRCLIB." when None
+  header "What is kept"
+  card ["set.link.clip_keep", "set.link.privacy_capture"]
+  header "Folders"
+  card ["set.about.data", "set.about.log"]
+  header "Backup"
+  card ["set.export", "set.import"]
+  header "Reset"
+  card ["set.reset_all"]
+advanced
+  title: "Advanced" group: "System"
+  visible: true
+  reset: ["battery_saver.glass", "battery_saver.equalizer", "battery_saver.mascot", "battery_saver.devices", "battery_saver.resources"]
+  header "Usage"
+  special Running ["set.running"]
+  header "Battery saver"
+  card ["set.saver.glass", "set.saver.equalizer", "set.saver.mascot", "set.saver.devices", "set.saver.resources"]
+  note "Unplugged, what you mark turns off; it comes back when you plug in. Your settings don't change." when None
+  header "All settings"
+  special AllSettings ["set.all"]
+about
+  title: "About" group: "System"
+  visible: true
+  reset: ["news_on_update"]
+  card ["set.about.version", "set.about.news", "set.news_on_update"]
+  card ["set.about.licenses"]

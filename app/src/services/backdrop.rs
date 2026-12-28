@@ -4,7 +4,7 @@
 //! Solo corre con el Esmerilado o el Líquido elegidos y el notch a la vista.
 //! Un hilo propio tiene un dispositivo Direct3D en el adaptador del monitor
 //! del notch y duplica esa salida (DXGI Desktop Duplication). La ventana del
-//! notch queda fuera de las capturas (`window::exclude_from_capture`), así
+//! notch queda fuera de las capturas (`Gfx::leave_out`), así
 //! que la copia enseña lo que hay debajo, nunca el notch. Windows solo
 //! entrega un fotograma cuando el escritorio cambió; el hilo copia el
 //! rectángulo de la ventana y, si esos píxeles de verdad difieren de la
@@ -20,6 +20,11 @@
 //! aquí a sRGB de 8 bits (`notchi_core::hdr`); a cualquier otra se le piden
 //! 8 bits, a los que Windows convierte aunque su gestión del color componga
 //! el escritorio en 16. El log dice por qué.
+//!
+//! Eso, para quien oculta el notch en las capturas. Si no, la copia sale de
+//! [`own`] (D420), que entrega lo mismo sin sacarlo de las demás.
+
+mod own;
 
 use crate::events::{AppEvent, EventSink};
 use notchi_core::hdr::{white_from_level, HalfToSrgb, DEFAULT_WHITE};
@@ -74,6 +79,12 @@ struct Shared {
     /// La frecuencia del monitor copiado (Hz; 0 mientras no se sabe), para la
     /// fluidez Máxima (D134).
     refresh_hz: AtomicU32,
+    /// Las ventanas que la captura propia deja fuera; vacío, el motor de
+    /// siempre. Cambiarlas sube `rect_gen`.
+    windows: Mutex<Vec<isize>>,
+    /// Antes de la captura siguiente, dar tiempo a que se vea el último frame
+    /// del notch.
+    settle: AtomicBool,
 }
 
 pub struct Backdrop {
@@ -83,8 +94,11 @@ pub struct Backdrop {
 }
 
 impl Backdrop {
-    /// Empieza a copiar `rect` (píxeles de pantalla) en `monitor`.
-    pub fn start(sink: EventSink, monitor: isize, rect: RECT) -> Self {
+    /// Empieza a copiar `rect` (píxeles de pantalla) en `monitor`. Con
+    /// `windows`, las del notch y ya enseñadas, por la captura propia que las
+    /// deja fuera; sin ninguna, el notch ya está fuera de todas.
+    pub fn start(sink: EventSink, monitor: isize, rect: RECT, windows: Vec<isize>) -> Self {
+        let own = !windows.is_empty();
         let shared = Arc::new(Shared {
             rect: Mutex::new(rect),
             rect_gen: AtomicU64::new(0),
@@ -98,13 +112,20 @@ impl Backdrop {
                 0,
             )),
             refresh_hz: AtomicU32::new(0),
+            windows: Mutex::new(windows),
+            settle: AtomicBool::new(false),
         });
         let s = shared.clone();
         let tell = sink.clone();
         let thread = std::thread::Builder::new()
             .name("notchi-backdrop".into())
             .spawn(move || {
-                let status = match run(&s, &sink, monitor) {
+                let done = if own {
+                    own::run(&s, &sink, monitor)
+                } else {
+                    run(&s, &sink, monitor)
+                };
+                let status = match done {
                     Ok(()) => return,
                     Err(why) => why,
                 };
@@ -140,12 +161,31 @@ impl Backdrop {
         }
     }
 
+    /// Las ventanas del notch son ahora estas: la visual se hizo de nuevo.
+    pub fn set_windows(&self, windows: Vec<isize>) {
+        let mut w = self.shared.windows.lock().unwrap_or_else(|p| p.into_inner());
+        if *w != windows {
+            *w = windows;
+            self.shared.rect_gen.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    /// Pone la lista otra vez y pide una copia de ahora, aunque sea igual.
+    pub fn look_again(&self) {
+        self.shared.settle.store(true, Ordering::Relaxed);
+        self.shared.rect_gen.fetch_add(1, Ordering::Relaxed);
+    }
+
     pub fn status(&self) -> Status {
         self.shared.status.lock().unwrap_or_else(|p| p.into_inner()).clone()
     }
 
     /// La copia más nueva, una vez cada una.
     pub fn take_new(&mut self) -> Option<Arc<Frame>> {
+        if self.shared.settle.load(Ordering::Acquire) {
+            // Lo que haya es de antes de `look_again`.
+            return None;
+        }
         if self.shared.generation.load(Ordering::Acquire) == self.taken {
             return None;
         }

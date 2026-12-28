@@ -15,17 +15,24 @@
 //! timeout (and cancelled when it expires), and errors from a dead session make
 //! the worker pick another one.
 //!
+//! Which session counts, when there are several, is up to [`players::Chooser`]
+//! (D530): here it only gets to know what each one reports.
+//!
 //! When nothing changes the worker sleeps in a blocking `recv` (zero CPU).
 
 use crate::commands::MediaCmd;
 use crate::events::{AppEvent, EventSink};
 use crate::state::MediaSession;
+use crate::sys::{recv_within, take_text, ComInit};
+use notchi_core::album_art::{self, ArtReads, Ask, ReadErr};
 use notchi_core::nowplaying::{self, Controls as Caps, NothingGrace, UntitledGrace};
+use notchi_core::players::{self, Chooser, Player, PlayerRule, Use};
 use notchi_core::timeline::{PendingSeek, Timeline};
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use windows::core::{IUnknown, Interface, RuntimeType, HSTRING, PCWSTR};
 use windows::Foundation::{
@@ -38,9 +45,9 @@ use windows::Media::Control::{
     PlaybackInfoChangedEventArgs, SessionsChangedEventArgs, TimelinePropertiesChangedEventArgs,
 };
 use windows::Media::MediaPlaybackType;
-use windows::Storage::Streams::{DataReader, IRandomAccessStreamReference, InputStreamOptions};
+use windows::Storage::Streams::{DataReader, IRandomAccessStreamReference, IRandomAccessStreamWithContentType, InputStreamOptions};
 use windows::Win32::Foundation::{E_ABORT, E_FAIL, REGDB_E_CLASSNOTREG};
-use windows::Win32::System::Com::{CoInitializeEx, CoTaskMemFree, CoUninitialize, IBindCtx, COINIT_MULTITHREADED};
+use windows::Win32::System::Com::IBindCtx;
 use windows::Win32::UI::Shell::{IShellItem, SHCreateItemFromParsingName, SIGDN_NORMALDISPLAY};
 
 /// Wait this long after the first event of a burst before refreshing.
@@ -49,6 +56,9 @@ const COALESCE: Duration = Duration::from_millis(50);
 const MIN_INTERVAL: Duration = Duration::from_millis(100);
 /// Upper bound for one GSMTC async call.
 const OP_TIMEOUT: Duration = Duration::from_secs(2);
+/// The same for a session that isn't the followed one: only its title, artist
+/// and length are wanted, to compare them.
+const LOOK_TIMEOUT: Duration = Duration::from_millis(500);
 /// Upper bound for creating the session manager (cold start can be slow).
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const CONNECT_RETRY_MIN: Duration = Duration::from_secs(2);
@@ -56,18 +66,12 @@ const CONNECT_RETRY_MAX: Duration = Duration::from_secs(300);
 /// After a command, re-send the real playback state once this much later, so
 /// the UI's optimistic play/pause flip is corrected if the player ignored us.
 const RESYNC_AFTER_CMD: Duration = Duration::from_millis(1200);
-/// A new track without album art this much later has none: some players
-/// publish it a moment after the title.
-const NO_ART_AFTER: Duration = Duration::from_millis(1500);
 /// Longer than this (a week) is not a length but a live stream.
 const MAX_LENGTH_S: f64 = 7.0 * 86_400.0;
 /// While a seek waits for the player to report it, look again this often.
 const SEEK_RECHECK: Duration = Duration::from_millis(300);
 /// Retries for a media-properties read that timed out (500 ms, 1 s, 2 s).
 const PROPS_RETRIES: u32 = 3;
-/// Album-art reads per track: the first one plus re-reads when the player
-/// announces new properties for the same track (some send a stale thumbnail first).
-const ART_READS_PER_TRACK: u8 = 3;
 /// The side the album art is decoded to: what Music draws (62 dp) at the
 /// notch's scale, set by the UI (O31). 160 px until it says.
 static ART_PX: AtomicU32 = AtomicU32::new(160);
@@ -86,7 +90,6 @@ fn art_px(scale: f32) -> u32 {
         160
     }
 }
-const ART_MAX_BYTES: u64 = 16 << 20;
 const TICKS_PER_S: f64 = 10_000_000.0;
 /// Timeline snapshots older than this (or from the future) are not extrapolated.
 const MAX_SNAPSHOT_AGE_TICKS: i64 = 3600 * 10_000_000;
@@ -95,6 +98,40 @@ const POSITION_TOLERANCE_S: f64 = 0.35;
 /// Position jumps logged per track (how steady a player's reports are; the
 /// lyrics clock smooths them, the log tells how much it had to).
 const TIMELINE_LOGS_PER_TRACK: u32 = 12;
+
+/// What the user chose for each player, set by the UI.
+static RULES: Mutex<Vec<PlayerRule>> = Mutex::new(Vec::new());
+/// The players seen since Notchi started, for Configuración (D531). Only in
+/// memory: nothing is written until the user chooses something for one.
+static SEEN: Mutex<Vec<Player>> = Mutex::new(Vec::new());
+const SEEN_MAX: usize = 32;
+
+fn locked<T>(m: &'static Mutex<T>) -> MutexGuard<'static, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// What the user chose for each player. A running service has to be told
+/// ([`MediaService::look_again`]).
+pub fn set_players(rules: &[PlayerRule]) {
+    *locked(&RULES) = rules.to_vec();
+}
+
+pub fn seen_players() -> Vec<Player> {
+    locked(&SEEN).clone()
+}
+
+/// Whether `app` is one that hadn't been seen.
+fn saw_player(app: &str, name: &str) -> bool {
+    let mut seen = locked(&SEEN);
+    let new = !app.trim().is_empty() && seen.len() < SEEN_MAX && seen.iter().all(|p| p.app != app);
+    if new {
+        seen.push(Player {
+            app: app.to_string(),
+            name: name.to_string(),
+        });
+    }
+    new
+}
 
 // ------------------------------------------------------------------ service
 
@@ -119,6 +156,11 @@ impl MediaService {
     pub fn send(&self, cmd: MediaCmd) {
         let _ = self.tx.send(Msg::Cmd(cmd));
     }
+
+    /// The user chose something else for a player ([`set_players`]).
+    pub fn look_again(&self) {
+        let _ = self.tx.send(Msg::Rules);
+    }
 }
 
 impl Drop for MediaService {
@@ -134,9 +176,11 @@ enum Msg {
     Cmd(MediaCmd),
     SessionsChanged,
     CurrentChanged,
+    /// What the user wants of some player changed.
+    Rules,
     /// Session events carry our id for the session they were registered on.
-    /// Property / timeline events from a session we no longer follow are
-    /// ignored; playback events matter for every session (a player that
+    /// Property / timeline events from a session we neither follow nor
+    /// compare are ignored; playback events matter for every session (a player that
     /// starts playing can take over).
     Props(u64),
     Timeline(u64),
@@ -145,17 +189,15 @@ enum Msg {
 }
 
 fn worker_main(sink: EventSink, tx: Sender<Msg>, rx: Receiver<Msg>) {
-    let hr = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-    if hr.is_err() {
-        crate::pwarn!("media: COM init failed ({hr:?}); now playing disabled");
+    // Declared first so it is dropped last, after every WinRT object.
+    let com = ComInit::mta();
+    if com.0.is_err() {
+        crate::pwarn!("media: COM init failed ({:?}); now playing disabled", com.0);
         return;
     }
-    {
-        let mut w = Worker::new(sink, tx);
-        w.run(&rx);
-        w.shutdown();
-    }
-    unsafe { CoUninitialize() };
+    let mut w = Worker::new(sink, tx);
+    w.run(&rx);
+    w.shutdown();
 }
 
 // ------------------------------------------------------------------ async helper
@@ -242,7 +284,9 @@ fn handler<S: RuntimeType + 'static, A: RuntimeType + 'static>(tx: &Sender<Msg>,
     })
 }
 
-/// COM identity of a session (stable for as long as we hold a reference).
+/// COM identity of a session. Windows hands out new objects for every session
+/// each time the list changes, so a different one may still be the same
+/// session: `players::same_sessions` tells.
 fn identity(s: &Session) -> usize {
     s.cast::<IUnknown>()
         .map(|u| u.as_raw() as usize)
@@ -297,7 +341,8 @@ impl Drop for ManagerSub {
 
 /// A session we know about. Every session reports playback changes (so a
 /// player that starts playing can take over); the chosen one also reports
-/// media-property and timeline changes.
+/// media-property and timeline changes, and so do its rivals while they play
+/// (the timeline, only while the choice is pending).
 struct Tracked {
     sid: u64,
     session: Session,
@@ -306,21 +351,48 @@ struct Tracked {
     /// A call on it failed; skipped until it reports a playback change or
     /// the session list changes.
     dead: bool,
+    /// What it reports looks like music; unknown until it's needed.
+    music: Option<bool>,
+    /// Title and artist, the last time they were read.
+    track: Option<(String, String)>,
+    /// It plays too, and could take the followed one's place.
+    rival: bool,
     playback: Option<EventRegistrationToken>,
     props: Option<EventRegistrationToken>,
     timeline: Option<EventRegistrationToken>,
 }
 
 impl Tracked {
-    fn follow(&mut self, tx: &Sender<Msg>) {
-        if self.props.is_none() {
+    fn face(&self) -> players::Face<'_> {
+        players::Face {
+            app: &self.aumid,
+            track: self.track.as_ref().map(|(t, a)| (t.as_str(), a.as_str())),
+        }
+    }
+
+    fn look(&mut self) {
+        let (track, music) = read_look(&self.session);
+        self.track = track;
+        self.music = Some(music);
+    }
+
+    /// Hear about its media properties and its timeline, or not.
+    fn listen(&mut self, tx: &Sender<Msg>, props: bool, timeline: bool) {
+        // Errors are expected when the player is gone; nothing left to undo then.
+        if let Some(t) = self.props.take_if(|_| !props) {
+            let _ = self.session.RemoveMediaPropertiesChanged(t);
+        }
+        if let Some(t) = self.timeline.take_if(|_| !timeline) {
+            let _ = self.session.RemoveTimelinePropertiesChanged(t);
+        }
+        if props && self.props.is_none() {
             let h: TypedEventHandler<Session, MediaPropertiesChangedEventArgs> = handler(tx, Msg::Props(self.sid));
             match self.session.MediaPropertiesChanged(&h) {
                 Ok(t) => self.props = Some(t),
                 Err(e) => crate::pwarn!("media: MediaPropertiesChanged subscribe failed ({e})"),
             }
         }
-        if self.timeline.is_none() {
+        if timeline && self.timeline.is_none() {
             let h: TypedEventHandler<Session, TimelinePropertiesChangedEventArgs> = handler(tx, Msg::Timeline(self.sid));
             match self.session.TimelinePropertiesChanged(&h) {
                 Ok(t) => self.timeline = Some(t),
@@ -328,21 +400,16 @@ impl Tracked {
             }
         }
     }
+}
 
-    fn unfollow(&mut self) {
-        // Errors are expected when the player is gone; nothing left to undo then.
+impl Drop for Tracked {
+    fn drop(&mut self) {
         if let Some(t) = self.props.take() {
             let _ = self.session.RemoveMediaPropertiesChanged(t);
         }
         if let Some(t) = self.timeline.take() {
             let _ = self.session.RemoveTimelinePropertiesChanged(t);
         }
-    }
-}
-
-impl Drop for Tracked {
-    fn drop(&mut self) {
-        self.unfollow();
         if let Some(t) = self.playback.take() {
             let _ = self.session.RemovePlaybackInfoChanged(t);
         }
@@ -384,47 +451,29 @@ struct Shown {
     timeline: Timeline,
 }
 
+impl Shown {
+    fn track_key(&self) -> String {
+        MediaSession::make_track_key(&self.meta.title, &self.meta.artist, &self.meta.album)
+    }
+}
+
+/// The player's thumbnail for the current track.
+#[derive(Clone, Default)]
+enum Thumb {
+    #[default]
+    None,
+    Some(IRandomAccessStreamReference),
+    /// Windows could not even say whether there is one.
+    Failed(String),
+}
+
+/// What reading a thumbnail gave, for the log: never whose it is.
 #[derive(Default)]
-struct ArtState {
-    track_key: String,
-    /// Hash of the last thumbnail bytes we decoded (or failed to decode).
-    hash: Option<u64>,
-    reads: u8,
-    /// The player took the thumbnail away: what is shown may be the previous
-    /// track's. Dropped if it doesn't come back in [`NO_ART_AFTER`].
-    gone: bool,
-}
-
-impl ArtState {
-    /// The player has no thumbnail now. True when the wait starts.
-    fn withdrawn(&mut self) -> bool {
-        self.hash.is_some() && !std::mem::replace(&mut self.gone, self.hash.is_some())
-    }
-
-    /// The player has a thumbnail.
-    fn back(&mut self) {
-        self.gone = false;
-    }
-
-    /// The wait ran out: true when the track has no album art.
-    fn expire(&mut self) -> bool {
-        if self.gone {
-            self.gone = false;
-            self.hash = None;
-        }
-        self.hash.is_none()
-    }
-}
-
-/// What to tell the UI about a thumbnail: one that can't be decoded is none.
-fn art_event(key: &str, decoded: Result<crate::gfx::Image, String>) -> AppEvent {
-    if let Err(e) = &decoded {
-        crate::pwarn!("media: album art could not be decoded ({e})");
-    }
-    AppEvent::MediaArt {
-        track_key: key.to_string(),
-        art: decoded.ok(),
-    }
+struct ThumbRead {
+    content_type: String,
+    /// The size the stream claims (0: unknown).
+    size: u64,
+    bytes: Vec<u8>,
 }
 
 #[derive(Default)]
@@ -432,7 +481,7 @@ struct Props {
     title: String,
     artist: String,
     album: String,
-    thumb: Option<IRandomAccessStreamReference>,
+    thumb: Thumb,
     /// The app says it plays a video (D156).
     video: bool,
 }
@@ -443,6 +492,8 @@ struct Dirty {
     sessions: bool,
     /// Re-read the chosen session's media properties.
     props: bool,
+    /// Look at the album art again (D460).
+    art: bool,
     /// Something changed; refresh.
     any: bool,
     /// The followed session reported a new position (O36).
@@ -453,7 +504,7 @@ impl Dirty {
     /// Only the followed session's position changed: no need to pick a
     /// session again or read anything but its timeline (O36).
     fn timeline_only(&self) -> bool {
-        self.timeline && !self.any && !self.sessions && !self.props
+        self.timeline && !self.any && !self.sessions && !self.props && !self.art
     }
 }
 
@@ -467,15 +518,23 @@ struct Worker {
     mgr: Option<ManagerSub>,
     next_sid: u64,
     chosen: Option<u64>,
+    /// The followed session came in a new object: read it whole again.
+    renewed: bool,
+    chooser: Chooser,
+    /// When the choice has to be looked at again, if it's pending.
+    choose_at: Option<Instant>,
 
     // Chosen-session cache.
     meta: Option<Meta>,
-    thumb: Option<IRandomAccessStreamReference>,
+    thumb: Thumb,
     start_ticks: i64,
     props_retries: u32,
 
+    /// The app already knows whether something plays.
+    told: bool,
     shown: Option<Shown>,
-    art: ArtState,
+    /// When its album art is read, and when to say that it has none.
+    art: ArtReads,
     names: HashMap<String, String>,
 
     dirty: Dirty,
@@ -493,9 +552,6 @@ struct Worker {
     /// Something plays without a title: shown with the app's name once the
     /// grace runs out (D160). Shares `nothing_at`.
     untitled: UntitledGrace,
-    /// When to tell the UI that the new track has no album art (it holds the
-    /// last video's layout until then).
-    no_art_at: Option<Instant>,
     nothing_at: Option<Instant>,
     last_refresh: Option<Instant>,
     resync_at: Option<Instant>,
@@ -512,12 +568,16 @@ impl Worker {
             mgr: None,
             next_sid: 1,
             chosen: None,
+            renewed: false,
+            chooser: Chooser::default(),
+            choose_at: None,
             meta: None,
-            thumb: None,
+            thumb: Thumb::None,
             start_ticks: 0,
             props_retries: 0,
             shown: None,
-            art: ArtState::default(),
+            told: false,
+            art: ArtReads::default(),
             names: HashMap::new(),
             dirty: Dirty::default(),
             force_timeline: false,
@@ -526,7 +586,6 @@ impl Worker {
             timeline_logs: 0,
             refresh_at: None,
             untitled: UntitledGrace::default(),
-            no_art_at: None,
             nothing: NothingGrace::default(),
             nothing_at: None,
             last_refresh: None,
@@ -539,28 +598,17 @@ impl Worker {
     fn run(&mut self, rx: &Receiver<Msg>) {
         self.connect();
         loop {
-            let msg = match self.next_deadline() {
-                None => match rx.recv() {
-                    Ok(m) => Some(m),
-                    Err(_) => return,
-                },
-                Some(at) => {
-                    let now = Instant::now();
-                    if at <= now {
-                        None
-                    } else {
-                        match rx.recv_timeout(at - now) {
-                            Ok(m) => Some(m),
-                            Err(RecvTimeoutError::Timeout) => None,
-                            Err(RecvTimeoutError::Disconnected) => return,
-                        }
-                    }
-                }
+            let due = self.next_deadline();
+            let now = Instant::now();
+            let got = match due {
+                // What is due goes before what waits in the queue.
+                Some(at) if at <= now => Err(RecvTimeoutError::Timeout),
+                at => recv_within(rx, at.map(|at| at - now)),
             };
-            match msg {
-                Some(Msg::Quit) => return,
-                Some(m) => self.on_msg(m),
-                None => self.on_timers(),
+            match got {
+                Ok(Msg::Quit) | Err(RecvTimeoutError::Disconnected) => return,
+                Ok(m) => self.on_msg(m),
+                Err(RecvTimeoutError::Timeout) => self.on_timers(),
             }
         }
     }
@@ -571,10 +619,18 @@ impl Worker {
     }
 
     fn next_deadline(&self) -> Option<Instant> {
-        [self.refresh_at, self.resync_at, self.connect_at, self.nothing_at, self.no_art_at]
-            .into_iter()
-            .flatten()
-            .min()
+        let art_at = self.art.deadline().map(instant_of);
+        [
+            self.refresh_at,
+            self.resync_at,
+            self.connect_at,
+            self.nothing_at,
+            self.choose_at,
+            art_at,
+        ]
+        .into_iter()
+        .flatten()
+        .min()
     }
 
     fn on_msg(&mut self, msg: Msg) {
@@ -585,10 +641,21 @@ impl Worker {
                 self.poke();
             }
             Msg::CurrentChanged => self.poke(),
+            Msg::Rules => {
+                let app = self.chosen.and_then(|sid| self.index_of(sid)).map(|i| &self.sessions[i].aumid);
+                if app.is_some_and(|a| players::use_of(&locked(&RULES), a) == Use::Never) {
+                    // It isn't coming back: don't wait for it.
+                    self.chooser = Chooser::default();
+                }
+                self.poke();
+            }
             Msg::Playback(sid) => {
                 // A session that reports changes is alive again.
                 if let Some(i) = self.index_of(sid) {
                     self.sessions[i].dead = false;
+                    if self.chosen != Some(sid) {
+                        self.sessions[i].music = None;
+                    }
                 }
                 self.poke();
             }
@@ -596,15 +663,28 @@ impl Worker {
                 if self.chosen == Some(sid) {
                     self.dirty.props = true;
                     self.poke();
+                } else {
+                    self.rival_news(sid);
                 }
             }
             Msg::Timeline(sid) => {
                 if self.chosen == Some(sid) {
                     self.dirty.timeline = true;
                     self.schedule(COALESCE);
+                } else if self.index_of(sid).is_some_and(|i| self.sessions[i].music == Some(false)) {
+                    // Its length may have arrived.
+                    self.rival_news(sid);
                 }
             }
             Msg::Quit => {}
+        }
+    }
+
+    /// Something changed in a session that could take the followed one's place.
+    fn rival_news(&mut self, sid: u64) {
+        if let Some(t) = self.sessions.iter_mut().find(|t| t.sid == sid && t.rival) {
+            t.music = None;
+            self.poke();
         }
     }
 
@@ -619,19 +699,30 @@ impl Worker {
             self.force_timeline = true;
             self.poke();
         }
-        if self.no_art_at.is_some_and(|t| t <= now) {
-            self.no_art_at = None;
-            if self.art.expire() {
+        let art = self.art.due(crate::clock::mono());
+        if art.none {
+            // The UI holds the last video's layout until it knows.
+            if let Some(s) = &self.shown {
                 self.sink.send(AppEvent::MediaArt {
-                    track_key: self.art.track_key.clone(),
+                    track_key: s.track_key(),
                     art: None,
                 });
             }
+        }
+        if art.read {
+            self.dirty.art = true;
+            self.dirty.any = true;
+            self.schedule(Duration::ZERO);
         }
         if self.nothing_at.is_some_and(|t| t <= now) {
             // The grace ran out: look again; still nothing means nothing.
             self.nothing_at = None;
             self.poke();
+        }
+        if self.choose_at.is_some_and(|t| t <= now) {
+            self.choose_at = None;
+            self.dirty.any = true;
+            self.schedule(Duration::ZERO);
         }
         if self.refresh_at.is_some_and(|t| t <= Instant::now()) {
             self.refresh_at = None;
@@ -713,6 +804,7 @@ impl Worker {
         };
         let mut old = std::mem::take(&mut self.sessions);
         let mut next = Vec::with_capacity(list.len());
+        let mut fresh = Vec::new();
         for session in list {
             let id = identity(&session);
             if let Some(pos) = old.iter().position(|t| t.identity == id) {
@@ -722,26 +814,53 @@ impl Worker {
                 next.push(t);
                 continue;
             }
-            let aumid = session.SourceAppUserModelId().map(|h| h.to_string()).unwrap_or_default();
-            let sid = self.next_sid;
-            self.next_sid += 1;
-            let mut t = Tracked {
-                sid,
-                session,
+            fresh.push(Tracked {
+                sid: 0,
                 identity: id,
-                aumid,
+                aumid: session.SourceAppUserModelId().map(|h| h.to_string()).unwrap_or_default(),
+                session,
                 dead: false,
+                music: None,
+                track: None,
+                rival: false,
                 playback: None,
                 props: None,
                 timeline: None,
-            };
+            });
+        }
+        // The same sessions in new objects keep their number: what is followed
+        // goes on being followed.
+        let known: Vec<_> = old.iter().map(Tracked::face).collect();
+        let unclear: Vec<bool> = {
+            let faces: Vec<_> = fresh.iter().map(Tracked::face).collect();
+            faces.iter().map(|f| players::crowded(f.app, &known, &faces)).collect()
+        };
+        for (t, _) in fresh.iter_mut().zip(unclear).filter(|(_, u)| *u) {
+            t.look();
+        }
+        let same = players::same_sessions(&known, &fresh.iter().map(Tracked::face).collect::<Vec<_>>());
+        let sids: Vec<Option<u64>> = same.iter().map(|m| m.map(|i| old[i].sid)).collect();
+        old.retain(|t| !sids.contains(&Some(t.sid)));
+        for (mut t, was) in fresh.into_iter().zip(sids) {
+            t.sid = was.unwrap_or(self.next_sid);
+            let sid = t.sid;
             let h: TypedEventHandler<Session, PlaybackInfoChangedEventArgs> = handler(&self.tx, Msg::Playback(sid));
             match t.session.PlaybackInfoChanged(&h) {
                 Ok(tok) => t.playback = Some(tok),
                 Err(e) => crate::pwarn!("media: PlaybackInfoChanged subscribe failed ({e})"),
             }
+            if was.is_some() {
+                // Something may have changed between the two objects.
+                self.renewed |= self.chosen == was;
+                next.push(t);
+                continue;
+            }
+            self.next_sid += 1;
             let name = self.app_name(&t.aumid);
             crate::pinfo!("media: session appeared: {name} ({})", t.aumid);
+            if saw_player(&t.aumid, &name) {
+                self.sink.send(AppEvent::PlayerSeen);
+            }
             next.push(t);
         }
         for t in &old {
@@ -764,6 +883,18 @@ impl Worker {
             return Some(i);
         }
         let aumid = s.SourceAppUserModelId().ok()?.to_string();
+        if self.sessions.iter().filter(|t| t.aumid == aumid).count() > 1 {
+            // Several of one app: the one that plays the same.
+            if let (Some(track), _) = read_look(s) {
+                if let Some(i) = self
+                    .sessions
+                    .iter()
+                    .position(|t| t.aumid == aumid && t.track.as_ref() == Some(&track))
+                {
+                    return Some(i);
+                }
+            }
+        }
         self.sessions
             .iter()
             .position(|t| t.aumid == aumid && !t.dead)
@@ -789,14 +920,53 @@ impl Worker {
             }
             cur = current.as_ref().and_then(|c| self.find(c));
         }
-        let alive: Vec<bool> = self.sessions.iter().map(|t| !t.dead).collect();
-        let playing: Vec<bool> = self
-            .sessions
-            .iter()
-            .map(|t| !t.dead && playback_status(&t.session) == PlaybackStatus::Playing)
-            .collect();
-        let prev = self.chosen.and_then(|sid| self.index_of(sid));
-        pick_session(cur, prev, &playing, &alive)
+        let uses: Vec<Use> = {
+            let rules = locked(&RULES);
+            self.sessions.iter().map(|t| players::use_of(&rules, &t.aumid)).collect()
+        };
+        let counts = |t: &Tracked, u: Use| !t.dead && u != Use::Never;
+        let several = self.sessions.iter().zip(&uses).filter(|(t, u)| counts(t, **u)).count() > 1;
+        // Between two songs the followed one may say "changing".
+        let shown_playing = self.shown.as_ref().is_some_and(|s| s.timeline.playing);
+        let mut list = Vec::with_capacity(self.sessions.len());
+        for (i, t) in self.sessions.iter_mut().enumerate() {
+            t.rival = false;
+            if !counts(t, uses[i]) {
+                continue;
+            }
+            let followed = self.chosen == Some(t.sid);
+            let sounding = match playback_status(&t.session) {
+                PlaybackStatus::Playing => true,
+                PlaybackStatus::Changing => followed && shown_playing,
+                _ => false,
+            };
+            let current = cur == Some(i);
+            t.rival = several && sounding && !followed;
+            // A lone player is shown whatever it reports: nothing to compare.
+            if several && (sounding || current || followed) && t.music.is_none() {
+                t.look();
+            }
+            list.push(players::Session {
+                id: t.sid,
+                app: &t.aumid,
+                sounding,
+                current,
+                music: t.music.unwrap_or(false),
+                preferred: uses[i] == Use::Preferred,
+            });
+        }
+        let pick = self.chooser.pick(crate::clock::mono(), &list);
+        self.choose_at = pick.again_at.map(instant_of);
+        pick.id.and_then(|sid| self.index_of(sid))
+    }
+
+    /// Hear about what could change the choice, and about nothing else.
+    fn listen(&mut self) {
+        let pending = self.choose_at.is_some();
+        for t in &mut self.sessions {
+            let followed = self.chosen == Some(t.sid);
+            t.listen(&self.tx, followed || t.rival, followed || (t.rival && pending));
+        }
     }
 
     /// Make `idx` the followed session. Returns true when it changed.
@@ -805,14 +975,9 @@ impl Worker {
         if sid == self.chosen {
             return false;
         }
-        if let Some(old) = self.chosen.and_then(|s| self.index_of(s)) {
-            self.sessions[old].unfollow();
-        }
         self.chosen = sid;
         self.reset_chosen_cache();
         if let Some(i) = idx {
-            let tx = self.tx.clone();
-            self.sessions[i].follow(&tx);
             let aumid = self.sessions[i].aumid.clone();
             let name = self.app_name(&aumid);
             crate::pinfo!("media: following {name}");
@@ -822,7 +987,7 @@ impl Worker {
 
     fn reset_chosen_cache(&mut self) {
         self.meta = None;
-        self.thumb = None;
+        self.thumb = Thumb::None;
         self.start_ticks = 0;
         self.props_retries = 0;
         self.untitled.titled();
@@ -854,7 +1019,7 @@ impl Worker {
         // and nothing else (O36). If it fails, the full pass below decides.
         if d.timeline_only() && self.meta.is_some() {
             if let Some(i) = self.chosen.and_then(|sid| self.index_of(sid)) {
-                if self.read_and_publish(i, false, false, force).is_ok() {
+                if self.read_and_publish(i, d, false, force).is_ok() {
                     return;
                 }
             }
@@ -869,13 +1034,20 @@ impl Worker {
             if self.mgr.is_none() {
                 return;
             }
-            let changed = self.set_chosen(idx);
+            let renewed = std::mem::take(&mut self.renewed);
+            let changed = self.set_chosen(idx) || renewed;
+            self.listen();
             let Some(i) = idx else {
+                // The first look found nothing: the app can tell what starts
+                // from now on from what was already playing (D186).
+                if !std::mem::replace(&mut self.told, true) {
+                    self.sink.send(AppEvent::Media(None));
+                }
                 // Some players drop their session for a moment between tracks.
                 self.show_nothing_soon();
                 return;
             };
-            match self.read_and_publish(i, d.props || changed, d.props, force) {
+            match self.read_and_publish(i, d, changed, force) {
                 Ok(()) => return,
                 Err(e) => {
                     // The player crashed or disconnected. Windows drops its
@@ -888,16 +1060,20 @@ impl Worker {
             }
         }
         self.set_chosen(None);
+        self.listen();
         self.show_nothing();
     }
 
     /// Read the chosen session and send what changed. An `Err` means the
     /// session is unusable (player crashed / disconnected).
-    fn read_and_publish(&mut self, i: usize, need_props: bool, explicit_props: bool, force: bool) -> windows::core::Result<()> {
+    fn read_and_publish(&mut self, i: usize, d: Dirty, changed: bool, force: bool) -> windows::core::Result<()> {
         let session = self.sessions[i].session.clone();
         let mut fresh_props = false;
-        if need_props || self.meta.is_none() {
-            match read_props(&session) {
+        // Only the album art is due: failing to get it again is no reason to
+        // give up on the session or to ask once more on its own account.
+        let only_art = d.art && !d.props && !changed && self.meta.is_some();
+        if d.props || d.art || changed || self.meta.is_none() {
+            match read_props(&session, OP_TIMEOUT) {
                 Ok(p) => {
                     let app_id = self.sessions[i].aumid.clone();
                     // O35: ni el sitio del navegador (recorrer las ventanas y
@@ -922,6 +1098,14 @@ impl Worker {
                     self.thumb = p.thumb;
                     self.props_retries = 0;
                     fresh_props = true;
+                }
+                Err(e) if only_art => {
+                    let now = crate::clock::mono();
+                    self.art_line(Ask::Retry, None, &format!("no track info ({})", brief(&e)));
+                    match e {
+                        OpErr::Timeout => self.art.timed_out(now),
+                        OpErr::Os(_) => self.art.failed(now),
+                    }
                 }
                 Err(OpErr::Timeout) => {
                     self.retry_props();
@@ -978,6 +1162,14 @@ impl Worker {
             timeline = filled;
         }
         self.start_ticks = start;
+        // Its rivals are compared with what it reports now.
+        if let Some(m) = &self.meta {
+            self.sessions[i].track = Some((m.title.clone(), m.artist.clone()));
+            let music = players::looks_like_music(&m.title, &m.artist, timeline.duration_s);
+            if self.sessions[i].music.replace(music).is_some_and(|was| was != music) && self.sessions.len() > 1 {
+                self.poke();
+            }
+        }
         let reported = read_caps(&info);
         let aumid = &self.sessions[i].aumid;
         if self.logged_caps.as_ref().is_none_or(|(id, c)| id != aumid || *c != reported) {
@@ -994,7 +1186,12 @@ impl Worker {
         }
         let caps = nowplaying::notch_controls(reported, timeline.has_duration());
 
-        self.publish(caps, timeline, fresh_props, explicit_props, force);
+        let ask = match () {
+            _ if d.props => Ask::Event,
+            _ if d.art => Ask::Retry,
+            _ => Ask::Refresh,
+        };
+        self.publish(caps, timeline, fresh_props, ask, force);
         Ok(())
     }
 
@@ -1014,7 +1211,7 @@ impl Worker {
         }
     }
 
-    fn publish(&mut self, caps: Caps, timeline: Timeline, fresh_props: bool, explicit_props: bool, force: bool) {
+    fn publish(&mut self, caps: Caps, timeline: Timeline, fresh_props: bool, ask: Ask, force: bool) {
         let Some(raw) = self.meta.as_ref() else { return };
         let meta = raw.named();
         if meta.untitled {
@@ -1042,13 +1239,9 @@ impl Worker {
         self.nothing.something();
         self.nothing_at = None;
         let key = MediaSession::make_track_key(&meta.title, &meta.artist, &meta.album);
-        if self.art.track_key != key {
-            self.art = ArtState {
-                track_key: key.clone(),
-                ..Default::default()
-            };
-            self.no_art_at = Some(Instant::now() + NO_ART_AFTER);
-        }
+        let now = crate::clock::mono();
+        self.art.track(&meta.app_id, &key, now);
+        self.art.playing(timeline.playing, now);
         match self.shown.as_mut() {
             Some(s) if s.meta == meta && s.caps == caps => {
                 let now = crate::clock::mono();
@@ -1116,15 +1309,18 @@ impl Worker {
                     reported_video: meta.reported_video,
                     untitled: meta.untitled,
                     video_pending: false,
+                    cover_pending: false,
+                    art_known: false,
                     track_key: key.clone(),
                 })));
+                self.told = true;
                 self.shown = Some(Shown { meta, caps, timeline });
                 self.timeline_logs = 0;
             }
         }
         // An untitled session is shown some time after its properties were read.
-        if fresh_props || self.art.reads == 0 {
-            self.update_art(&key, explicit_props);
+        if fresh_props || self.art.unread() {
+            self.update_art(&key, ask);
         }
     }
 
@@ -1148,45 +1344,78 @@ impl Worker {
         if self.shown.take().is_some() {
             self.sink.send(AppEvent::Media(None));
         }
-        self.art = ArtState::default();
-        self.no_art_at = None;
+        self.art.stop();
         self.pending_seek = None;
     }
 
-    /// Read + decode the thumbnail once per track; re-read (and only decode
-    /// when the bytes differ) when the player announces new properties for the
-    /// same track, since some players publish a stale thumbnail first.
-    fn update_art(&mut self, key: &str, explicit_props: bool) {
-        let Some(thumb) = self.thumb.clone() else {
-            if explicit_props && self.art.withdrawn() {
-                self.no_art_at = Some(Instant::now() + NO_ART_AFTER);
-            }
-            return;
-        };
-        self.art.back();
-        // Untitled items share one key: the limit would leave the first one's art.
-        let untitled = self.shown.as_ref().is_some_and(|s| s.meta.untitled);
-        if (self.art.reads >= ART_READS_PER_TRACK && !untitled) || (self.art.hash.is_some() && !explicit_props) {
-            return;
-        }
-        self.art.reads = self.art.reads.saturating_add(1);
-        let bytes = match read_stream_bytes(&thumb) {
-            Ok(b) if !b.is_empty() => b,
-            Ok(_) => return,
-            Err(e) => {
-                crate::pwarn!("media: album art could not be read ({e})");
+    /// Read the thumbnail and decode it when its bytes are new. [`ArtReads`]
+    /// says when: some players publish it after the title, or the previous
+    /// track's first, or one that can't be read yet (D460).
+    fn update_art(&mut self, key: &str, ask: Ask) {
+        let now = crate::clock::mono();
+        let thumb = match self.thumb.clone() {
+            Thumb::None => {
+                if ask == Ask::Retry || !self.art.known_missing() {
+                    self.art_line(ask, None, "the player gives none");
+                }
+                self.art.missing(ask, now);
                 return;
             }
+            t if !self.art.wants(ask, now) => {
+                drop(t);
+                return;
+            }
+            Thumb::Failed(e) => {
+                self.art_line(ask, None, &format!("not available ({e})"));
+                self.art.failed(now);
+                return;
+            }
+            Thumb::Some(t) => t,
         };
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        bytes.hash(&mut h);
-        let hash = h.finish();
-        if self.art.hash == Some(hash) {
+        let mut read = ThumbRead::default();
+        let result = read_thumb(&thumb, &mut read);
+        let now = crate::clock::mono();
+        if let Err(e) = result {
+            self.art_line(ask, Some(&read), &format!("could not be read ({})", brief(&e)));
+            match e {
+                OpErr::Timeout => self.art.timed_out(now),
+                OpErr::Os(_) => self.art.failed(now),
+            }
             return;
         }
-        self.art.hash = Some(hash);
-        let decoded = crate::services::imaging::decode_art(&bytes, ART_PX.load(Ordering::Relaxed));
-        self.sink.send(art_event(key, decoded));
+        if read.bytes.is_empty() {
+            self.art_line(ask, Some(&read), "empty");
+            self.art.failed(now);
+            return;
+        }
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        read.bytes.hash(&mut h);
+        let hash = h.finish();
+        if !self.art.is_new(hash, read.bytes.len() as u64 >= read.size, now) {
+            crate::pdebug!("media: cover: same as before");
+            return;
+        }
+        match crate::services::imaging::decode_art(&read.bytes, ART_PX.load(Ordering::Relaxed)) {
+            Ok(image) => {
+                self.art_line(ask, Some(&read), &format!("shown at {}x{}", image.width, image.height));
+                self.art.decoded(hash, now);
+                self.sink.send(AppEvent::MediaArt {
+                    track_key: key.to_string(),
+                    art: Some(image),
+                });
+            }
+            Err(e) => {
+                self.art_line(ask, Some(&read), &e);
+                self.art.undecodable(hash, now);
+            }
+        }
+    }
+
+    /// One line for the log per look at the album art. It names the app, never
+    /// the song: it's what a user is asked for when a player shows none.
+    fn art_line(&self, ask: Ask, read: Option<&ThumbRead>, outcome: &str) {
+        let app = self.meta.as_ref().map_or("", |m| m.app_id.as_str());
+        crate::pinfo!("{}", cover_line(app, ask, self.art.tries(), read, outcome));
     }
 
     // -------------------------------------------------------------- commands
@@ -1258,9 +1487,26 @@ fn clean(s: windows::core::Result<HSTRING>) -> String {
     .unwrap_or_default()
 }
 
-fn read_props(session: &Session) -> Result<Props, OpErr> {
+/// Title and artist of a session, and whether what it reports looks like
+/// music; one that can't say it in time doesn't.
+fn read_look(session: &Session) -> (Option<(String, String)>, bool) {
+    let length = || {
+        session
+            .GetTimelineProperties()
+            .and_then(|t| Ok(length_s(t.StartTime()?.Duration, t.EndTime()?.Duration)))
+    };
+    match read_props(session, LOOK_TIMEOUT) {
+        Ok(p) => {
+            let music = players::looks_like_music(&p.title, &p.artist, length().unwrap_or(0.0));
+            (Some((p.title, p.artist)), music)
+        }
+        Err(_) => (None, false),
+    }
+}
+
+fn read_props(session: &Session, timeout: Duration) -> Result<Props, OpErr> {
     let op = session.TryGetMediaPropertiesAsync()?;
-    let p = match wait(&op, OP_TIMEOUT) {
+    let p = match wait(&op, timeout) {
         Ok(p) => p,
         // No properties published (yet): treat as an empty track.
         Err(OpErr::Os(e)) if is_null(&e) => return Ok(Props::default()),
@@ -1278,7 +1524,10 @@ fn read_props(session: &Session) -> Result<Props, OpErr> {
         title: clean(p.Title()),
         artist,
         album: clean(p.AlbumTitle()),
-        thumb: opt(p.Thumbnail()).ok().flatten(),
+        thumb: match opt(p.Thumbnail()) {
+            Ok(t) => t.map_or(Thumb::None, Thumb::Some),
+            Err(e) => Thumb::Failed(e.code().to_string()),
+        },
         video,
     })
 }
@@ -1294,44 +1543,58 @@ fn read_caps(info: &PlaybackInfo) -> Caps {
     }
 }
 
-/// Read a thumbnail stream to bytes with a DataReader.
-fn read_stream_bytes(r: &IRandomAccessStreamReference) -> Result<Vec<u8>, OpErr> {
+/// Read a thumbnail to the end into `out`, which keeps what is known of it if
+/// something fails.
+fn read_thumb(r: &IRandomAccessStreamReference, out: &mut ThumbRead) -> Result<(), OpErr> {
     let stream = wait(&r.OpenReadAsync()?, OP_TIMEOUT)?;
-    let size = stream.Size().unwrap_or(0);
-    let result = (|| -> Result<Vec<u8>, OpErr> {
-        if size > ART_MAX_BYTES {
-            return Err(OpErr::Os(windows::core::Error::new(
-                E_FAIL,
-                format!("thumbnail too large ({size} bytes)"),
-            )));
-        }
-        let reader = DataReader::CreateDataReader(&stream)?;
-        let mut out = Vec::new();
-        if size > 0 {
-            let got = wait(&reader.LoadAsync(size as u32)?.cast::<IAsyncOperation<u32>>()?, OP_TIMEOUT)?;
-            out.resize(got as usize, 0);
-            reader.ReadBytes(&mut out)?;
-        } else {
-            // Unknown length: read in chunks until the stream ends.
-            reader.SetInputStreamOptions(InputStreamOptions::Partial)?;
-            loop {
-                let got = wait(&reader.LoadAsync(64 * 1024)?.cast::<IAsyncOperation<u32>>()?, OP_TIMEOUT)?;
-                if got == 0 {
-                    break;
-                }
-                let at = out.len();
-                out.resize(at + got as usize, 0);
-                reader.ReadBytes(&mut out[at..])?;
-                if out.len() as u64 > ART_MAX_BYTES {
-                    return Err(OpErr::Os(windows::core::Error::new(E_FAIL, "thumbnail too large")));
-                }
-            }
-        }
-        Ok(out)
-    })();
-    // The reader (dropped above) only held a reference; close the stream itself.
+    out.content_type = clean(stream.ContentType());
+    out.size = stream.Size().unwrap_or(0);
+    let result = read_stream(&stream, out.size);
+    // The reader only held a reference; close the stream itself.
     let _ = stream.Close();
-    result
+    out.bytes = result?;
+    Ok(())
+}
+
+fn read_stream(stream: &IRandomAccessStreamWithContentType, size: u64) -> Result<Vec<u8>, OpErr> {
+    let until = Instant::now() + OP_TIMEOUT;
+    let reader = DataReader::CreateDataReader(stream)?;
+    if size == 0 {
+        // Unknown length: take what there is until the stream ends.
+        reader.SetInputStreamOptions(InputStreamOptions::Partial)?;
+    }
+    album_art::read_all(size, |n| -> Result<Vec<u8>, OpErr> {
+        let left = until.saturating_duration_since(Instant::now());
+        let got = wait(&reader.LoadAsync(n)?.cast::<IAsyncOperation<u32>>()?, left)?;
+        let mut part = vec![0; got as usize];
+        reader.ReadBytes(&mut part)?;
+        Ok(part)
+    })
+    .map_err(|e| match e {
+        ReadErr::Os(e) => e,
+        ReadErr::TooLarge(n) => OpErr::Os(windows::core::Error::new(E_FAIL, format!("too large, {n} bytes"))),
+    })
+}
+
+/// An error for the album art's log lines: only its code, since the message
+/// may be the player's own, with a path or a title in it.
+fn brief(e: &OpErr) -> String {
+    match e {
+        OpErr::Timeout => "timed out".into(),
+        OpErr::Os(e) => e.code().to_string(),
+    }
+}
+
+/// The log line for one look at the album art.
+fn cover_line(app: &str, ask: Ask, tries: usize, read: Option<&ThumbRead>, outcome: &str) -> String {
+    // An app without an identity of its own may report its path.
+    let app = app.rsplit(['\\', '/']).next().unwrap_or(app);
+    let what = read.map_or(String::new(), |r| {
+        let kind = if r.content_type.is_empty() { "no type" } else { &r.content_type };
+        let format = album_art::format_name(&r.bytes);
+        format!(", {kind}, {format}, {} of {} bytes", r.bytes.len(), r.size)
+    });
+    format!("media: cover: {app}, {ask:?}, {tries} retries{what}: {outcome}")
 }
 
 /// Display name of an installed app from the shell's Apps folder.
@@ -1342,12 +1605,7 @@ fn shell_display_name(aumid: &str) -> Option<String> {
     let path = HSTRING::from(format!("shell:AppsFolder\\{aumid}"));
     unsafe {
         let item: IShellItem = SHCreateItemFromParsingName(PCWSTR(path.as_ptr()), None::<&IBindCtx>).ok()?;
-        let p = item.GetDisplayName(SIGDN_NORMALDISPLAY).ok()?;
-        if p.is_null() {
-            return None;
-        }
-        let name = p.to_string().ok();
-        CoTaskMemFree(Some(p.0 as *const core::ffi::c_void));
+        let name = take_text(item.GetDisplayName(SIGDN_NORMALDISPLAY).ok()?);
         name.map(|n| n.trim().to_string())
             .filter(|n| !n.is_empty() && !n.eq_ignore_ascii_case(aumid))
     }
@@ -1355,24 +1613,20 @@ fn shell_display_name(aumid: &str) -> Option<String> {
 
 // ------------------------------------------------------------------ pure logic
 
-/// The current session, unless it isn't playing while another one is (then
-/// prefer the playing one, sticking with the previous pick when it plays).
-/// Dead sessions are never picked.
-fn pick_session(current: Option<usize>, previous: Option<usize>, playing: &[bool], alive: &[bool]) -> Option<usize> {
-    let ok = |i: &usize| alive.get(*i).copied().unwrap_or(false);
-    let is_playing = |i: &usize| playing.get(*i).copied().unwrap_or(false);
-    let current = current.filter(ok);
-    let previous = previous.filter(ok);
-    if let Some(c) = current.filter(is_playing) {
-        return Some(c);
+/// The `Instant` of a time of [`crate::clock::mono`].
+fn instant_of(mono: f64) -> Instant {
+    Instant::now() + Duration::from_secs_f64((mono - crate::clock::mono()).max(0.0))
+}
+
+/// The length a timeline reports, 0 if there's none.
+fn length_s(start: i64, end: i64) -> f64 {
+    let s = end.saturating_sub(start) as f64 / TICKS_PER_S;
+    // A live stream may report "forever": no known length.
+    if end > start && s <= MAX_LENGTH_S {
+        s
+    } else {
+        0.0
     }
-    if let Some(p) = previous.filter(is_playing) {
-        return Some(p);
-    }
-    if let Some(i) = (0..playing.len()).find(|i| ok(i) && is_playing(i)) {
-        return Some(i);
-    }
-    current.or(previous).or_else(|| (0..alive.len()).find(ok))
 }
 
 /// Convert a GSMTC timeline snapshot (100 ns ticks) into our monotonic clock.
@@ -1387,9 +1641,7 @@ fn make_timeline(
     now_ft: i64,
     now_mono: f64,
 ) -> Timeline {
-    let length_s = end.saturating_sub(start) as f64 / TICKS_PER_S;
-    // A live stream may report "forever": no known length.
-    let duration_s = if end > start && length_s <= MAX_LENGTH_S { length_s } else { 0.0 };
+    let duration_s = length_s(start, end);
     let mut position_s = position.saturating_sub(start).max(0) as f64 / TICKS_PER_S;
     if duration_s > 0.0 {
         position_s = position_s.min(duration_s);
@@ -1500,7 +1752,7 @@ fn fallback_app_name(aumid: &str) -> String {
     }
     let name = name.trim().to_string();
     if name.is_empty() {
-        notchi_core::t!("Multimedia", "Media").to_string()
+        notchi_core::t!("Media").to_string()
     } else {
         name
     }
@@ -1571,28 +1823,18 @@ mod tests {
         assert_eq!(fallback_app_name("com.example.tunes"), "Tunes");
         assert_eq!(fallback_app_name(""), "Multimedia");
         {
-            let _en = notchi_core::i18n::scoped(notchi_core::i18n::Lang::En);
+            let _en = notchi_core::i18n::scoped(notchi_core::i18n::Lang::EN);
             assert_eq!(fallback_app_name(""), "Media");
         }
         assert_eq!(fallback_app_name("über.exe"), "Über");
     }
 
     #[test]
-    fn picks_current_unless_another_plays() {
-        let alive = [true, true, true];
-        assert_eq!(pick_session(Some(0), None, &[true, true, false], &alive), Some(0));
-        assert_eq!(pick_session(Some(0), None, &[false, false, true], &alive), Some(2));
-        assert_eq!(pick_session(Some(0), Some(1), &[false, true, true], &alive), Some(1));
-        assert_eq!(pick_session(Some(0), Some(1), &[false, false, false], &alive), Some(0));
-        assert_eq!(pick_session(None, Some(1), &[false, false, false], &alive), Some(1));
-        assert_eq!(pick_session(None, None, &[false, false, false], &alive), Some(0));
-        assert_eq!(pick_session(None, None, &[], &[]), None);
-    }
-
-    #[test]
-    fn skips_dead_sessions() {
-        assert_eq!(pick_session(Some(0), None, &[false, false], &[false, true]), Some(1));
-        assert_eq!(pick_session(Some(0), Some(0), &[false], &[false]), None);
+    fn a_player_is_seen_once() {
+        assert!(saw_player("Prueba.exe", "Prueba"));
+        assert!(!saw_player("Prueba.exe", "Prueba"));
+        assert!(!saw_player(" ", "Sin identificador"));
+        assert_eq!(seen_players().iter().filter(|p| p.app == "Prueba.exe").count(), 1);
     }
 
     #[test]
@@ -1615,29 +1857,59 @@ mod tests {
         assert!(t.playing);
     }
 
-    #[test]
-    fn a_withdrawn_thumbnail_is_dropped_only_if_it_stays_away() {
-        let mut art = ArtState::default();
-        assert!(art.expire(), "una pista que nunca trajo carátula");
-        art.hash = Some(7);
-        assert!(!art.expire(), "la tiene");
-        // El reproductor la quita: la que se veía era de la pista anterior.
-        assert!(art.withdrawn());
-        assert!(!art.withdrawn(), "el plazo se arma una vez");
-        art.back();
-        assert!(!art.expire(), "volvió a tiempo");
-        art.withdrawn();
-        assert!(art.expire());
-        assert_eq!(art.hash, None, "si vuelve más tarde, se enseña otra vez");
+    use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream, RandomAccessStreamReference};
+
+    const COVER: &[u8] = include_bytes!("test_art/rgba.png");
+
+    fn write(s: &InMemoryRandomAccessStream, bytes: &[u8]) {
+        let w = DataWriter::CreateDataWriter(s).unwrap();
+        w.WriteBytes(bytes).unwrap();
+        wait(&w.StoreAsync().unwrap().cast::<IAsyncOperation<u32>>().unwrap(), OP_TIMEOUT).unwrap();
+        w.DetachStream().unwrap();
+    }
+
+    fn thumb_of(s: &InMemoryRandomAccessStream) -> IRandomAccessStreamReference {
+        RandomAccessStreamReference::CreateFromStream(s).unwrap().cast().unwrap()
     }
 
     #[test]
-    fn a_thumbnail_that_fails_to_decode_says_there_is_none() {
-        let AppEvent::MediaArt { track_key, art } = art_event("k", crate::services::imaging::decode_art(b"nada", 64)) else {
-            panic!("otro evento");
+    fn a_thumbnail_filled_after_it_was_published_is_read_the_second_time() {
+        let _com = ComInit::mta();
+        let s = InMemoryRandomAccessStream::new().unwrap();
+        let thumb = thumb_of(&s);
+        let mut read = ThumbRead::default();
+        read_thumb(&thumb, &mut read).unwrap();
+        assert!(read.bytes.is_empty());
+        // La posición en la que la deja quien la escribe (el final) da igual.
+        write(&s, COVER);
+        read_thumb(&thumb, &mut read).unwrap();
+        assert_eq!((read.bytes.as_slice(), read.size), (COVER, COVER.len() as u64));
+        // Y una que el reproductor ya cerró es un error, no una vacía.
+        s.Close().unwrap();
+        assert!(matches!(read_thumb(&thumb, &mut read), Err(OpErr::Os(_))));
+    }
+
+    #[test]
+    fn the_cover_line_says_what_failed_and_not_what_plays() {
+        let read = ThumbRead {
+            content_type: "image/png".into(),
+            size: 200,
+            bytes: COVER.to_vec(),
         };
-        assert_eq!(track_key, "k");
-        assert!(art.is_none());
+        assert_eq!(
+            cover_line(r"C:\Users\Ana\Player\player.exe", Ask::Retry, 2, Some(&read), "empty"),
+            format!(
+                "media: cover: player.exe, Retry, 2 retries, image/png, png, {} of 200 bytes: empty",
+                COVER.len()
+            )
+        );
+        assert_eq!(
+            cover_line("Spotify.exe", Ask::Event, 0, None, "the player gives none"),
+            "media: cover: Spotify.exe, Event, 0 retries: the player gives none"
+        );
+        // El mensaje de un error lo puede poner el reproductor.
+        let e = OpErr::Os(windows::core::Error::new(E_FAIL, r"C:\Users\Ana\Mi canción.png"));
+        assert_eq!(brief(&e), "0x80004005");
     }
 
     #[test]

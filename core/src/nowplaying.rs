@@ -57,6 +57,28 @@ pub fn video_line(artist: &str, app: &str) -> String {
     }
 }
 
+/// La segunda línea de una canción, como se haya elegido
+/// (`Thing::SongLine`): `"Artista - Álbum"`, `"Artista"`, `"Artista · Álbum"`
+/// o `"Artista · App"`.
+pub fn song_line(artist: &str, album: &str, app: &str, how: usize) -> String {
+    match how {
+        0 if !album.trim().is_empty() => format!("{artist} - {album}"),
+        2 => video_line(artist, album),
+        3 => video_line(artist, app),
+        _ => artist.to_string(),
+    }
+}
+
+/// La de un vídeo (`Thing::VideoLine`): los dos, solo el canal o solo la app;
+/// si falta el que se pide, el otro.
+pub fn video_line_as(artist: &str, app: &str, how: usize) -> String {
+    match how {
+        1 if !artist.trim().is_empty() => video_line(artist, ""),
+        2 if !app.trim().is_empty() => video_line("", app),
+        _ => video_line(artist, app),
+    }
+}
+
 /// Si `app_id` es un navegador web (sus pestañas informan títulos de vídeo con
 /// el canal como artista). Las web apps instaladas desde un navegador
 /// (`…_crx_…`, p. ej. YouTube Music) informan metadatos correctos y no cuentan.
@@ -95,13 +117,84 @@ pub struct WindowInfo {
     pub app_id: String,
 }
 
+/// Si `name` (el título de una ventana, el nombre de una pestaña) nombra
+/// `title`: lo lleva entero, sin mirar cuántos espacios separan sus palabras,
+/// y no como trozo de otra ("Go" no está en "Google"). Sin título, nunca.
+pub fn names_title(name: &str, title: &str) -> bool {
+    let (name, title) = (one_space(name), one_space(title));
+    // Solo donde las palabras se separan: en chino o japonés un título puede
+    // ir pegado a lo de al lado.
+    let joined = |a: Option<char>, b: Option<char>| {
+        let word = |c: Option<char>| c.is_some_and(|c| c.is_lowercase() || c.is_uppercase() || c.is_numeric());
+        word(a) && word(b)
+    };
+    !title.is_empty()
+        && name.match_indices(&title).any(|(at, _)| {
+            let (before, after) = (&name[..at], &name[at + title.len()..]);
+            !joined(before.chars().next_back(), title.chars().next()) && !joined(title.chars().next_back(), after.chars().next())
+        })
+}
+
+fn one_space(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// La pestaña que reproduce `media_title`, por los nombres que da el
+/// navegador: la que se llama igual, la que empieza por él o la primera que lo
+/// lleva. `None` si ninguna: no se cambia a otra a ciegas.
+pub fn pick_tab<S: AsRef<str>>(names: impl IntoIterator<Item = S>, media_title: &str) -> Option<usize> {
+    let title = one_space(media_title);
+    let named = names.into_iter().enumerate().filter(|(_, n)| names_title(n.as_ref(), &title));
+    named
+        .min_by_key(|(_, n)| {
+            let name = one_space(n.as_ref());
+            (name != title, !name.starts_with(&title))
+        })
+        .map(|(i, _)| i)
+}
+
+/// Dónde está lo que suena.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Player {
+    /// Su app no tiene ventana.
+    Missing,
+    /// En esta ventana.
+    Window(usize),
+    /// En una pestaña que no se ve, de alguna de estas ventanas del navegador,
+    /// de arriba abajo; nunca vacío.
+    Tab(Vec<usize>),
+}
+
+/// Dónde está lo que suena (D526): como [`pick_window`], pero si es un
+/// navegador y ninguna ventana suya lleva el título, está en otra pestaña.
+pub fn find_player(windows: &[WindowInfo], app_id: &str, media_title: &str) -> Player {
+    let own = windows_of(windows, app_id);
+    let shown = own.iter().find(|&&i| names_title(&windows[i].title, media_title));
+    match (shown, own.first()) {
+        (Some(&i), _) => Player::Window(i),
+        (None, Some(_)) if is_browser(app_id) && !media_title.trim().is_empty() => Player::Tab(own),
+        (None, Some(&i)) => Player::Window(i),
+        (None, None) => Player::Missing,
+    }
+}
+
 /// El índice de la ventana que reproduce `media_title` en la app `app_id`
-/// (D159). `windows` va de arriba abajo: gana la que lleva el título del vídeo
-/// y, si ninguna lo lleva (está en una pestaña de fondo), la primera de la app.
+/// (D159). `windows` va de arriba abajo: gana la que lleva el título de lo que
+/// suena y, si ninguna lo lleva (está en una pestaña de fondo), la primera de
+/// la app.
 pub fn pick_window(windows: &[WindowInfo], app_id: &str, media_title: &str) -> Option<usize> {
+    match find_player(windows, app_id, media_title) {
+        Player::Missing => None,
+        Player::Window(i) => Some(i),
+        Player::Tab(own) => own.first().copied(),
+    }
+}
+
+/// Las ventanas de la app `app_id`, en su orden.
+fn windows_of(windows: &[WindowInfo], app_id: &str) -> Vec<usize> {
     let id = app_id.trim().to_lowercase();
     if id.is_empty() {
-        return None;
+        return Vec::new();
     }
     let file = id.rsplit(['\\', '/']).next().unwrap_or(&id);
     let stem = file.strip_suffix(".exe").unwrap_or(file);
@@ -116,11 +209,7 @@ pub fn pick_window(windows: &[WindowInfo], app_id: &str, media_title: &str) -> O
             || (exe == "firefox" && is_firefox_hash(&id))
             || (is_browser(app_id) && BROWSERS.contains(&exe.as_str()) && id.contains(&exe))
     };
-    let title = media_title.trim();
-    let with_title = windows
-        .iter()
-        .position(|w| !title.is_empty() && of_app(w) && w.title.contains(title));
-    with_title.or_else(|| windows.iter().position(of_app))
+    (0..windows.len()).filter(|&i| of_app(&windows[i])).collect()
 }
 
 /// El sitio que reproduce una pestaña, juzgado por el título de la ventana del
@@ -128,6 +217,7 @@ pub fn pick_window(windows: &[WindowInfo], app_id: &str, media_title: &str) -> O
 /// multimedia solo nombran el navegador. Solo cuenta una ventana que también
 /// muestre `media_title`, para que otra ventana con YouTube abierto no
 /// etiquete audio ajeno.
+#[cfg(test)]
 pub fn site_from_window_title(window_title: &str, media_title: &str) -> Option<&'static str> {
     let media_title = media_title.trim();
     if media_title.is_empty() || !window_title.contains(media_title) {
@@ -227,6 +317,24 @@ mod tests {
     }
 
     #[test]
+    fn the_second_line_goes_as_chosen() {
+        let song = |album, how| song_line("Alba", album, "Edge", how);
+        assert_eq!(
+            [0, 1, 2, 3].map(|h| song("Marea", h)),
+            ["Alba - Marea", "Alba", "Alba · Marea", "Alba · Edge"]
+        );
+        assert_eq!([0, 1, 2, 3].map(|h| song(" ", h)), ["Alba", "Alba", "Alba", "Alba · Edge"]);
+        assert_eq!(song_line("", "", "Edge", 3), "Edge");
+        assert_eq!(
+            [0, 1, 2].map(|h| video_line_as("Rutas", "Edge", h)),
+            ["Rutas · Edge", "Rutas", "Edge"]
+        );
+        // Lo que falta no deja la línea vacía.
+        assert_eq!([0, 1, 2].map(|h| video_line_as("", "Edge", h)), ["Edge"; 3]);
+        assert_eq!([0, 1, 2].map(|h| video_line_as("Rutas", "", h)), ["Rutas"; 3]);
+    }
+
+    #[test]
     fn finds_the_window_that_plays() {
         let w = |title: &str, exe: &str, id: &str| WindowInfo {
             title: title.into(),
@@ -253,6 +361,73 @@ mod tests {
         // Opera informa un identificador largo que lleva su nombre dentro.
         let opera = [w("Mi vídeo - Opera", "opera", "")];
         assert_eq!(pick_window(&opera, "OperaSoftware.OperaWebBrowser.1700", "Mi vídeo"), Some(0));
+    }
+
+    /// Un título corto no casa con el trozo de otra palabra, y el nombre de una
+    /// pestaña lleva cosas alrededor en cada navegador (sonda del 2026-12-26).
+    #[test]
+    fn a_title_is_found_whole_in_a_longer_name() {
+        for name in [
+            "(3) Mi canción - Sitio - Uso de memoria - 23,8 MB",
+            "Uso de memoria de (3) Mi canción - Sitio: 23,6 MB",
+            "Mi canción",
+            "Mi  canción\u{a0}- Sitio",
+        ] {
+            assert!(names_title(name, "Mi canción"), "{name}");
+        }
+        assert!(names_title("Otra | Mi canción", " Mi   canción "), "los espacios no cuentan");
+        assert!(!names_title("Google", "Go"));
+        assert!(!names_title("Cargo", "go"));
+        assert!(!names_title("Área 512", "Área 51"));
+        assert!(names_title("Gogo Go", "Go"), "la segunda vez sí va suelta");
+        assert!(names_title("【MV】夜に駆ける公式", "夜に駆ける"), "sin espacios entre palabras");
+        assert!(!names_title("Lo que sea", "  "));
+    }
+
+    #[test]
+    fn picks_the_tab_that_plays() {
+        assert_eq!(pick_tab(["Correo", "(1) Mi canción - Sitio"], "Mi canción"), Some(1));
+        assert_eq!(pick_tab(["Correo", "Noticias"], "Mi canción"), None, "ninguna antes que otra");
+        assert_eq!(
+            pick_tab(["Buscar: Mi canción", "Mi canción - Sitio"], "Mi canción"),
+            Some(1),
+            "la que empieza por él"
+        );
+        assert_eq!(
+            pick_tab(["Mi canción (letra)", "Mi canción"], "Mi canción"),
+            Some(1),
+            "la que se llama igual"
+        );
+        assert_eq!(
+            pick_tab(["Mi canción", "Mi canción"], "Mi canción"),
+            Some(0),
+            "dos iguales: la primera"
+        );
+        assert_eq!(pick_tab([""; 0], "Mi canción"), None);
+    }
+
+    #[test]
+    fn says_whether_the_player_is_in_view_or_behind() {
+        let w = |title: &str, exe: &str| WindowInfo {
+            title: title.into(),
+            exe_stem: exe.into(),
+            app_id: String::new(),
+        };
+        let ws = [w("Correo", "msedge"), w("Notas", "notepad"), w("Mi canción - Edge", "msedge")];
+        assert_eq!(find_player(&ws, "MSEdge", "Mi canción"), Player::Window(2));
+        assert_eq!(
+            find_player(&ws, "MSEdge", "Otra"),
+            Player::Tab(vec![0, 2]),
+            "puede estar en cualquiera de las dos"
+        );
+        assert_eq!(find_player(&ws, "MSEdge", " "), Player::Window(0), "sin título no hay qué buscar");
+        assert_eq!(find_player(&ws, "Chrome", "Mi canción"), Player::Missing);
+        // Un reproductor no tiene pestañas; una web app instalada, tampoco.
+        let ws = [w("Spotify Premium", "Spotify")];
+        assert_eq!(find_player(&ws, "Spotify.exe", "Mi canción"), Player::Window(0));
+        let mut app = w("YouTube Music", "msedge");
+        app.app_id = "MSEdge._crx_abc".into();
+        assert_eq!(find_player(&[app], "MSEdge._crx_abc", "Mi canción"), Player::Window(0));
     }
 
     #[test]

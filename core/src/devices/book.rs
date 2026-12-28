@@ -91,10 +91,11 @@ impl DeviceBook {
         self.entries.clear();
     }
 
-    /// Todos, también los ocultos, por nombre (para la lista de Ajustes).
+    /// Todos, también los ocultos, por nombre (para la lista de Ajustes),
+    /// con el orden alfabético del idioma (`locale::compare`, D173).
     pub fn all(&self) -> Vec<Device> {
         let mut v: Vec<Device> = self.entries.keys().filter_map(|id| self.get(id)).collect();
-        v.sort_by_key(|a| a.name.to_lowercase());
+        v.sort_by(|a, b| crate::locale::compare(&a.name, &b.name));
         v
     }
 }

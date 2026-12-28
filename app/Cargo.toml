@@ -30,11 +30,18 @@ features = [
     "Devices_Enumeration",
     "Devices_Power",
     "Gaming_Input",
+    "Globalization",
+    "Graphics",
+    "Graphics_Capture",
+    "Graphics_DirectX",
+    "Graphics_DirectX_Direct3D11",
+    "Security_Authorization_AppCapabilityAccess",
     "Storage_Streams",
     "System_Power",
     "Networking_Connectivity",
     "Media_Control",
     "Storage_Streams",
+    "UI",
     "Web_Http",
     "Web_Http_Filters",
     "Web_Http_Headers",
@@ -43,6 +50,8 @@ features = [
     "Win32_Devices_HumanInterfaceDevice",
     "Win32_Devices_Properties",
     "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
     "Win32_Security",
     "Win32_Globalization",
     "Win32_Graphics_Direct2D",
@@ -59,11 +68,14 @@ features = [
     "Win32_Media_Audio",
     "Win32_Media_Audio_Endpoints",
     "Win32_System_Com",
+    "Win32_System_Console",
     "Win32_System_Com_StructuredStorage",
     "Win32_System_DataExchange",
+    "Win32_System_Ioctl",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",
     "Win32_System_Ole",
+    "Win32_System_Performance",
     "Win32_System_Power",
     "Win32_System_ProcessStatus",
     "Win32_System_Registry",
@@ -75,7 +87,12 @@ features = [
     "Win32_System_IO",
     "Win32_System_Threading",
     "Win32_System_Variant",
+    "Win32_System_WinRT",
+    "Win32_System_WinRT_Direct3D11",
+    "Win32_System_WinRT_Graphics",
+    "Win32_System_WinRT_Graphics_Capture",
     "Win32_System_Wmi",
+    "Win32_UI_Controls",
     "Win32_UI_HiDpi",
     "Win32_UI_Input",
     "Win32_UI_Input_Ime",
@@ -87,6 +104,10 @@ features = [
     "Win32_UI_WindowsAndMessaging",
     "implement",
 ]
+
+# Solo para los tests: los idiomas de pega (D202).
+[dev-dependencies]
+notchi-core = { path = "../core", features = ["pseudo"] }
 
 [build-dependencies]
 embed-resource = "2.5"

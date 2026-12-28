@@ -76,17 +76,7 @@ pub fn colors(dark: bool) -> &'static SettingsColors {
 /// La razón de contraste WCAG entre `fg` (con su alfa, sobre `bg`) y `bg`.
 pub fn contrast(fg: Color, bg: Color) -> f32 {
     let mix = |f: f32, b: f32| f * fg.a + b * (1.0 - fg.a);
-    let lin = |c: f32| {
-        if c <= 0.04045 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    let lum = |r: f32, g: f32, b: f32| 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-    let lf = lum(mix(fg.r, bg.r), mix(fg.g, bg.g), mix(fg.b, bg.b));
-    let lb = lum(bg.r, bg.g, bg.b);
-    (lf.max(lb) + 0.05) / (lf.min(lb) + 0.05)
+    crate::glass::contrast([mix(fg.r, bg.r), mix(fg.g, bg.g), mix(fg.b, bg.b)], [bg.r, bg.g, bg.b])
 }
 
 #[cfg(test)]

@@ -2,7 +2,8 @@
 //! Líquido elegido, debajo de los estilos. Cada cristal tiene los suyos; los
 //! deslizadores mueven el notch en directo mientras se arrastran.
 
-use super::{switch_row, Panel, SEGMENTED_W, SLIDER_W};
+use super::kit::Line;
+use super::{Panel, SEGMENTED_W, SLIDER_W};
 use crate::settings_window::controls::{link_button, row, segmented, slider_live, Ctl};
 use crate::ui::{wid, Ui};
 use notchi_core::glass_prefs::{
@@ -24,43 +25,43 @@ struct Knob {
 const KNOBS: [Knob; 7] = [
     Knob {
         key: "set.glass.blur",
-        title: Text::new("Desenfoque", "Blur"),
+        title: Text::new("Blur"),
         range: BLUR,
         field: |p| &mut p.blur,
     },
     Knob {
         key: "set.glass.see_through",
-        title: Text::new("Transparencia", "Transparency"),
+        title: Text::new("Transparency"),
         range: SEE_THROUGH,
         field: |p| &mut p.see_through,
     },
     Knob {
         key: "set.glass.lens",
-        title: Text::new("Lupa del borde", "Edge lens"),
+        title: Text::new("Edge lens"),
         range: LENS,
         field: |p| &mut p.lens,
     },
     Knob {
         key: "set.glass.rim",
-        title: Text::new("Brillo del borde", "Edge highlight"),
+        title: Text::new("Edge highlight"),
         range: RIM,
         field: |p| &mut p.rim,
     },
     Knob {
         key: "set.glass.dispersion",
-        title: Text::new("Arcoíris del borde", "Edge rainbow"),
+        title: Text::new("Edge rainbow"),
         range: DISPERSION,
         field: |p| &mut p.dispersion,
     },
     Knob {
         key: "set.glass.saturation",
-        title: Text::new("Color", "Color"),
+        title: Text::new("Color"),
         range: SATURATION,
         field: |p| &mut p.saturation,
     },
     Knob {
         key: "set.glass.shadow",
-        title: Text::new("Sombra", "Shadow"),
+        title: Text::new("Shadow"),
         range: SHADOW,
         field: |p| &mut p.shadow,
     },
@@ -84,22 +85,22 @@ pub(super) fn draw(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings) 
         ui,
         ctl,
         if style == Style::Frost {
-            t!("Cristal esmerilado", "Frosted glass")
+            t!("Frosted glass")
         } else {
-            t!("Cristal líquido", "Liquid glass")
+            t!("Liquid glass")
         },
     );
     let mut kinds = vec![RowKind::Plain];
     kinds.extend([RowKind::TwoLine; KNOBS.len()]);
     let rows = p.card(ui, ctl, &kinds);
-    let slot = row(ui, rows[0], None, t!("Modo", "Mode"), None, SEGMENTED_W, ctl.c());
+    let slot = row(ui, rows[0], None, t!("Mode"), None, SEGMENTED_W, ctl.c());
     let at = MODES.iter().position(|m| *m == prefs.mode).unwrap_or(0);
     if let Some(i) = segmented(
         ui,
         ctl,
         wid("set.glass.mode"),
         slot,
-        &[t!("Automático", "Automatic"), t!("Oscuro", "Dark"), t!("Claro", "Light")],
+        &[t!("Automatic"), t!("Dark"), t!("Light")],
         at,
     ) {
         prefs.mode = MODES[i];
@@ -120,64 +121,38 @@ pub(super) fn draw(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings) 
         }
     }
 
-    p.header(ui, ctl, t!("Rendimiento del cristal", "Glass performance"));
+    p.header(ui, ctl, t!("Glass performance"));
     let rows = p.card(ui, ctl, &[RowKind::Plain, RowKind::Plain, RowKind::TwoLine]);
-    let slot = row(ui, rows[0], None, t!("Fluidez", "Smoothness"), None, SEGMENTED_W, ctl.c());
+    let slot = row(ui, rows[0], None, t!("Smoothness"), None, SEGMENTED_W, ctl.c());
     let at = FLUENCIES.iter().position(|f| *f == prefs.fluency).unwrap_or(1);
     if let Some(i) = segmented(
         ui,
         ctl,
         wid("set.glass.fluency"),
         slot,
-        &[t!("Ahorro", "Saver"), "Normal", t!("Alta", "High"), t!("Máxima", "Maximum")],
+        &[t!("Saver"), "Normal", t!("High"), t!("Maximum")],
         at,
     ) {
         prefs.fluency = FLUENCIES[i];
     }
-    let slot = row(
-        ui,
-        rows[1],
-        None,
-        t!("Calidad del desenfoque", "Blur quality"),
-        None,
-        SEGMENTED_W,
-        ctl.c(),
-    );
+    let slot = row(ui, rows[1], None, t!("Blur quality"), None, SEGMENTED_W, ctl.c());
     let at = QUALITIES.iter().position(|q| *q == prefs.blur_quality).unwrap_or(1);
     if let Some(i) = segmented(
         ui,
         ctl,
         wid("set.glass.quality"),
         slot,
-        &[t!("Rápida", "Fast"), t!("Equilibrada", "Balanced"), t!("Máxima", "Best")],
+        &[t!("Fast", ctx = "blur quality"), t!("Balanced"), t!("Best")],
         at,
     ) {
         prefs.blur_quality = QUALITIES[i];
     }
-    switch_row(
-        ui,
-        ctl,
-        rows[2],
-        "set.glass.freeze",
-        None,
-        t!("Congelar en reposo", "Freeze when idle"),
-        Some(t!(
-            "Con la mascota dormida, el cristal se queda quieto y gasta casi nada",
-            "While the mascot sleeps, the glass stays still and uses almost nothing"
-        )),
-        &mut prefs.freeze_in_rest,
-    );
+    let sub = Some(t!("While the mascot sleeps, the glass stays still and uses almost nothing"));
+    let mut line = Line::new(rows[2], wid("set.glass.freeze"), t!("Freeze when idle"), sub, ctl.c());
+    prefs.freeze_in_rest = line.switch(ui, ctl, prefs.freeze_in_rest).unwrap_or(prefs.freeze_in_rest);
     let rows = p.card(ui, ctl, &[RowKind::Plain]);
-    let slot = row(
-        ui,
-        rows[0],
-        None,
-        t!("Valores predeterminados", "Default values"),
-        None,
-        SLIDER_W,
-        ctl.c(),
-    );
-    if link_button(ui, ctl, wid("set.glass.reset"), slot, t!("Restablecer", "Reset")) {
+    let slot = row(ui, rows[0], None, t!("Default values"), None, SLIDER_W, ctl.c());
+    if link_button(ui, ctl, wid("set.glass.reset"), slot, t!("Reset")) {
         prefs = serie;
     }
 

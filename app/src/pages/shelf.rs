@@ -5,26 +5,23 @@
 use crate::commands::{Command, ShelfCmd};
 use crate::gfx::{Canvas, Image, TextStyle};
 use crate::icons::Icon;
-use crate::state::AppState;
+use crate::pages::kit;
+use crate::state::{AppState, View};
 use crate::ui::{wid, wid_n, CursorKind, PillStyle, Ui};
 use notchi_core::geom::{palette, Color, Rect};
 use notchi_core::i18n::Text;
-use notchi_core::shelf::{drop_label, fmt_size, path_name, DropVerdict, ItemKind, PathInfo, Selection, ShelfItem};
+use notchi_core::shelf::{card_name, count_line, drop_label, file_line, path_name, DropVerdict, ItemKind, PathInfo, Selection, ShelfItem};
 use notchi_core::shelf_layout::{card_rect, close_rect, max_scroll, scroll_by, thumb_rect, visible_range, STRIP, TOP_ROW, VISIBLE};
+use notchi_core::shown_as::{ShownAs, Thing};
 
 // Textos de la interfaz.
-const ONE_ITEM: Text = Text::new("1 elemento", "1 item");
-const ITEMS: Text = Text::new("elementos", "items");
-const SELECT: Text = Text::new("Elegir", "Select");
-const CLEAR: Text = Text::new("Quitar todo", "Remove all");
-const SURE: Text = Text::new("¿Seguro?", "Sure?");
-const SELECTED: Text = Text::new("elegidos", "selected");
-const SELECTED_ONE: Text = Text::new("elegido", "selected");
-const REMOVE: Text = Text::new("Quitar", "Remove");
-const DONE: Text = Text::new("Hecho", "Done");
-const FOLDER: Text = Text::new("Carpeta", "Folder");
-const MISSING: Text = Text::new("No está", "Missing");
-const EMPTY: Text = Text::new("Suelte aquí archivos o carpetas", "Drop files or folders here");
+const SELECT: Text = Text::new("Select");
+const CLEAR: [Text; 2] = [Text::new("Remove all"), Text::new("Sure?")];
+const REMOVE: Text = Text::new("Remove");
+const DONE: Text = Text::new("Done");
+const FOLDER: Text = Text::new("Folder");
+const MISSING: Text = Text::new("Missing");
+const EMPTY: Text = Text::new("Drop files or folders here");
 
 /// Lo que hay que mover el puntero con una tarjeta pulsada para empezar a
 /// sacarla (como al arrastrar una tarea en el planificador, D74).
@@ -33,20 +30,16 @@ const DRAG_START: f32 = 4.0;
 const CLEAR_S: f64 = 0.22;
 /// Cuánto suben las tarjetas al vaciar.
 const CLEAR_RISE: f32 = 10.0;
-/// Cuánto dura Clear armado ("Sure?") esperando el segundo clic (D82).
-const CLEAR_ARM_S: f64 = 3.0;
 /// Opacidad de una tarjeta cuyo archivo ya no está.
 const MISSING_ALPHA: f32 = 0.38;
 
 const ROW_SIZE: f32 = 11.5;
 const NAME_SIZE: f32 = 10.0;
 const META_SIZE: f32 = 9.0;
-const PILL_H: f32 = 20.0;
 const PILL_GAP: f32 = 6.0;
 const THUMB_RADIUS: f32 = 8.0;
 const ICON_SIZE: f32 = 20.0;
 const CLOSE_ICON: f32 = 8.0;
-const EMPTY_ICON: f32 = 18.0;
 
 /// La zona de soltar, relativa al cuerpo (D83).
 const DROP_ZONE: Rect = Rect::new(30.0, 34.0, 360.0, 90.0);
@@ -87,19 +80,48 @@ fn card_face(c: &mut Canvas, card: Rect, name: &str, meta: &str, folder: bool, t
         }
     }
     let name_r = Rect::new(card.x + 2.0, t.bottom() + 3.0, card.w - 4.0, 13.0);
-    c.text(name, name_r, &TextStyle::new(NAME_SIZE).color(palette::TEXT).center());
+    c.text(name, name_r, &TextStyle::new(NAME_SIZE).color(palette::TEXT).center().user());
     let meta_r = Rect::new(card.x + 2.0, name_r.bottom(), card.w - 4.0, 12.0);
-    c.text(meta, meta_r, &TextStyle::new(META_SIZE).color(palette::TEXT_FAINT).center());
+    let st = TextStyle::new(META_SIZE).color(palette::TEXT_FAINT).center();
+    // Tipo y tamaño ("DOCX · 45 KB") que no caben: sin el punto y, si tampoco,
+    // solo el tamaño.
+    let tight = meta.replace(" · ", " ");
+    let short = [meta, &tight, meta.rsplit(" · ").next().unwrap_or(meta)];
+    let meta = short.into_iter().find(|t| c.fits(t, &st, meta_r.w)).unwrap_or(short[2]);
+    c.text(meta, meta_r, &st);
 }
 
-/// Lo que dice la línea de debajo de una tarjeta.
-fn meta(item: &ShelfItem, info: Option<&PathInfo>) -> String {
-    match (item.kind, info) {
+/// El nombre de una tarjeta y lo que dice su línea de debajo. Que falta se dice
+/// siempre.
+fn labels(item: &ShelfItem, info: Option<&PathInfo>, how: &ShownAs) -> (String, String) {
+    let name = path_name(&item.path);
+    let line = how.get(Thing::ShelfLine);
+    let folder = item.kind == ItemKind::Folder || matches!(info, Some(PathInfo::Folder));
+    let shown = if folder {
+        &name
+    } else {
+        card_name(&name, how.get(Thing::ShelfName))
+    };
+    let shown = shown.to_string();
+    let meta = match (item.kind, info) {
         (_, Some(PathInfo::Missing)) => MISSING.to_string(),
-        (ItemKind::Folder, _) | (_, Some(PathInfo::Folder)) => FOLDER.to_string(),
-        (_, Some(PathInfo::File(n))) => fmt_size(*n),
-        (ItemKind::File, None) => String::new(),
-    }
+        _ if folder => {
+            if line == 3 {
+                String::new()
+            } else {
+                FOLDER.to_string()
+            }
+        }
+        (_, Some(PathInfo::File(n))) => file_line(&name, Some(*n), line),
+        _ => file_line(&name, None, line),
+    };
+    (shown, meta)
+}
+
+/// Lo que ocupan los archivos del Estante que se han podido mirar.
+fn total_size(st: &AppState) -> u64 {
+    let items = st.store.shelf.items.iter();
+    items.map(|i| if let Some(PathInfo::File(n)) = info(st, i) { *n } else { 0 }).sum()
 }
 
 fn info<'a>(st: &'a AppState, item: &ShelfItem) -> Option<&'a PathInfo> {
@@ -107,21 +129,20 @@ fn info<'a>(st: &'a AppState, item: &ShelfItem) -> Option<&'a PathInfo> {
 }
 
 /// Dibuja la página sobre `body` y atiende su entrada.
-pub fn draw(ui: &mut Ui, st: &mut AppState, body: Rect) {
+pub fn draw(ui: &mut Ui, st: &mut AppState, view: &View, body: Rect) {
     let at = |r: Rect| Rect::new(body.x + r.x, body.y + r.y, r.w, r.h);
-    let mut cmds = Vec::new();
     let now = ui.now;
 
     // Lo que ya no está en el Shelf sale de la selección.
     let order: Vec<u64> = st.store.shelf.items.iter().map(|i| i.id).collect();
     st.ui.shelf.selection.retain(&order);
-    if st.ui.shelf.clear_armed_until != 0.0 && now > st.ui.shelf.clear_armed_until {
-        st.ui.shelf.clear_armed_until = 0.0;
-    }
+    kit::disarm(&mut st.ui.shelf.clear_armed_until, now);
+    // Nadie pide un frame cuando vence: lo pinta el próximo movimiento.
+    ui.until(st.ui.shelf.clear_armed_until);
 
     // Un arrastre de archivos encima: solo la zona de soltar, con lo que
     // pasaría al soltar (D83).
-    if let Some(v) = st.drop_zone {
+    if let Some(v) = view.drop_zone {
         draw_drop_zone(ui, at(DROP_ZONE), v);
         return;
     }
@@ -138,7 +159,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, body: Rect) {
                 let info = info(st, item);
                 let folder = item.kind == ItemKind::Folder || matches!(info, Some(PathInfo::Folder));
                 let thumb = st.shelf_thumbs.get(&item.path).and_then(|t| t.clone());
-                let (name, meta) = (path_name(&item.path), meta(item, info));
+                let (name, meta) = labels(item, info, &st.settings.shown_as);
                 ui.c.with_alpha(1.0 - p, |c| card_face(c, card, &name, &meta, folder, thumb.as_ref()));
             }
             ui.c.unclip();
@@ -150,17 +171,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, body: Rect) {
     if n == 0 {
         st.ui.shelf.scroll = 0.0;
         st.ui.shelf.selection.exit();
-        let content = Rect::new(strip.x, at(TOP_ROW).y, strip.w, strip.bottom() - at(TOP_ROW).y);
-        let icon = Rect::new(
-            content.center().x - EMPTY_ICON / 2.0,
-            content.center().y - EMPTY_ICON,
-            EMPTY_ICON,
-            EMPTY_ICON,
-        );
-        ui.c.icon(Icon::Tray, icon, palette::TEXT_FAINT);
-        let text = Rect::new(content.x, icon.bottom() + 4.0, content.w, 16.0);
-        ui.c.text(&EMPTY, text, &TextStyle::new(ROW_SIZE).color(palette::TEXT_DIM).center());
-        return;
+        return kit::empty(ui, at(TOP_ROW), strip, Icon::Tray, &EMPTY);
     }
 
     // La rueda solo desplaza si no caben todas; si caben, cambia de página.
@@ -195,8 +206,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, body: Rect) {
             ui.c.fill_rrect(card.inset(1.0, -1.0), 8.0, Color::white(0.06));
         }
         let alpha = if missing { MISSING_ALPHA } else { 1.0 };
-        let name = path_name(&item.path);
-        let meta = meta(item, info);
+        let (name, meta) = labels(item, info, &st.settings.shown_as);
         let folder = item.kind == ItemKind::Folder || matches!(info, Some(PathInfo::Folder));
         // Miniaturas solo de los archivos a la vista que no faltan (D84).
         let thumb = if folder || missing {
@@ -220,7 +230,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, body: Rect) {
                 } else {
                     vec![id]
                 };
-                cmds.push(Command::Shelf(ShelfCmd::DragOut(ids)));
+                st.cmds.push(Command::Shelf(ShelfCmd::DragOut(ids)));
             }
         }
         if selected {
@@ -234,13 +244,13 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, body: Rect) {
                 sel.toggle(id);
             } else if !missing {
                 // Un clic abre con su programa; una que falta no hace nada.
-                cmds.push(Command::Shelf(ShelfCmd::Open(id)));
+                st.cmds.push(Command::Shelf(ShelfCmd::Open(id)));
             }
         }
     }
     ui.c.unclip();
     if !want.is_empty() {
-        cmds.push(Command::Shelf(ShelfCmd::WantThumbs(want)));
+        st.cmds.push(Command::Shelf(ShelfCmd::WantThumbs(want)));
     }
 
     // El ✕ de la tarjeta bajo el puntero, fuera del recorte: asoma por encima.
@@ -254,52 +264,37 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, body: Rect) {
             palette::TEXT,
         );
         if resp.clicked {
-            cmds.push(Command::Shelf(ShelfCmd::Remove(vec![id])));
+            st.cmds.push(Command::Shelf(ShelfCmd::Remove(vec![id])));
         }
     }
 
     // La fila de arriba.
     let row = at(TOP_ROW);
-    let pill_r = |ui: &mut Ui, right: f32, label: &str| {
-        let w = ui.pill_width(label, false, true);
-        Rect::new(right - w, row.center().y - PILL_H / 2.0, w, PILL_H)
-    };
     let sel_on = st.ui.shelf.selection.on;
     let mut left = row.right();
     if sel_on {
-        let done_r = pill_r(ui, left, &DONE);
+        let done_r = kit::row_pill(ui, row, left, &DONE);
         if ui.pill(wid("shelf.done"), done_r, &DONE, None, PillStyle::Primary(ACCENT)).clicked {
             st.ui.shelf.selection.exit();
         }
-        let remove_r = pill_r(ui, done_r.x - PILL_GAP, &REMOVE);
+        let remove_r = kit::row_pill(ui, row, done_r.x - PILL_GAP, &REMOVE);
         if ui.pill(wid("shelf.remove"), remove_r, &REMOVE, None, PillStyle::Utility).clicked {
             let ids = st.ui.shelf.selection.ids().to_vec();
             if !ids.is_empty() {
-                cmds.push(Command::Shelf(ShelfCmd::Remove(ids)));
+                st.cmds.push(Command::Shelf(ShelfCmd::Remove(ids)));
             }
             st.ui.shelf.selection.exit();
         }
         left = remove_r.x;
     } else {
-        let armed = st.ui.shelf.clear_armed_until > 0.0;
-        let clear_label = if armed { SURE } else { CLEAR };
-        let clear_r = pill_r(ui, left, &clear_label);
-        let style = if armed {
-            PillStyle::UtilityAccent(palette::RED)
-        } else {
-            PillStyle::Utility
-        };
-        if ui.pill(wid("shelf.clear"), clear_r, &clear_label, None, style).clicked {
-            if armed {
-                st.ui.shelf.clear_armed_until = 0.0;
-                // Se vacía ya; la página solo dibuja la despedida.
-                st.ui.shelf.clearing = Some((now, st.store.shelf.items.clone(), scroll));
-                cmds.push(Command::Shelf(ShelfCmd::Clear));
-            } else {
-                st.ui.shelf.clear_armed_until = now + CLEAR_ARM_S;
-            }
+        let until = &mut st.ui.shelf.clear_armed_until;
+        let (clear_r, clear) = kit::armed_pill(ui, wid("shelf.clear"), row, CLEAR, until);
+        if clear {
+            // Se vacía ya; la página solo dibuja la despedida.
+            st.ui.shelf.clearing = Some((now, st.store.shelf.items.clone(), scroll));
+            st.cmds.push(Command::Shelf(ShelfCmd::Clear));
         }
-        let select_r = pill_r(ui, clear_r.x - PILL_GAP, &SELECT);
+        let select_r = kit::row_pill(ui, row, clear_r.x - PILL_GAP, &SELECT);
         if ui.pill(wid("shelf.select"), select_r, &SELECT, None, PillStyle::Utility).clicked {
             st.ui.shelf.selection.on = true;
         }
@@ -309,17 +304,23 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, body: Rect) {
     let (label, color) = match hovered {
         Some(i) => {
             let item = &st.store.shelf.items[i];
-            let m = meta(item, info(st, item));
-            let name = path_name(&item.path);
+            // Entero, se vea como se vea en su tarjeta.
+            let (name, m) = labels(item, info(st, item), &ShownAs::default());
             (if m.is_empty() { name } else { format!("{name} · {m}") }, palette::TEXT)
         }
         None if sel_on => (selected_label(st.ui.shelf.selection.ids().len()), ACCENT),
-        None if n == 1 => (ONE_ITEM.to_string(), palette::TEXT_DIM),
-        None => (format!("{n} {ITEMS}"), palette::TEXT_DIM),
+        None => {
+            let how = st.settings.shown_as.get(Thing::ShelfCount);
+            let size = if how == 2 { total_size(st) } else { 0 };
+            let mut line = count_line(n, size, how);
+            // Con los botones de un idioma largo, el tamaño puede no caber.
+            if size > 0 && !ui.c.fits(&line, &TextStyle::new(ROW_SIZE), label_r.w) {
+                line = count_line(n, 0, how);
+            }
+            (line, palette::TEXT_DIM)
+        }
     };
     ui.c.text(&label, label_r, &TextStyle::new(ROW_SIZE).color(color));
-
-    st.cmds.extend(cmds);
 }
 
 /// La zona de soltar: violeta si cabe, naranja si no.
@@ -331,26 +332,15 @@ fn draw_drop_zone(ui: &mut Ui, zone: Rect, v: DropVerdict) {
     };
     ui.c.fill_rrect(zone, DROP_RADIUS, color.with_alpha(0.10));
     ui.c.stroke_rrect(zone, DROP_RADIUS, color.mul_alpha(0.8), 1.5);
-    let icon = Rect::new(
-        zone.center().x - EMPTY_ICON / 2.0,
-        zone.center().y - EMPTY_ICON,
-        EMPTY_ICON,
-        EMPTY_ICON,
-    );
-    ui.c.icon(Icon::Tray, icon, color);
+    let text = kit::empty_icon(ui, zone, Icon::Tray, color);
     if let Some(label) = drop_label(v) {
-        let text = Rect::new(zone.x, icon.bottom() + 4.0, zone.w, 16.0);
         ui.c.text(&label, text, &TextStyle::new(DROP_SIZE).color(color).center());
     }
 }
 
 /// Cuántas tarjetas hay elegidas: "1 elegido", "3 elegidos".
 fn selected_label(n: usize) -> String {
-    if n == 1 {
-        format!("1 {SELECTED_ONE}")
-    } else {
-        format!("{n} {SELECTED}")
-    }
+    notchi_core::tn!("{n} selected", "{n} selected", n)
 }
 
 #[cfg(test)]

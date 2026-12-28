@@ -1,0 +1,378 @@
+{
+  "settings_version": 32,
+  "autostart": true,
+  "autostart_asked": false,
+  "mascot": true,
+  "minimal": false,
+  "scale": 1.0,
+  "hide_fullscreen": true,
+  "hide_in_capture": false,
+  "follow_rusty_skin": false,
+  "rusty": {
+    "material": true,
+    "accent": true,
+    "font": true,
+    "text_size": true
+  },
+  "displays": {
+    "show": "main",
+    "chosen": [],
+    "alerts": "cursor",
+    "alerts_on": null
+  },
+  "desktops": {
+    "titles": true,
+    "show": "all",
+    "chosen": []
+  },
+  "resources": {
+    "view": "mixed",
+    "show": [
+      "cpu",
+      "memory",
+      "gpu",
+      "network"
+    ],
+    "every_s": 1,
+    "closed_every_s": 5,
+    "keep_measuring": false,
+    "net_bits": false,
+    "warn": true,
+    "warn_load": 90,
+    "warn_memory": 85,
+    "warn_space": 90,
+    "gpu": "",
+    "disk": "",
+    "net": ""
+  },
+  "pomodoro": {
+    "focus_min": 25,
+    "short_min": 5,
+    "long_min": 15,
+    "auto_breaks": true,
+    "open_on_end": true,
+    "long_every": 4,
+    "auto_focus": false,
+    "start_on_launch": false,
+    "focus_name": "",
+    "short_name": "",
+    "long_name": "",
+    "by_phase": false,
+    "phases": [],
+    "rounds": 0
+  },
+  "water": {
+    "goal_ml": 1500,
+    "sip_ml": 250,
+    "reminders": true,
+    "every_min": 60,
+    "from_hour": 9,
+    "to_hour": 18,
+    "sip2_ml": 0,
+    "sip3_ml": 0,
+    "days": 0,
+    "text": ""
+  },
+  "lyrics_mode": false,
+  "scroll_titles": false,
+  "song_opens_app": true,
+  "song_opens_tab": true,
+  "players": [],
+  "language": "en",
+  "language_chosen": false,
+  "pages": {
+    "music": true,
+    "pomodoro": true,
+    "water": true,
+    "shelf": true,
+    "todo": true,
+    "devices": false,
+    "clipboard": true,
+    "desktops": false,
+    "resources": false,
+    "order": [
+      "music",
+      "pomodoro",
+      "water",
+      "shelf",
+      "todo",
+      "devices",
+      "clipboard",
+      "desktops",
+      "resources"
+    ]
+  },
+  "notices": {
+    "charger": true,
+    "headphones": true,
+    "network": true
+  },
+  "huds": {
+    "volume": true,
+    "brightness": true,
+    "caps_lock": true,
+    "language": true
+  },
+  "alerts": {
+    "paused": false,
+    "quiet": false,
+    "quiet_from": 22,
+    "quiet_to": 8,
+    "follow_windows": true,
+    "during_focus": false,
+    "song": false,
+    "pc_battery": false,
+    "sound": "reminder",
+    "length": "Normal",
+    "length_pct": 100,
+    "each": {
+      "charger": {
+        "sound": "off",
+        "ms": 0
+      },
+      "headphones": {
+        "sound": "off",
+        "ms": 0
+      },
+      "network": {
+        "sound": "off",
+        "ms": 0
+      },
+      "pc_battery": {
+        "sound": "off",
+        "ms": 0
+      },
+      "song": {
+        "ms": 0
+      },
+      "volume": {
+        "ms": 0
+      },
+      "brightness": {
+        "ms": 0
+      },
+      "caps_lock": {
+        "ms": 0
+      },
+      "language": {
+        "ms": 0
+      },
+      "pomodoro": {
+        "sound": "general",
+        "ms": 0
+      },
+      "water": {
+        "sound": "general",
+        "ms": 0
+      },
+      "task": {
+        "sound": "general",
+        "ms": 0
+      },
+      "low_battery": {
+        "sound": "off",
+        "ms": 0
+      }
+    }
+  },
+  "hover": "Normal",
+  "open_close": {
+    "open_ms": 120,
+    "close": "Normal",
+    "close_ms": 350,
+    "page": "last"
+  },
+  "lift_on_hover": true,
+  "actions": {
+    "right_click": "minimal.toggle",
+    "middle_click": "nothing",
+    "double_click": "nothing",
+    "wheel": "nothing"
+  },
+  "mascot_after_s": 90,
+  "lyrics_online": true,
+  "closed": {
+    "left": "battery",
+    "center": "time",
+    "right": "equalizer",
+    "width": "auto",
+    "cover": true,
+    "while_pomodoro": {
+      "piece": "nothing",
+      "slot": "center"
+    },
+    "while_music": {
+      "piece": "nothing",
+      "slot": "center"
+    },
+    "while_video": {
+      "piece": "video_thumb",
+      "slot": "left"
+    },
+    "formats": {}
+  },
+  "time_format": "System",
+  "date_format": "Full",
+  "first_weekday": "System",
+  "workdays": 0,
+  "units": "System",
+  "formats": {
+    "region": "",
+    "time_pattern": "",
+    "date_pattern": "",
+    "hour_zero": "System",
+    "am_pm": "System",
+    "date_order": "System",
+    "date_separator": "System",
+    "date_month": "System",
+    "date_year": "System",
+    "calendar": "System",
+    "second_calendar": "System",
+    "week_number": "None",
+    "decimal": "System",
+    "thousands": "System",
+    "grouping": "System",
+    "digits": "System",
+    "percent": "System",
+    "file_size": "System",
+    "durations": "Words"
+  },
+  "todo": {
+    "alerts": true,
+    "snooze_min": 10,
+    "show": "TodayOverdue",
+    "order": "Time",
+    "default_list": 0,
+    "lead": "AtTime",
+    "lead_min": 20
+  },
+  "style": "Classic",
+  "frost_glass": {
+    "mode": "Dark",
+    "blur": 1.0,
+    "see_through": 0.53999996,
+    "lens": 0.0,
+    "rim": 1.0,
+    "dispersion": 0.0,
+    "saturation": 1.12,
+    "shadow": 1.0,
+    "fluency": "Normal",
+    "blur_quality": "Balanced",
+    "freeze_in_rest": true
+  },
+  "liquid_glass": {
+    "mode": "Auto",
+    "blur": 1.0,
+    "see_through": 0.8,
+    "lens": 1.0,
+    "rim": 1.0,
+    "dispersion": 0.025,
+    "saturation": 1.6,
+    "shadow": 1.0,
+    "fluency": "Normal",
+    "blur_quality": "Balanced",
+    "freeze_in_rest": true
+  },
+  "skin": {
+    "name": "",
+    "ground": "",
+    "ground_alpha": null,
+    "ink": "",
+    "dim": 1.0,
+    "border": "",
+    "border_alpha": null,
+    "border_w": 1.0,
+    "accent": "",
+    "focus": "",
+    "rest": "",
+    "water": "",
+    "corners": 1.0,
+    "shoulders": 22.0
+  },
+  "devices": {
+    "enabled": false,
+    "in_bar": true,
+    "low_alert": true,
+    "low_threshold": 15,
+    "hidden": []
+  },
+  "keep_clipboard": false,
+  "pomodoro_presets": [],
+  "counters": [],
+  "shelf_click": "Open",
+  "mascot_character": "Normal",
+  "reduce_motion": "Off",
+  "battery_saver": {
+    "glass": false,
+    "equalizer": false,
+    "mascot": false,
+    "devices": false,
+    "resources": true
+  },
+  "welcome_done": false,
+  "look_offered": 0,
+  "news_seen": "",
+  "news_on_update": true,
+  "rules": true,
+  "rules_ok": [],
+  "limits": {
+    "shelf": 100,
+    "clips": 50,
+    "pinned": 20,
+    "clip_chars": 16000,
+    "lists": 200,
+    "tasks": 10000,
+    "title": 200,
+    "note": 300,
+    "phase_name": 24
+  },
+  "shown_as": {
+    "hud_level": "bar_number",
+    "hud_mute": "text",
+    "hud_caps": "phrase",
+    "hud_language": "both",
+    "song_line": "artist_album",
+    "video_line": "channel_app",
+    "song_time": "left",
+    "task_due": "day",
+    "last_seen": "ago",
+    "clip_age": "ago",
+    "charger_notice": "percent",
+    "pc_battery_notice": "percent",
+    "device_notice": "full",
+    "headphones_notice": "full",
+    "network_notice": "name",
+    "song_notice": "both",
+    "counter_notice": "total",
+    "task_notice": "time",
+    "header_date": "short",
+    "header_battery": "ring",
+    "header_devices": "rings",
+    "skip": "10",
+    "page_volume": "bar",
+    "pomodoro_label": "of",
+    "pomodoro_count": "clock",
+    "timer_count": "clock",
+    "water_amount": "liters",
+    "goal_line": "full",
+    "shelf_count": "items",
+    "shelf_line": "size",
+    "shelf_name": "full",
+    "todo_count": "done",
+    "task_priority": "signs",
+    "task_tags": "hash",
+    "day_title": "weekday",
+    "month_title": "year",
+    "editor_date": "relative",
+    "task_lead": "before",
+    "device_battery": "both",
+    "clip_count": "copied",
+    "desktop_name": "name",
+    "desktop_count": "count",
+    "resource_name": "full",
+    "memory_row": "part",
+    "space_row": "free",
+    "network_row": "both",
+    "resource_detail": "shown"
+  }
+}

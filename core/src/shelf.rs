@@ -5,11 +5,11 @@
 //! nombres, tamaños, la selección y qué sale al arrastrar fuera.
 
 use crate::datetime::LocalDateTime;
+use crate::limits::{Limit, Limits};
 use crate::todo::{lenient, lenient_list};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 
-/// Cuántas cosas caben en el Shelf (spec 6.2).
-pub const MAX_ITEMS: usize = 100;
 /// Cuándo se vuelve a mirar si un archivo sacado sigue en su ruta, en
 /// segundos desde el final del arrastre (spec 6.3).
 pub const RECHECK_S: [f64; 4] = [1.0, 5.0, 20.0, 60.0];
@@ -33,13 +33,6 @@ pub struct ShelfItem {
     pub added: LocalDateTime,
 }
 
-impl ShelfItem {
-    /// La misma ruta, sin distinguir mayúsculas.
-    fn is(&self, key: &str) -> bool {
-        self.path.to_lowercase() == key
-    }
-}
-
 /// Lo guardado en `data.json` (`store.shelf`). La más nueva va primero.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -47,6 +40,9 @@ pub struct Shelf {
     #[serde(deserialize_with = "lenient_list")]
     pub items: Vec<ShelfItem>,
     pub next_id: u64,
+    /// Cuántas cosas caben: lo pone la app desde los ajustes (D187).
+    #[serde(skip)]
+    pub limits: Limits,
 }
 
 impl Default for Shelf {
@@ -54,6 +50,7 @@ impl Default for Shelf {
         Self {
             items: Vec::new(),
             next_id: 1,
+            limits: Limits::default(),
         }
     }
 }
@@ -82,7 +79,7 @@ pub enum PathInfo {
 /// Las rutas que entran, sin espacios en los extremos, sin vacías y sin
 /// repetidas dentro del propio arrastre (sin distinguir mayúsculas).
 fn clean(paths: &[String]) -> Vec<&str> {
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::new();
     paths
         .iter()
         .map(|p| p.trim())
@@ -95,9 +92,10 @@ impl Shelf {
         self.items.iter().find(|i| i.id == id)
     }
 
-    fn position(&self, path: &str) -> Option<usize> {
-        let key = path.to_lowercase();
-        self.items.iter().position(|i| i.is(&key))
+    /// Las rutas que ya están, en su orden y en minúsculas: se pasan una vez
+    /// y no con cada comparación (D187).
+    fn keys(&self) -> Vec<String> {
+        self.items.iter().map(|i| i.path.to_lowercase()).collect()
     }
 
     /// Qué pasa si se sueltan `paths`. Solo cuentan las rutas nuevas: las
@@ -108,8 +106,9 @@ impl Shelf {
         if paths.is_empty() {
             return DropVerdict::Nothing;
         }
-        let new = paths.iter().filter(|p| self.position(p).is_none()).count();
-        let room = MAX_ITEMS.saturating_sub(self.items.len());
+        let keys = self.keys();
+        let new = paths.iter().filter(|p| !keys.contains(&p.to_lowercase())).count();
+        let room = self.limits.get(Limit::Shelf).saturating_sub(self.items.len());
         if new <= room {
             DropVerdict::Keep(paths.len())
         } else if room > 0 {
@@ -126,10 +125,13 @@ impl Shelf {
         if !matches!(self.verdict(paths), DropVerdict::Keep(_)) {
             return 0;
         }
+        let mut keys = self.keys();
         let mut front = Vec::new();
         let mut new = 0;
         for p in clean(paths) {
-            if let Some(pos) = self.position(p) {
+            let key = p.to_lowercase();
+            if let Some(pos) = keys.iter().position(|k| *k == key) {
+                keys.remove(pos);
                 front.push(self.items.remove(pos));
                 continue;
             }
@@ -189,21 +191,25 @@ impl Shelf {
 
     /// Repara lo que un `data.json` viejo o editado a mano pueda traer: quita
     /// los elementos sin ruta (también los textos de un borrador anterior) y
-    /// los repetidos (gana el primero, el más nuevo), se queda con 100 y
+    /// los repetidos (gana el primero, el más nuevo), se queda con los del
+    /// máximo de seguridad (no con el límite elegido: bajarlo no quita nada) y
     /// renumera los ids repetidos o a 0 (D81).
     pub fn sanitize(&mut self) {
         let mut kept: Vec<ShelfItem> = Vec::new();
+        let mut paths = HashSet::new();
         for mut item in std::mem::take(&mut self.items) {
             let path = item.path.trim();
-            if path.is_empty() || kept.iter().any(|k| k.is(&path.to_lowercase())) {
+            if path.is_empty() || !paths.insert(path.to_lowercase()) {
                 continue;
             }
             item.path = path.to_string();
             kept.push(item);
+            if kept.len() == Limit::Shelf.ceiling() {
+                break;
+            }
         }
-        kept.truncate(MAX_ITEMS);
         let mut next = kept.iter().map(|i| i.id).max().unwrap_or(0) + 1;
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = HashSet::new();
         for i in &mut kept {
             if i.id == 0 || !seen.insert(i.id) {
                 i.id = next;
@@ -219,11 +225,11 @@ impl Shelf {
 /// Lo que dice la zona de soltar.
 pub fn drop_label(v: DropVerdict) -> Option<String> {
     Some(match v {
-        DropVerdict::Keep(1) => crate::t!("Suelte para guardar 1 elemento", "Drop to keep 1 item").to_string(),
-        DropVerdict::Keep(n) => crate::tf!("Suelte para guardar {n} elementos", "Drop to keep {n} items"),
-        DropVerdict::Room(1) => crate::t!("Cabe 1 más", "Only 1 more fits").to_string(),
-        DropVerdict::Room(k) => crate::tf!("Caben {k} más", "Only {k} more fit"),
-        DropVerdict::Full => crate::t!("El estante está lleno", "The shelf is full").to_string(),
+        DropVerdict::Keep(1) => crate::t!("Drop to keep 1 item").to_string(),
+        DropVerdict::Keep(n) => crate::tf!("Drop to keep {n} items", n),
+        DropVerdict::Room(1) => crate::t!("Only 1 more fits").to_string(),
+        DropVerdict::Room(k) => crate::tf!("Only {k} more fit", k),
+        DropVerdict::Full => crate::t!("The shelf is full").to_string(),
         DropVerdict::Nothing => return None,
     })
 }
@@ -243,24 +249,39 @@ pub fn path_name(path: &str) -> String {
 
 /// Tamaño de archivo como lo enseña la tarjeta: "512 B", "180 KB" (hacia
 /// arriba), "3,2 MB", "120 MB", "1,4 GB" (coma decimal en español, punto en
-/// inglés; D111, D147).
+/// inglés; D111, D147). De 1024 en 1024, como el Explorador, o como diga
+/// "Tamaño de archivos" (D195).
 pub fn fmt_size(bytes: u64) -> String {
-    const KB: u64 = 1024;
-    const MB: u64 = KB * 1024;
-    const GB: u64 = MB * 1024;
-    let scaled = |n: u64, unit: u64, name: &str| {
-        let v = n as f64 / unit as f64;
-        if v < 9.95 {
-            format!("{} {name}", crate::i18n::decimal(v, 1))
-        } else {
-            format!("{} {name}", v.round() as u64)
-        }
+    use crate::locale::FileSize;
+    let f = crate::locale::current();
+    let k: u64 = if f.file_size == FileSize::Decimal { 1000 } else { 1024 };
+    let (step, unit) = match bytes {
+        b if b < k => (0, 1),
+        b if b < k * k => (1, k),
+        b if b < k * k * k => (2, k * k),
+        _ => (3, k * k * k),
     };
-    match bytes {
-        b if b < KB => format!("{b} B"),
-        b if b < MB => format!("{} KB", b.div_ceil(KB)),
-        b if b < GB => scaled(b, MB, "MB"),
-        b => scaled(b, GB, "GB"),
+    let v = bytes as f64 / unit as f64;
+    let n = match step {
+        0 | 1 => f.int(bytes.div_ceil(unit)),
+        _ if v < 9.95 => f.decimal(v, 1),
+        _ => f.int(v.round() as u64),
+    };
+    in_unit(n, step, f.file_size == FileSize::Binary)
+}
+
+/// `n` con su unidad: el escalón `step` (bytes, KB, MB o GB) de 1000 o 1024, o
+/// los de 1024 escritos KiB, MiB y GiB (`binary`). Las unidades, del catálogo
+/// (D173): cada idioma las escribe a su modo.
+pub fn in_unit(n: String, step: usize, binary: bool) -> String {
+    match (step, binary) {
+        (0, _) => crate::tf!("{n} B", n),
+        (1, false) => crate::tf!("{n} KB", n),
+        (2, false) => crate::tf!("{n} MB", n),
+        (_, false) => crate::tf!("{n} GB", n),
+        (1, true) => crate::tf!("{n} KiB", n),
+        (2, true) => crate::tf!("{n} MiB", n),
+        (_, true) => crate::tf!("{n} GiB", n),
     }
 }
 
@@ -330,9 +351,69 @@ impl Selection {
     }
 }
 
+/// Cuánto hay (`Thing::ShelfCount`): "3 elementos", "3" o "3 · 12 MB", con lo
+/// que ocupan los archivos que se han podido mirar.
+pub fn count_line(n: usize, bytes: u64, how: usize) -> String {
+    let int = crate::locale::current().int(n as u64);
+    match how {
+        1 => int,
+        2 if bytes > 0 => format!("{int} · {}", fmt_size(bytes)),
+        2 => int,
+        _ => crate::tn!("{n} item", "{n} items", n),
+    }
+}
+
+/// El nombre sin su extensión y ella ("Notchi", "pdf"); vacía, no tiene.
+fn split_name(name: &str) -> (&str, &str) {
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() && !ext.is_empty() && ext.len() <= 10 && !ext.contains(' ') => (stem, ext),
+        _ => (name, ""),
+    }
+}
+
+/// El nombre de un archivo en su tarjeta (`Thing::ShelfName`), con extensión o
+/// sin ella.
+pub fn card_name(name: &str, how: usize) -> &str {
+    if how == 1 {
+        split_name(name).0
+    } else {
+        name
+    }
+}
+
+/// Lo que dice debajo (`Thing::ShelfLine`): su tamaño, su tipo, los dos o nada.
+/// Uno sin extensión dice su tamaño.
+pub fn file_line(name: &str, size: Option<u64>, how: usize) -> String {
+    let size = size.map(fmt_size).unwrap_or_default();
+    let kind = split_name(name).1.to_uppercase();
+    match how {
+        3 => String::new(),
+        1 if !kind.is_empty() => kind,
+        2 => crate::nowplaying::video_line(&kind, &size),
+        _ => size,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_card_goes_as_chosen() {
+        let line = |name, size| [0, 1, 2, 3].map(|how| file_line(name, size, how));
+        assert_eq!(line("a.pdf", Some(1_258_291)), ["1,2 MB", "PDF", "PDF · 1,2 MB", ""]);
+        assert_eq!(line("a.pdf", None), ["", "PDF", "PDF", ""], "sin mirar todavía");
+        assert_eq!(line("LEEME", Some(1_258_291)), ["1,2 MB", "1,2 MB", "1,2 MB", ""]);
+        for (name, stem) in [
+            ("a.b.zip", "a.b"),
+            (".gitignore", ".gitignore"),
+            ("Vol. 2 final", "Vol. 2 final"),
+            ("a.", "a."),
+        ] {
+            assert_eq!((card_name(name, 0), card_name(name, 1)), (name, stem));
+        }
+        assert_eq!([0, 1, 2].map(|how| count_line(1, 0, how)), ["1 elemento", "1", "1"]);
+    }
 
     fn at() -> LocalDateTime {
         LocalDateTime {
@@ -522,17 +603,41 @@ mod tests {
 
     #[test]
     fn sanitize_caps_the_shelf() {
-        let mut s = shelf_with(100);
+        let max = Limit::Shelf.ceiling();
+        let mut s = Shelf::default();
+        s.limits.set(Limit::Shelf, max as u32);
+        s.add(&(0..max).map(|i| format!("C:\\f{i}")).collect::<Vec<_>>(), at());
+        assert_eq!(s.items.len(), max);
         for i in 0..5 {
             s.items.push(ShelfItem {
-                id: 1000 + i,
+                id: 5000 + i,
                 kind: ItemKind::File,
                 path: format!("C:\\extra{i}"),
                 added: at(),
             });
         }
         s.sanitize();
-        assert_eq!(s.items.len(), MAX_ITEMS);
+        assert_eq!(s.items.len(), max);
+    }
+
+    #[test]
+    fn the_shelf_holds_what_the_user_chose() {
+        let mut s = shelf_with(100);
+        let one = paths(&["C:\\new"]);
+        assert_eq!(s.verdict(&one), DropVerdict::Full);
+        s.limits.set(Limit::Shelf, 125);
+        assert_eq!(s.verdict(&one), DropVerdict::Keep(1));
+        assert_eq!(s.add(&one, at()), 1);
+        // Bajarlo no quita nada, ni ahora ni al volver a leer el archivo.
+        s.limits.set(Limit::Shelf, 25);
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(!json.contains("limits"), "{}", &json[..80]);
+        let mut back: Shelf = serde_json::from_str(&json).unwrap();
+        back.sanitize();
+        assert_eq!(back.items.len(), 101);
+        assert_eq!(s.verdict(&paths(&["C:\\other"])), DropVerdict::Full);
+        assert_eq!(s.add(&paths(&["c:\\F7"]), at()), 0, "una que ya está pasa a la izquierda");
+        assert_eq!((s.items.len(), s.items[0].path.as_str()), (101, "C:\\f7"));
     }
 
     #[test]
@@ -557,11 +662,34 @@ mod tests {
 
     #[test]
     fn the_drop_zone_and_sizes_in_english() {
-        let _en = crate::i18n::scoped(crate::i18n::Lang::En);
+        let _en = crate::i18n::scoped(crate::i18n::Lang::EN);
         assert_eq!(drop_label(DropVerdict::Keep(1)).as_deref(), Some("Drop to keep 1 item"));
         assert_eq!(drop_label(DropVerdict::Keep(3)).as_deref(), Some("Drop to keep 3 items"));
         assert_eq!(drop_label(DropVerdict::Room(1)).as_deref(), Some("Only 1 more fits"));
         assert_eq!(drop_label(DropVerdict::Full).as_deref(), Some("The shelf is full"));
         assert_eq!(fmt_size(3_355_443), "3.2 MB");
+    }
+
+    #[test]
+    fn sizes_count_in_thousands_or_in_1024() {
+        use crate::locale::{scoped, FileSize, Formats, Overrides};
+        let with = |file_size| {
+            scoped(Formats::es_es().with_overrides(&Overrides {
+                file_size,
+                ..Default::default()
+            }))
+        };
+        {
+            let _d = with(FileSize::Decimal);
+            assert_eq!(fmt_size(999), "999 B");
+            assert_eq!(fmt_size(1000), "1 KB");
+            assert_eq!(fmt_size(1_500_000), "1,5 MB");
+            assert_eq!(fmt_size(2_000_000_000), "2,0 GB");
+        }
+        let _b = with(FileSize::Binary);
+        assert_eq!(fmt_size(1000), "1000 B");
+        assert_eq!(fmt_size(1024), "1 KiB");
+        assert_eq!(fmt_size(3 * 1024 * 1024 / 2), "1,5 MiB");
+        assert_eq!(fmt_size(20 << 30), "20 GiB");
     }
 }

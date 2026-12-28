@@ -2,8 +2,6 @@
 //!
 //! Stroked parts use a 2-unit round-capped stroke; filled parts are solid.
 //! Geometry is parsed once and cached by [`crate::gfx::Gfx`].
-// Lo que aún no se usa lo usarán los planes siguientes (Música, Shelf, ajustes).
-#![allow(dead_code)]
 
 pub const STROKE: f32 = 2.0;
 
@@ -16,6 +14,7 @@ pub enum Icon {
     Music,
     Lyrics,
     Timer,
+    Hourglass,
     Coffee,
     Tray,
     ListChecks,
@@ -31,7 +30,6 @@ pub enum Icon {
     Clock,
     Battery,
     Bolt,
-    Bluetooth,
     Headphones,
     Volume,
     VolumeLow,
@@ -40,8 +38,6 @@ pub enum Icon {
     PinFill,
     Folder,
     File,
-    Trash,
-    Undo,
     Reset,
     Sliders,
     Open,
@@ -58,6 +54,12 @@ pub enum Icon {
     Expand,
     /// ⤡: cerrarlo.
     Collapse,
+    /// Los recursos del PC en el notch cerrado: el procesador, la memoria, el
+    /// trabajo del disco y lo que le queda.
+    Cpu,
+    Memory,
+    Disk,
+    Drive,
     /// Wi-Fi: Internet de vuelta.
     Wifi,
     /// Wi-Fi tachada: sin Internet.
@@ -71,14 +73,41 @@ pub enum Icon {
     Gamepad,
     /// ⇪: el HUD de Bloq Mayús.
     CapsLock,
+    /// Un cuadrante con su aguja: los recursos del sistema.
+    Gauge,
+    /// Triángulo de aviso.
+    Warning,
     /// Las secciones de la ventana de ajustes (D108): pantalla, paleta,
-    /// cuatro cuadros (páginas), campana (avisos), la cara de la mascota e "i".
+    /// campana (avisos), la cara de la mascota e "i".
     Monitor,
+    /// Los escritorios de Windows: uno detrás de otro.
+    Desktops,
     Palette,
-    Grid,
     Bell,
     Face,
     Info,
+}
+
+impl Icon {
+    /// Si apunta a un lado o sigue el sentido de la lectura: en una página del
+    /// revés se dibuja del revés. Los de reproducción, los relojes y los
+    /// objetos, no; ni la flecha circular de reiniciar, que del revés sería la
+    /// de rehacer (D218).
+    pub fn directional(self) -> bool {
+        matches!(
+            self,
+            Icon::ChevronLeft
+                | Icon::ChevronRight
+                | Icon::Expand
+                | Icon::Collapse
+                | Icon::Open
+                | Icon::ListChecks
+                | Icon::Lyrics
+                | Icon::Volume
+                | Icon::VolumeLow
+                | Icon::VolumeMute
+        )
+    }
 }
 
 pub struct Part {
@@ -134,6 +163,12 @@ pub fn parts(icon: Icon) -> &'static [Part] {
             s("M8 12h5"),
         ],
         Timer => p![s("M4 13a8 8 0 1 0 16 0a8 8 0 1 0-16 0"), s("M12 9v4l2.5 2.5"), s("M10 2.5h4"), s("M19 5.5l1.5 1.5")],
+        Hourglass => p![
+            s("M7 3.5h10"),
+            s("M7 20.5h10"),
+            s("M8.5 3.5v4l7 9v4"),
+            s("M15.5 3.5v4l-7 9v4")
+        ],
         Coffee => p![
             s("M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"),
             s("M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16"),
@@ -176,7 +211,6 @@ pub fn parts(icon: Icon) -> &'static [Part] {
         Clock => p![s(CIRCLE_9), s("M12 7.5V12l3 2")],
         Battery => p![s("M4.5 7h12A1.5 1.5 0 0 1 18 8.5v7a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 3 15.5v-7A1.5 1.5 0 0 1 4.5 7z"), s("M21 10.5v3")],
         Bolt => p![f("M13.4 2.5L5 13.6h6.2l-1.3 7.9L19 10.4h-6.3z")],
-        Bluetooth => p![s("M7 7.5l10 9L12 21V3l5 4.5-10 9")],
         Headphones => p![
             s("M4 18v-5a8 8 0 0 1 16 0v5"),
             s("M4 15.5A1.5 1.5 0 0 1 5.5 14H7a1 1 0 0 1 1 1v4.5a1 1 0 0 1-1 1H5.5A1.5 1.5 0 0 1 4 19z"),
@@ -189,12 +223,6 @@ pub fn parts(icon: Icon) -> &'static [Part] {
         PinFill => p![f("M9 4h6l-1 5.5 3 3V14H7v-1.5l3-3z"), s("M12 14v6")],
         Folder => p![s("M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z")],
         File => p![s("M7.5 3H14l5 5v11.5a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 6 19.5v-15A1.5 1.5 0 0 1 7.5 3z"), s("M14 3v5h5")],
-        Trash => p![
-            s("M4 7h16"),
-            s("M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2"),
-            s("M6.5 7l.9 12a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4L17.5 7"),
-        ],
-        Undo => p![s("M9 14L4.5 9.5 9 5"), s("M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3")],
         Reset => p![s("M4 12a8 8 0 1 0 2.4-5.7"), s("M4 4v4.5h4.5")],
         Sliders => p![
             s("M4 6h10M18 6h2M16 4v4"),
@@ -224,6 +252,29 @@ pub fn parts(icon: Icon) -> &'static [Part] {
             s("M8 14h8"),
         ],
         CapsLock => p![s("M12 4l7 7.5h-4V15H9v-3.5H5z"), s("M9 19h6")],
+        Gauge => p![s("M5 18.5a9 9 0 1 1 14 0"), s("M12 13l4-4.5"), s("M8.5 18.5h7")],
+        Cpu => p![
+            s("M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"),
+            f("M10.5 10h3a.5.5 0 0 1 .5.5v3a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-3a.5.5 0 0 1 .5-.5z"),
+            s("M9.5 2.8V6M14.5 2.8V6M9.5 18v3.2M14.5 18v3.2"),
+            s("M2.8 9.5H6M2.8 14.5H6M18 9.5h3.2M18 14.5h3.2"),
+        ],
+        Memory => p![
+            s("M4 6.5h16A1.5 1.5 0 0 1 21.5 8v7.5H2.5V8A1.5 1.5 0 0 1 4 6.5z"),
+            s("M7.5 10v2M12 10v2M16.5 10v2"),
+            s("M5 15.5v3M9.7 15.5v3M14.3 15.5v3M19 15.5v3"),
+        ],
+        Disk => p![
+            s("M6.5 3h11A1.5 1.5 0 0 1 19 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-15A1.5 1.5 0 0 1 6.5 3z"),
+            s("M8.3 10a3.7 3.7 0 1 0 7.4 0a3.7 3.7 0 1 0-7.4 0"),
+            s("M9 17.3h.01M12.5 17.3H15"),
+        ],
+        Drive => p![
+            s("M5.8 6h12.4L21 13.5v4a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-4z"),
+            s("M3 13.5h18"),
+            s("M16.8 16.3h.01"),
+        ],
+        Warning => p![s("M12 4.5l9 15H3z"), s("M12 10v4.5M12 17h.01")],
         Mouse => p![s("M12 3a5.5 5.5 0 0 1 5.5 5.5v7a5.5 5.5 0 0 1-11 0v-7A5.5 5.5 0 0 1 12 3z"), s("M6.5 10h11M12 3v7")],
         Gamepad => p![
             s("M7.5 7.5h9a4.5 4.5 0 0 1 4.5 4.5v2a3 3 0 0 1-5.3 1.9L14.4 14H9.6l-1.3 1.9A3 3 0 0 1 3 14v-2a4.5 4.5 0 0 1 4.5-4.5z"),
@@ -235,17 +286,16 @@ pub fn parts(icon: Icon) -> &'static [Part] {
             s("M12 16.5v4"),
             s("M8.5 20.5h7"),
         ],
+        Desktops => p![
+            s("M4.5 9h11A1.5 1.5 0 0 1 17 10.5v7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 17.5v-7A1.5 1.5 0 0 1 4.5 9z"),
+            s("M7 5h12.5A1.5 1.5 0 0 1 21 6.5V15"),
+            s("M6.5 12.5h4"),
+        ],
         Palette => p![
             s("M12 3a9 9 0 0 0 0 18c1.1 0 1.8-.7 1.8-1.6c0-.5-.2-.9-.5-1.2c-.3-.3-.5-.7-.5-1.2c0-.9.8-1.7 1.7-1.7h2A4.5 4.5 0 0 0 21 10.8C21 6.5 17 3 12 3z"),
             f("M6.2 12a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0"),
             f("M8.7 7.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0"),
             f("M13.7 7.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0"),
-        ],
-        Grid => p![
-            s("M5 4h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"),
-            s("M15 4h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"),
-            s("M5 14h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z"),
-            s("M15 14h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z"),
         ],
         Bell => p![s("M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"), s("M10 20.5a2 2 0 0 0 4 0")],
         Face => p![
@@ -277,6 +327,7 @@ mod tests {
         Icon::Music,
         Icon::Lyrics,
         Icon::Timer,
+        Icon::Hourglass,
         Icon::Coffee,
         Icon::Tray,
         Icon::ListChecks,
@@ -292,7 +343,6 @@ mod tests {
         Icon::Clock,
         Icon::Battery,
         Icon::Bolt,
-        Icon::Bluetooth,
         Icon::Headphones,
         Icon::Volume,
         Icon::VolumeLow,
@@ -301,8 +351,6 @@ mod tests {
         Icon::PinFill,
         Icon::Folder,
         Icon::File,
-        Icon::Trash,
-        Icon::Undo,
         Icon::Reset,
         Icon::Sliders,
         Icon::Open,
@@ -321,9 +369,15 @@ mod tests {
         Icon::Mouse,
         Icon::Gamepad,
         Icon::CapsLock,
+        Icon::Gauge,
+        Icon::Cpu,
+        Icon::Memory,
+        Icon::Disk,
+        Icon::Drive,
+        Icon::Warning,
         Icon::Monitor,
+        Icon::Desktops,
         Icon::Palette,
-        Icon::Grid,
         Icon::Bell,
         Icon::Face,
         Icon::Info,

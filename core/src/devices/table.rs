@@ -96,156 +96,105 @@ pub struct Row {
 
 const HYPERX: u16 = 0x03F0;
 
-const ALPHA2: Query = Query {
-    transport: Transport::Output,
-    request: &[0x50, 0x02],
-    reply_prefix: &[0x51, 0x02],
-};
+/// Los `pids` con esa página y ese uso (`None`, cualquiera del fabricante).
+const fn headset(pids: &'static [u16], usage: Option<(u16, u16)>, len: Option<u16>) -> Match {
+    let (usage_page, usage) = match usage {
+        Some((page, usage)) => (Some(page), Some(usage)),
+        None => (None, None),
+    };
+    Match {
+        vid: HYPERX,
+        pids,
+        usage_page,
+        usage,
+        len,
+    }
+}
+
+const fn output(request: &'static [u8], reply_prefix: &'static [u8]) -> Query {
+    Query {
+        transport: Transport::Output,
+        request,
+        reply_prefix,
+    }
+}
+
+/// Lo que comparten todas: cascos de HyperX que nadie ha probado en real.
+const fn row(name: &'static str, matcher: Match, battery: Query, level: Level, charge: Charge) -> Row {
+    Row {
+        name,
+        kind: DeviceKind::Headset,
+        matcher,
+        battery,
+        level,
+        charge,
+        verified: false,
+    }
+}
+
+/// Como la Cloud Alpha 2: los `pids` que hablan su protocolo.
+const fn alpha2(name: &'static str, pids: &'static [u16]) -> Row {
+    row(
+        name,
+        headset(pids, Some((0xFF13, 0xFF00)), Some(64)),
+        output(&[0x50, 0x02], &[0x51, 0x02]),
+        Level::Percent(2),
+        Charge::ByteEq { at: 3, values: &[1] },
+    )
+}
 
 pub static ROWS: &[Row] = &[
-    Row {
-        name: "HyperX Cloud Alpha 2 / Haste 2",
-        kind: DeviceKind::Headset,
-        matcher: Match {
-            vid: HYPERX,
-            pids: &[0x08BE, 0x0AB5, 0x0D97, 0x0F98],
-            usage_page: Some(0xFF13),
-            usage: Some(0xFF00),
-            len: Some(64),
-        },
-        battery: ALPHA2,
-        level: Level::Percent(2),
-        charge: Charge::ByteEq { at: 3, values: &[1] },
-        verified: false,
-    },
-    Row {
-        name: "HyperX Cloud III Wireless",
-        kind: DeviceKind::Headset,
-        matcher: Match {
-            vid: HYPERX,
-            pids: &[0x05B7, 0x0C9D],
-            usage_page: None,
-            usage: None,
-            len: Some(62),
-        },
-        battery: Query {
-            transport: Transport::Output,
-            request: &[0x66, 0x89],
-            reply_prefix: &[0x66, 0x89],
-        },
-        level: Level::Percent(4),
-        charge: Charge::Query {
-            query: Query {
-                transport: Transport::Output,
-                request: &[0x66, 0x8A],
-                reply_prefix: &[0x66, 0x8A],
-            },
+    alpha2("HyperX Cloud Alpha 2 / Haste 2", &[0x08BE, 0x0AB5, 0x0D97, 0x0F98]),
+    row(
+        "HyperX Cloud III Wireless",
+        headset(&[0x05B7, 0x0C9D], None, Some(62)),
+        output(&[0x66, 0x89], &[0x66, 0x89]),
+        Level::Percent(4),
+        Charge::Query {
+            query: output(&[0x66, 0x8A], &[0x66, 0x8A]),
             at: 2,
             values: &[1],
         },
-        verified: false,
-    },
-    Row {
-        name: "HyperX Cloud III S",
-        kind: DeviceKind::Headset,
-        matcher: Match {
-            vid: HYPERX,
-            pids: &[0x06BE, 0x02CC],
-            usage_page: None,
-            usage: None,
-            len: None,
-        },
-        battery: Query {
-            transport: Transport::Output,
-            request: &[0x0C, 0x02, 0x03, 0x01, 0x00, 0x06],
-            reply_prefix: &[0x0C, 0x02],
-        },
-        level: Level::Percent(6),
-        charge: Charge::None,
-        verified: false,
-    },
-    Row {
-        name: "HyperX Cloud II Wireless",
-        kind: DeviceKind::Headset,
-        matcher: Match {
-            vid: HYPERX,
-            pids: &[0x0696, 0x018B],
-            usage_page: Some(0xFF90),
-            usage: Some(0x0303),
-            len: None,
-        },
-        battery: Query {
-            transport: Transport::Output,
-            request: &[0x06, 0xFF, 0xBB, 0x02],
-            reply_prefix: &[0x06, 0xFF, 0xBB, 0x02],
-        },
-        level: Level::Percent(7),
-        charge: Charge::Query {
-            query: Query {
-                transport: Transport::Output,
-                request: &[0x06, 0xFF, 0xBB, 0x03],
-                reply_prefix: &[0x06, 0xFF, 0xBB, 0x03],
-            },
+    ),
+    row(
+        "HyperX Cloud III S",
+        headset(&[0x06BE, 0x02CC], None, None),
+        output(&[0x0C, 0x02, 0x03, 0x01, 0x00, 0x06], &[0x0C, 0x02]),
+        Level::Percent(6),
+        Charge::None,
+    ),
+    row(
+        "HyperX Cloud II Wireless",
+        headset(&[0x0696, 0x018B], Some((0xFF90, 0x0303)), None),
+        output(&[0x06, 0xFF, 0xBB, 0x02], &[0x06, 0xFF, 0xBB, 0x02]),
+        Level::Percent(7),
+        Charge::Query {
+            query: output(&[0x06, 0xFF, 0xBB, 0x03], &[0x06, 0xFF, 0xBB, 0x03]),
             at: 4,
             values: &[1],
         },
-        verified: false,
-    },
-    Row {
-        name: "HyperX Cloud Alpha Wireless",
-        kind: DeviceKind::Headset,
-        matcher: Match {
-            vid: HYPERX,
-            pids: &[0x098D],
-            usage_page: None,
-            usage: None,
-            len: None,
-        },
-        battery: Query {
-            transport: Transport::Output,
-            request: &[0x21, 0xBB, 0x0B],
-            reply_prefix: &[0x21, 0xBB, 0x0B],
-        },
-        level: Level::Percent(3),
-        charge: Charge::None,
-        verified: false,
-    },
-    Row {
-        name: "HyperX Stinger Core",
-        kind: DeviceKind::Headset,
-        matcher: Match {
-            vid: HYPERX,
-            pids: &[0x0A93],
-            usage_page: Some(0xFF00),
-            usage: Some(0x0001),
-            len: None,
-        },
-        battery: Query {
+    ),
+    row(
+        "HyperX Cloud Alpha Wireless",
+        headset(&[0x098D], None, None),
+        output(&[0x21, 0xBB, 0x0B], &[0x21, 0xBB, 0x0B]),
+        Level::Percent(3),
+        Charge::None,
+    ),
+    row(
+        "HyperX Stinger Core",
+        headset(&[0x0A93], Some((0xFF00, 0x0001)), None),
+        Query {
             transport: Transport::Feature,
             request: &[0xFF, 0x07, 0x00, 0xFD, 0x04, 0x0C, 0xF1, 0x02, 0x01, 0x04, 0xF0, 0x0C],
             reply_prefix: &[0xFF],
         },
-        level: Level::Millivolts { at: 11, big_endian: false },
-        charge: Charge::ByteEq { at: 9, values: &[5, 6] },
-        verified: false,
-    },
+        Level::Millivolts { at: 11, big_endian: false },
+        Charge::ByteEq { at: 9, values: &[5, 6] },
+    ),
     // Familia (decidida por el propietario): cualquier HyperX con la colección
     // de 64 bytes de la Cloud Alpha 2 habla su protocolo.
-    Row {
-        name: "HyperX",
-        kind: DeviceKind::Headset,
-        matcher: Match {
-            vid: HYPERX,
-            pids: &[],
-            usage_page: Some(0xFF13),
-            usage: Some(0xFF00),
-            len: Some(64),
-        },
-        battery: ALPHA2,
-        level: Level::Percent(2),
-        charge: Charge::ByteEq { at: 3, values: &[1] },
-        verified: false,
-    },
+    alpha2("HyperX", &[]),
 ];
 
 /// La fila que casa con la colección: las de modelo antes que las de

@@ -1,0 +1,459 @@
+{
+  "settings_version": 32,
+  "autostart": false,
+  "autostart_asked": true,
+  "mascot": false,
+  "minimal": true,
+  "scale": 1.25,
+  "hide_fullscreen": false,
+  "hide_in_capture": true,
+  "follow_rusty_skin": true,
+  "rusty": {
+    "material": false,
+    "accent": false,
+    "font": false,
+    "text_size": false
+  },
+  "displays": {
+    "show": "chosen",
+    "chosen": [
+      {
+        "id": "PANTALLA-1",
+        "name": "DELL U2720Q"
+      }
+    ],
+    "alerts": "fixed",
+    "alerts_on": {
+      "id": "PANTALLA-2",
+      "name": "LG 27"
+    }
+  },
+  "desktops": {
+    "titles": false,
+    "show": "chosen",
+    "chosen": [
+      {
+        "id": "PANTALLA-1",
+        "name": "DELL U2720Q"
+      }
+    ]
+  },
+  "resources": {
+    "view": "bars",
+    "show": [
+      "gpu",
+      "disk",
+      "uptime"
+    ],
+    "every_s": 2,
+    "closed_every_s": 10,
+    "keep_measuring": true,
+    "net_bits": true,
+    "warn": false,
+    "warn_load": 75,
+    "warn_memory": 70,
+    "warn_space": 80,
+    "gpu": "Notchi Graphics 100",
+    "disk": "D",
+    "net": "Wi-Fi"
+  },
+  "pomodoro": {
+    "focus_min": 50,
+    "short_min": 10,
+    "long_min": 30,
+    "auto_breaks": false,
+    "open_on_end": false,
+    "long_every": 3,
+    "auto_focus": true,
+    "start_on_launch": true,
+    "focus_name": "Foco",
+    "short_name": "Café",
+    "long_name": "Paseo \"largo\"",
+    "by_phase": true,
+    "phases": [
+      {
+        "auto": false,
+        "color": "#112233",
+        "kind": "short_break",
+        "min": 7,
+        "name": "Estirar ☕",
+        "open": false,
+        "sound": "mail"
+      }
+    ],
+    "rounds": 4
+  },
+  "water": {
+    "goal_ml": 2250,
+    "sip_ml": 330,
+    "reminders": false,
+    "every_min": 45,
+    "from_hour": 8,
+    "to_hour": 22,
+    "sip2_ml": 500,
+    "sip3_ml": 750,
+    "days": 62,
+    "text": "Bebe agua"
+  },
+  "lyrics_mode": true,
+  "scroll_titles": true,
+  "song_opens_app": false,
+  "song_opens_tab": false,
+  "players": [
+    {
+      "app": "Spotify.exe",
+      "name": "Spotify",
+      "use": "preferred"
+    },
+    {
+      "app": "chrome.exe",
+      "name": "Chrome",
+      "use": "never"
+    }
+  ],
+  "language": "es-ES",
+  "language_chosen": true,
+  "pages": {
+    "music": false,
+    "pomodoro": false,
+    "water": false,
+    "shelf": false,
+    "todo": false,
+    "devices": true,
+    "clipboard": false,
+    "desktops": true,
+    "resources": true,
+    "order": [
+      "resources",
+      "desktops",
+      "clipboard",
+      "devices",
+      "todo",
+      "shelf",
+      "water",
+      "pomodoro",
+      "music"
+    ]
+  },
+  "notices": {
+    "charger": false,
+    "headphones": false,
+    "network": false
+  },
+  "huds": {
+    "volume": false,
+    "brightness": false,
+    "caps_lock": false,
+    "language": false
+  },
+  "alerts": {
+    "paused": true,
+    "quiet": true,
+    "quiet_from": 23,
+    "quiet_to": 7,
+    "follow_windows": false,
+    "during_focus": true,
+    "song": true,
+    "pc_battery": true,
+    "sound": "mail",
+    "length": "Custom",
+    "length_pct": 150,
+    "each": {
+      "charger": {
+        "sound": "message",
+        "ms": 1000
+      },
+      "headphones": {
+        "sound": "general",
+        "ms": 1500
+      },
+      "network": {
+        "sound": "mail",
+        "ms": 2000
+      },
+      "pc_battery": {
+        "sound": "asterisk",
+        "ms": 2500
+      },
+      "song": {
+        "ms": 3000
+      },
+      "volume": {
+        "ms": 3500
+      },
+      "brightness": {
+        "ms": 4000
+      },
+      "caps_lock": {
+        "ms": 4500
+      },
+      "language": {
+        "ms": 5000
+      },
+      "pomodoro": {
+        "sound": "exclamation",
+        "ms": 5500
+      },
+      "water": {
+        "sound": "off",
+        "ms": 6000
+      },
+      "task": {
+        "sound": "text_message",
+        "ms": 6500
+      },
+      "low_battery": {
+        "sound": "notification",
+        "ms": 7000
+      }
+    }
+  },
+  "hover": "Custom",
+  "open_close": {
+    "open_ms": 250,
+    "close": "Custom",
+    "close_ms": 900,
+    "page": "smart"
+  },
+  "lift_on_hover": false,
+  "actions": {
+    "right_click": "notch.toggle",
+    "middle_click": "media.play_pause",
+    "double_click": "water.add",
+    "wheel": "volume"
+  },
+  "mascot_after_s": 180,
+  "lyrics_online": false,
+  "closed": {
+    "left": "counter=7",
+    "center": "date",
+    "right": "cpu",
+    "width": "wide",
+    "cover": false,
+    "while_pomodoro": {
+      "piece": "pomodoro_seconds",
+      "slot": "left"
+    },
+    "while_music": {
+      "piece": "song",
+      "slot": "right"
+    },
+    "while_video": {
+      "piece": "time",
+      "slot": "center"
+    },
+    "formats": {
+      "song": "artist_title",
+      "cpu": "icon",
+      "counter=7": "of_total"
+    }
+  },
+  "time_format": "H12",
+  "date_format": "Numeric",
+  "first_weekday": "Wednesday",
+  "workdays": 42,
+  "units": "Cups",
+  "formats": {
+    "region": "fr-FR",
+    "time_pattern": "HH.mm",
+    "date_pattern": "dd/MM",
+    "hour_zero": "Off",
+    "am_pm": "Dots",
+    "date_order": "YearMonthDay",
+    "date_separator": "Dot",
+    "date_month": "Number",
+    "date_year": "Two",
+    "calendar": "Persian",
+    "second_calendar": "Hebrew",
+    "week_number": "Iso",
+    "decimal": "Comma",
+    "thousands": "Space",
+    "grouping": "Indian",
+    "digits": "Thai",
+    "percent": "Before",
+    "file_size": "Binary",
+    "durations": "Letter"
+  },
+  "todo": {
+    "alerts": false,
+    "snooze_min": 25,
+    "show": "Week",
+    "order": "Tag",
+    "default_list": 2,
+    "lead": "Custom",
+    "lead_min": 45
+  },
+  "style": "Light",
+  "frost_glass": {
+    "mode": "Light",
+    "blur": 1.5,
+    "see_through": 0.75,
+    "lens": 0.5,
+    "rim": 1.5,
+    "dispersion": 0.05,
+    "saturation": 1.5,
+    "shadow": 0.5,
+    "fluency": "High",
+    "blur_quality": "Best",
+    "freeze_in_rest": false
+  },
+  "liquid_glass": {
+    "mode": "Dark",
+    "blur": 2.0,
+    "see_through": 0.5,
+    "lens": 0.75,
+    "rim": 0.25,
+    "dispersion": 0.06,
+    "saturation": 2.0,
+    "shadow": 1.75,
+    "fluency": "Saver",
+    "blur_quality": "Fast",
+    "freeze_in_rest": false
+  },
+  "skin": {
+    "name": "Mía",
+    "ground": "#101010",
+    "ground_alpha": 0.5,
+    "ink": "#FAFAFA",
+    "dim": 0.75,
+    "border": "#FF0000",
+    "border_alpha": 0.25,
+    "border_w": 2.0,
+    "accent": "windows",
+    "focus": "#00FF00",
+    "rest": "#0000FF",
+    "water": "#00FFFF",
+    "corners": 0.5,
+    "shoulders": 8.0
+  },
+  "devices": {
+    "enabled": true,
+    "in_bar": false,
+    "low_alert": false,
+    "low_threshold": 30,
+    "hidden": [
+      "hid:1234"
+    ]
+  },
+  "keep_clipboard": true,
+  "pomodoro_presets": [
+    {
+      "focus_min": 45,
+      "short_min": 9,
+      "long_min": 20,
+      "auto_breaks": false,
+      "open_on_end": false,
+      "long_every": 2,
+      "auto_focus": true,
+      "start_on_launch": true,
+      "focus_name": "A",
+      "short_name": "B",
+      "long_name": "C",
+      "by_phase": false,
+      "phases": [],
+      "rounds": 2
+    }
+  ],
+  "counters": [
+    {
+      "color": "#AABBCC",
+      "goal": 3,
+      "icon": "cup",
+      "id": 7,
+      "name": "Café",
+      "own_page": true,
+      "remind": {
+        "days": 3,
+        "every_min": 90,
+        "from_hour": 10,
+        "on": true,
+        "text": "Otro café",
+        "to_hour": 17
+      },
+      "steps": [
+        1,
+        2,
+        5
+      ],
+      "unit": "tazas"
+    }
+  ],
+  "shelf_click": "Reveal",
+  "mascot_character": "Restless",
+  "reduce_motion": "System",
+  "battery_saver": {
+    "glass": true,
+    "equalizer": true,
+    "mascot": true,
+    "devices": true,
+    "resources": false
+  },
+  "welcome_done": true,
+  "look_offered": 3,
+  "news_seen": "0.3.0",
+  "news_on_update": false,
+  "rules": false,
+  "rules_ok": [
+    "abrir calc"
+  ],
+  "limits": {
+    "shelf": 200,
+    "clips": 75,
+    "pinned": 25,
+    "clip_chars": 20000,
+    "lists": 100,
+    "tasks": 5000,
+    "title": 300,
+    "note": 400,
+    "phase_name": 32
+  },
+  "shown_as": {
+    "hud_level": "percent",
+    "hud_mute": "icon",
+    "hud_caps": "name",
+    "hud_language": "short",
+    "song_line": "artist_app",
+    "video_line": "channel",
+    "song_time": "both",
+    "task_due": "ago",
+    "last_seen": "ago_long",
+    "clip_age": "time",
+    "charger_notice": "plain",
+    "pc_battery_notice": "plain",
+    "device_notice": "percent",
+    "headphones_notice": "name",
+    "network_notice": "plain",
+    "song_notice": "artist",
+    "counter_notice": "left",
+    "task_notice": "both",
+    "header_date": "closed",
+    "header_battery": "both",
+    "header_devices": "percent",
+    "skip": "5",
+    "page_volume": "bar_number",
+    "pomodoro_label": "name",
+    "pomodoro_count": "minutes",
+    "timer_count": "words",
+    "water_amount": "ml",
+    "goal_line": "goal",
+    "shelf_count": "number",
+    "shelf_line": "kind",
+    "shelf_name": "stem",
+    "todo_count": "left",
+    "task_priority": "dot",
+    "task_tags": "plain",
+    "day_title": "short",
+    "month_title": "name",
+    "editor_date": "date",
+    "task_lead": "time",
+    "device_battery": "ring",
+    "clip_count": "number",
+    "desktop_name": "number",
+    "desktop_count": "place",
+    "resource_name": "short",
+    "memory_row": "used",
+    "space_row": "of_total",
+    "network_row": "down",
+    "resource_detail": "none"
+  }
+}

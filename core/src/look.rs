@@ -4,11 +4,12 @@
 //! negro, contenido blanco a cierta opacidad y unos pocos acentos
 //! (`geom::palette`). Un [`Look`] traduce ese vocabulario a sus propios
 //! colores al pintar. [`CLASSIC`] pinta exactamente lo que se le pide;
-//! [`SMOKE`] y [`LIGHT`] son los estilos ahumado y claro (D112).
+//! [`SMOKE`] y [`LIGHT`] son los estilos ahumado y claro (D112). Una skin
+//! propia (`core::skin`, D180) construye su `Look` desde uno de estos.
 
 use crate::geom::{palette, Color};
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {
     /// El relleno del notch: lo que el clásico pinta de negro.
     pub ground: Color,
@@ -18,6 +19,11 @@ pub struct Look {
     pub border: Color,
     /// Fondo claro con contenido oscuro.
     pub light: bool,
+    /// El grosor del borde (dp); 0 lo quita (D180). De serie, 1.
+    pub border_w: f32,
+    /// Cuánto se atenúa el texto secundario sobre lo de hoy (D180): el alfa
+    /// `a` de un texto gris pasa a `1 − (1 − a) · dim`. De serie, 1.
+    pub dim: f32,
 }
 
 pub const CLASSIC: Look = Look {
@@ -25,6 +31,8 @@ pub const CLASSIC: Look = Look {
     ink: Color::white(1.0),
     border: palette::BORDER,
     light: false,
+    border_w: 1.0,
+    dim: 1.0,
 };
 
 /// Cristal ahumado (D112): negro translúcido con un filo de luz; se intuye
@@ -35,6 +43,8 @@ pub const SMOKE: Look = Look {
     ink: Color::white(1.0),
     border: Color::white(0.22),
     light: false,
+    border_w: 1.0,
+    dim: 1.0,
 };
 
 /// Claro (D112): blanco casi opaco con la tinta oscura.
@@ -43,6 +53,8 @@ pub const LIGHT: Look = Look {
     ink: Color::rgba(0.11, 0.11, 0.118, 1.0),
     border: Color::white(0.12),
     light: true,
+    border_w: 1.0,
+    dim: 1.0,
 };
 
 /// El cristal claro (D133): sobre lo claro, el Esmerilado y el Líquido se
@@ -53,6 +65,8 @@ pub const GLASS_LIGHT: Look = Look {
     ink: LIGHT.ink,
     border: LIGHT.border,
     light: true,
+    border_w: 1.0,
+    dim: 1.0,
 };
 
 /// El `Look` de cada estilo. El cristal (esmerilado y líquido) pinta su
@@ -73,7 +87,13 @@ impl Look {
     }
 
     /// El color con el que pintar texto (e iconos) que la página pidió en `c`.
+    /// Con un atenuado propio (D180), el texto gris translúcido (lo
+    /// secundario) se aclara o se oscurece; el de serie no se toca.
     pub fn paint_text(&self, c: Color) -> Color {
+        if self.dim != 1.0 && c.r == c.g && c.g == c.b && c.r >= 1.0 && c.a < 1.0 {
+            let a = (1.0 - (1.0 - c.a) * self.dim).clamp(0.05, 1.0);
+            return self.map(c.with_alpha(a));
+        }
         self.map(c)
     }
 
@@ -120,6 +140,8 @@ mod tests {
             ink: Color::hex(0x2B1B10),
             border: Color::black(0.1),
             light: true,
+            border_w: 1.0,
+            dim: 1.0,
         };
         assert_eq!(light.paint(Color::black(1.0)), light.ground);
         assert_eq!(light.paint(Color::white(1.0)), light.ink);
@@ -166,6 +188,43 @@ mod tests {
         // El cristal pinta su propio fondo; su tinta es la del ahumado.
         assert_eq!(look_for(Style::Liquid), &SMOKE);
         assert_eq!(look_for(Style::Frost), &SMOKE);
+    }
+
+    #[test]
+    fn the_five_looks_keep_todays_values() {
+        // Se añade, no se altera (plan de Configuración, sección 2; D180):
+        // los valores escritos a mano son los de antes de la fase 7.
+        let today = |ground, ink, border, light| Look {
+            ground,
+            ink,
+            border,
+            light,
+            border_w: 1.0,
+            dim: 1.0,
+        };
+        assert_eq!(CLASSIC, today(Color::black(1.0), Color::white(1.0), Color::white(0.07), false));
+        assert_eq!(SMOKE, today(Color::black(0.70), Color::white(1.0), Color::white(0.22), false));
+        let light_ground = Color::rgba(0.965, 0.965, 0.972, 0.96);
+        let light_ink = Color::rgba(0.11, 0.11, 0.118, 1.0);
+        assert_eq!(LIGHT, today(light_ground, light_ink, Color::white(0.12), true));
+        assert_eq!(GLASS_LIGHT, today(light_ground, light_ink, Color::white(0.12), true));
+    }
+
+    #[test]
+    fn dim_only_touches_translucent_grey_text() {
+        let soft = Look { dim: 0.5, ..CLASSIC };
+        // 0,62 → 1 − 0,38 · 0,5 = 0,81: lo secundario se lee más.
+        assert!((soft.paint_text(palette::TEXT_DIM).a - 0.81).abs() < 1e-5);
+        assert_eq!(soft.paint_text(Color::white(1.0)), Color::white(1.0), "lo principal no cambia");
+        assert_eq!(soft.paint_text(palette::GREEN), palette::GREEN, "los acentos no cambian");
+        assert_eq!(soft.paint(palette::TEXT_DIM), palette::TEXT_DIM, "las formas no cambian");
+        let hard = Look { dim: 1.5, ..CLASSIC };
+        assert!((hard.paint_text(palette::TEXT_DIM).a - 0.43).abs() < 1e-5);
+        assert!(hard.paint_text(palette::DISABLED).a >= 0.05, "nunca desaparece");
+        // De serie, nada cambia ni por un bit.
+        for look in [&CLASSIC, &SMOKE, &LIGHT] {
+            assert_eq!(look.paint_text(palette::TEXT_DIM), look.map(palette::TEXT_DIM));
+        }
     }
 
     #[test]

@@ -11,6 +11,18 @@ pub enum Motion {
     End,
 }
 
+impl Motion {
+    /// La misma tecla en un texto que se escribe de derecha a izquierda
+    /// (`rtl`): la flecha izquierda lleva a la letra siguiente.
+    pub fn reading(self, rtl: bool) -> Motion {
+        match self {
+            Motion::Left if rtl => Motion::Right,
+            Motion::Right if rtl => Motion::Left,
+            m => m,
+        }
+    }
+}
+
 /// El texto de un campo con su cursor y su selección (de `anchor` a `caret`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextEdit {
@@ -22,6 +34,9 @@ pub struct TextEdit {
     /// compuesto (D71). Sin ella, en cualquier frontera.
     stops: Option<Vec<bool>>,
 }
+
+/// Cuántas letras se miran más allá de las que caben al cortar un pegado.
+const LOOK_AHEAD: usize = 64;
 
 impl TextEdit {
     /// Un campo con `text` (limpio y cortado a `max_chars`), el cursor al
@@ -42,10 +57,12 @@ impl TextEdit {
         self.chars.iter().collect()
     }
 
+    #[cfg(test)]
     pub fn len(&self) -> usize {
         self.chars.len()
     }
 
+    #[cfg(test)]
     pub fn is_empty(&self) -> bool {
         self.chars.is_empty()
     }
@@ -65,6 +82,11 @@ impl TextEdit {
     /// hasta el siguiente frame.
     pub fn set_stops(&mut self, starts: Vec<bool>) {
         self.stops = (starts.len() == self.chars.len() + 1).then_some(starts);
+    }
+
+    /// Si el texto cambió desde `set_stops`.
+    pub fn needs_stops(&self) -> bool {
+        self.stops.is_none()
     }
 
     fn allowed(&self, i: usize) -> bool {
@@ -92,6 +114,12 @@ impl TextEdit {
         }
     }
 
+    /// Lo que admite el campo desde ahora. No corta lo que ya hay: un texto
+    /// más largo que un límite que bajó solo puede menguar (D187).
+    pub fn set_max(&mut self, max_chars: usize) {
+        self.max_chars = max_chars.max(self.chars.len());
+    }
+
     /// La página cambió el texto: cursor al final, sin selección.
     pub fn set_text(&mut self, s: &str) {
         self.chars = clean(s).chars().take(self.max_chars).collect();
@@ -116,36 +144,37 @@ impl TextEdit {
         removed || n > 0
     }
 
+    /// Pega `s` como [`TextEdit::insert`], pero si no cabe entero lo corta
+    /// entre grupos de letras: medio emoji o una sílaba sin su vocal son otro
+    /// texto. `starts` da las fronteras de un texto (`cluster_starts`) y solo
+    /// se llama si hay que cortar.
+    pub fn paste(&mut self, s: &str, starts: impl FnOnce(&str) -> Vec<bool>) -> bool {
+        let s = clean(s);
+        let (a, b) = self.selection().unwrap_or((0, 0));
+        let room = self.max_chars.saturating_sub(self.chars.len() - (b - a));
+        if s.chars().count() <= room {
+            return self.insert(&s);
+        }
+        // Maquetar un portapapeles entero son decenas de milisegundos: basta
+        // con lo que cabe y el final de su última letra.
+        let starts = starts(&s.chars().take(room + LOOK_AHEAD).collect::<String>());
+        let cut = (0..=room).rev().find(|i| starts.get(*i).copied().unwrap_or(true)).unwrap_or(0);
+        // Ni la primera letra: lo seleccionado se queda.
+        cut > 0 && self.insert(&s.chars().take(cut).collect::<String>())
+    }
+
     /// Retroceso: la selección, o lo de antes del cursor (un emoji compuesto
     /// entero).
     pub fn backspace(&mut self) -> bool {
-        if self.remove_selection() {
-            return true;
-        }
-        if self.caret == 0 {
-            return false;
-        }
-        let from = self.prev_stop(self.caret);
-        self.chars.drain(from..self.caret);
-        self.caret = from;
-        self.anchor = from;
-        self.stops = None;
-        true
+        let (from, to) = self.selection().unwrap_or_else(|| (self.prev_stop(self.caret), self.caret));
+        self.erase(from, to)
     }
 
     /// Supr: la selección, o lo de después del cursor (un emoji compuesto
     /// entero).
     pub fn delete(&mut self) -> bool {
-        if self.remove_selection() {
-            return true;
-        }
-        if self.caret >= self.chars.len() {
-            return false;
-        }
-        let to = self.next_stop(self.caret);
-        self.chars.drain(self.caret..to);
-        self.stops = None;
-        true
+        let (from, to) = self.selection().unwrap_or_else(|| (self.caret, self.next_stop(self.caret)));
+        self.erase(from, to)
     }
 
     /// Mueve el cursor; con `extend` (Mayús) la selección crece desde el
@@ -196,12 +225,17 @@ impl TextEdit {
     }
 
     fn remove_selection(&mut self) -> bool {
-        let Some((a, b)) = self.selection() else {
+        self.selection().is_some_and(|(from, to)| self.erase(from, to))
+    }
+
+    /// Quita lo que va de `from` a `to` y deja ahí el cursor; dice si había algo.
+    fn erase(&mut self, from: usize, to: usize) -> bool {
+        if from >= to {
             return false;
-        };
-        self.chars.drain(a..b);
-        self.caret = a;
-        self.anchor = a;
+        }
+        self.chars.drain(from..to);
+        self.caret = from;
+        self.anchor = from;
         self.stops = None;
         true
     }
@@ -210,7 +244,9 @@ impl TextEdit {
 /// Dónde puede ir el cursor: en las fronteras de carácter que empiezan un
 /// grupo de DirectWrite (`clusters`, el largo de cada uno en UTF-16,
 /// `Canvas::text_clusters`), no dentro de un emoji compuesto (❤️, tonos de
-/// piel, ZWJ). Los grupos no dependen de la dirección del texto, así que en
+/// piel, ZWJ), ni entre lo que DirectWrite separa y se ve como una letra: las
+/// dos mitades de una bandera, sus etiquetas (la de Escocia) y los jamos de una sílaba
+/// coreana. Los grupos no dependen de la dirección del texto, así que en
 /// hebreo o árabe cada letra sigue siendo una parada (D71, D76). Si no cuadran
 /// con el texto, todas lo son.
 pub fn cluster_starts(text: &str, clusters: &[u16]) -> Vec<bool> {
@@ -226,7 +262,37 @@ pub fn cluster_starts(text: &str, clusters: &[u16]) -> Vec<bool> {
     if bounds.last() != starts.last() {
         return all;
     }
-    bounds.iter().map(|b| starts.binary_search(b).is_ok()).collect()
+    let mut out: Vec<bool> = bounds.iter().map(|b| starts.binary_search(b).is_ok()).collect();
+    // Las letras regionales van de dos en dos: cuántas seguidas hay antes.
+    let mut flags = 0;
+    let mut before = '\0';
+    for (i, c) in text.chars().enumerate() {
+        let regional = ('\u{1F1E6}'..='\u{1F1FF}').contains(&c);
+        let tag = ('\u{E0020}'..='\u{E007F}').contains(&c);
+        if i > 0 && (tag || (regional && flags % 2 == 1) || jamos_join(before, c)) {
+            out[i] = false;
+        }
+        flags = if regional { flags + 1 } else { 0 };
+        before = c;
+    }
+    out
+}
+
+/// Si `b` sigue la sílaba coreana de `a`: consonante, vocal y consonante
+/// final, sueltas o con lo primero ya compuesto.
+fn jamos_join(a: char, b: char) -> bool {
+    let (a, b) = (a as u32, b as u32);
+    let lead = |c| matches!(c, 0x1100..=0x115F | 0xA960..=0xA97C);
+    let vowel = |c| matches!(c, 0x1160..=0x11A7 | 0xD7B0..=0xD7C6);
+    let tail = |c| matches!(c, 0x11A8..=0x11FF | 0xD7CB..=0xD7FB);
+    let whole = |c| matches!(c, 0xAC00..=0xD7A3);
+    let open = |c| whole(c) && (c - 0xAC00) % 28 == 0;
+    match b {
+        _ if lead(b) || whole(b) => lead(a),
+        _ if vowel(b) => lead(a) || vowel(a) || open(a),
+        _ if tail(b) => vowel(a) || tail(a) || whole(a),
+        _ => false,
+    }
 }
 
 /// Lo que entra en un campo de una línea: los saltos de línea, los
@@ -268,6 +334,22 @@ pub fn index_at_x(stops: &[f32], x: f32) -> usize {
     best
 }
 
+/// Las franjas, de izquierda a derecha, que tapa la selección de `a` a `b`
+/// (`boxes`: el principio y el ancho de cada carácter). En un texto que mezcla
+/// sentidos, lo seguido puede verse en trozos sueltos.
+pub fn selection_spans(boxes: &[(f32, f32)], a: usize, b: usize) -> Vec<(f32, f32)> {
+    let mut spans: Vec<(f32, f32)> = boxes.get(a..b).unwrap_or_default().to_vec();
+    spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+    spans.dedup_by(|next, prev| {
+        let joined = next.0 <= prev.0 + prev.1 + 0.5;
+        if joined {
+            prev.1 = prev.1.max(next.0 + next.1 - prev.0);
+        }
+        joined
+    });
+    spans
+}
+
 /// Margen que se deja entre el cursor y el borde al desplazar el texto.
 pub const SCROLL_MARGIN: f32 = 8.0;
 
@@ -286,9 +368,39 @@ pub fn scroll_to_show(caret_x: f32, scroll: f32, view_w: f32, content_w: f32) ->
     s.clamp(0.0, max)
 }
 
+/// [`scroll_to_show`] en un texto que se lee de derecha a izquierda (`rtl`): la
+/// holgura del cursor va al final, a la izquierda, y el principio se queda
+/// pegado a su lado.
+pub fn scroll_to_read(caret_x: f32, scroll: f32, view_w: f32, content_w: f32, rtl: bool) -> f32 {
+    if !rtl {
+        return scroll_to_show(caret_x, scroll, view_w, content_w);
+    }
+    // Lo mismo, contado desde la derecha.
+    let hidden = content_w - view_w;
+    if hidden <= 0.0 {
+        return 0.0;
+    }
+    hidden - scroll_to_show(content_w - caret_x, hidden - scroll, view_w, content_w)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_text_read_from_the_right_scrolls_as_the_mirror_of_the_other() {
+        let (view, content) = (180.0, 300.0);
+        // Al principio (a la derecha), quieto; al final, con su holgura.
+        assert_eq!(scroll_to_read(300.0, 120.0, view, content, true), 120.0);
+        assert_eq!(scroll_to_read(0.0, 120.0, view, content, true), -SCROLL_MARGIN);
+        for (caret, scroll) in [(0.0, 0.0), (90.0, 40.0), (250.0, 0.0), (300.0, 10.0)] {
+            let ltr = scroll_to_read(caret, scroll, view, content, false);
+            let rtl = scroll_to_read(content - caret, content - view - scroll, view, content, true);
+            assert_eq!(rtl, content - view - ltr);
+        }
+        // Si cabe, no se desplaza.
+        assert_eq!(scroll_to_read(179.0, 0.0, view, 179.0, true), 0.0);
+    }
 
     #[test]
     fn insert_cleans_newlines_and_respects_max() {
@@ -300,6 +412,40 @@ mod tests {
         assert_eq!(e.text(), "uno dos xa");
         assert!(!e.insert("z"));
         assert_eq!(e.text(), "uno dos xa");
+    }
+
+    #[test]
+    fn a_paste_that_does_not_fit_is_cut_between_groups() {
+        // "ab❤️": con sitio para tres, el corazón no entra a medias.
+        let text = "ab\u{2764}\u{FE0F}";
+        let starts = |_: &str| vec![true, true, true, false, true];
+        let mut e = TextEdit::new("", 3);
+        assert!(e.paste(text, starts));
+        assert_eq!(e.text(), "ab");
+        // Lo seleccionado deja su sitio.
+        let mut e = TextEdit::new("xyz", 4);
+        e.select_all();
+        assert!(e.paste(text, |_| unreachable!("cabe entero")));
+        assert_eq!(e.text(), text);
+        // Ni el primer grupo cabe: lo seleccionado se queda.
+        let mut e = TextEdit::new("xyz", 3);
+        e.move_caret(Motion::Left, true);
+        assert!(!e.paste("\u{2764}\u{FE0F}", |_| vec![true, false, true]));
+        assert_eq!((e.text().as_str(), e.selection()), ("xyz", Some((2, 3))));
+        // Pegar nada sobre una selección la borra, como antes.
+        assert!(e.paste("", |_| unreachable!()));
+        assert_eq!(e.text(), "xy");
+        // De un texto enorme solo se miran las letras que podrían entrar.
+        let mut e = TextEdit::new("", 10);
+        assert!(e.paste(&"a".repeat(500_000), |s| {
+            assert_eq!(s.len(), 10 + LOOK_AHEAD);
+            vec![true; s.len() + 1]
+        }));
+        assert_eq!(e.len(), 10);
+        // Lleno: ni cambia ni se rompe.
+        let mut e = TextEdit::new("xyz", 3);
+        assert!(!e.paste(text, starts));
+        assert_eq!(e.text(), "xyz");
     }
 
     #[test]
@@ -378,6 +524,23 @@ mod tests {
     }
 
     #[test]
+    fn a_text_over_a_lowered_limit_can_only_shrink() {
+        let mut e = TextEdit::new("abcdefgh", 8);
+        e.set_max(4);
+        assert_eq!(e.text(), "abcdefgh", "bajar el límite no corta");
+        assert!(!e.insert("x"));
+        e.backspace();
+        e.set_max(4);
+        assert!(!e.insert("x"), "lo que mengua no vuelve a crecer");
+        for _ in 0..4 {
+            e.backspace();
+        }
+        e.set_max(4);
+        assert!(e.insert("xyz"));
+        assert_eq!(e.text(), "abcx");
+    }
+
+    #[test]
     fn new_cuts_to_max_and_cleans() {
         let e = TextEdit::new("a\nbcdef", 4);
         assert_eq!(e.text(), "a bc");
@@ -446,6 +609,44 @@ mod tests {
     }
 
     #[test]
+    fn what_directwrite_splits_is_still_one_letter() {
+        // Los grupos que da DirectWrite de verdad (el test del campo en `app`
+        // los pide) y cuántos caracteres tiene cada letra que se ve.
+        let flags = "\u{1F1EA}\u{1F1F8}\u{1F1EB}\u{1F1F7}\u{1F1EF}";
+        let scotland = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}";
+        let cases: [(&str, &[u16], &[usize]); 11] = [
+            // Dos banderas y una letra regional suelta.
+            (flags, &[2; 5], &[2, 2, 1]),
+            (scotland, &[2; 7], &[7]),
+            // "한국" descompuesto, y una sílaba hecha con su consonante final
+            // aparte.
+            ("\u{1112}\u{1161}\u{11AB}\u{1100}\u{116E}\u{11A8}", &[1; 6], &[3, 3]),
+            ("\u{D558}\u{11AB}\u{AC00}", &[1; 3], &[2, 1]),
+            // Dos sílabas enteras no se juntan.
+            ("\u{D55C}\u{AD6D}", &[1; 2], &[1, 1]),
+            // Lo que ya venía junto.
+            ("\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}", &[8], &[5]),
+            ("\u{1F44D}\u{1F3FD}", &[4], &[2]),
+            ("1\u{FE0F}\u{20E3}", &[3], &[3]),
+            ("\u{E17}\u{E35}\u{E48}", &[3], &[3]),
+            ("\u{939}\u{93F}", &[2], &[2]),
+            // Una letra regional entre otras.
+            ("a\u{1F1EA}b", &[1, 2, 1], &[1, 1, 1]),
+        ];
+        for (text, clusters, letters) in cases {
+            let starts = cluster_starts(text, clusters);
+            let mut want = vec![false; text.chars().count() + 1];
+            let mut at = 0;
+            want[0] = true;
+            for n in letters {
+                at += n;
+                want[at] = true;
+            }
+            assert_eq!(starts, want, "{text}");
+        }
+    }
+
+    #[test]
     fn right_to_left_letters_are_one_stop_each() {
         // En hebreo la x de las fronteras baja; cada letra es su propio grupo.
         let text = "Call \u{05D0}\u{05DE}\u{05D0} now";
@@ -454,6 +655,33 @@ mod tests {
         e.set_stops(cluster_starts(&e.text(), &[1, 1, 1, 1]));
         assert!(e.backspace());
         assert_eq!(e.text(), "\u{05E9}\u{05DC}\u{05D5}");
+    }
+
+    #[test]
+    fn the_arrows_follow_the_reading_of_the_text() {
+        assert_eq!(Motion::Left.reading(false), Motion::Left);
+        assert_eq!(Motion::Left.reading(true), Motion::Right);
+        assert_eq!(Motion::Right.reading(true), Motion::Left);
+        // El principio es el principio en los dos.
+        assert_eq!(Motion::Home.reading(true), Motion::Home);
+        assert_eq!(Motion::End.reading(true), Motion::End);
+    }
+
+    #[test]
+    fn a_selection_is_one_strip_unless_the_text_mixes_directions() {
+        let left = [(0.0, 10.0), (10.0, 5.0), (15.0, 10.0)];
+        assert_eq!(selection_spans(&left, 0, 3), [(0.0, 25.0)]);
+        assert_eq!(selection_spans(&left, 1, 2), [(10.0, 5.0)]);
+        // Un emoji compuesto: sus dos caracteres dan la misma caja.
+        assert_eq!(selection_spans(&[(0.0, 10.0), (10.0, 18.0), (10.0, 18.0)], 0, 3), [(0.0, 28.0)]);
+        // De derecha a izquierda.
+        let right = [(20.0, 10.0), (10.0, 10.0), (0.0, 10.0)];
+        assert_eq!(selection_spans(&right, 0, 2), [(10.0, 20.0)]);
+        // "ab" y dos letras hebreas: la primera se ve al final.
+        let mixed = [(0.0, 10.0), (10.0, 10.0), (30.0, 10.0), (20.0, 10.0)];
+        assert_eq!(selection_spans(&mixed, 0, 4), [(0.0, 40.0)]);
+        assert_eq!(selection_spans(&mixed, 1, 3), [(10.0, 10.0), (30.0, 10.0)]);
+        assert!(selection_spans(&mixed, 2, 2).is_empty());
     }
 
     #[test]

@@ -5,19 +5,20 @@
 //! rueda. Una línea que no cabe se parte en varias filas (D117).
 
 use crate::commands::{Command, MediaCmd};
-use crate::gfx::{TextStyle, Weight};
+use crate::gfx::{Align, TextStyle, Weight};
 use crate::state::{AppState, LyricsStatus};
 use crate::ui::{wid_n, Ui};
+use notchi_core::bidi::most_rtl;
 use notchi_core::geom::{palette, Point, Rect};
 use notchi_core::i18n::Text;
 use notchi_core::lrc::Lyrics;
 use notchi_core::lyrics_layout::{content_height, offsets, rows, synced_view};
 use notchi_core::timeline::LyricClock;
 
-// Textos de la interfaz (en español, D111).
-const LOOKING: Text = Text::new("Buscando la letra\u{2026}", "Looking for lyrics\u{2026}");
-const NO_LYRICS: Text = Text::new("No hay letra para esta canción", "No lyrics for this song");
-const INSTRUMENTAL: Text = Text::new("Instrumental", "Instrumental");
+// Textos de la interfaz; el inglés es la clave del catálogo (D171).
+const LOOKING: Text = Text::new("Looking for lyrics\u{2026}");
+const NO_LYRICS: Text = Text::new("No lyrics for this song");
+const INSTRUMENTAL: Text = Text::new("Instrumental");
 
 /// Tamaño de la letra sincronizada y de la plana, y hueco entre líneas.
 const SYNCED_SIZE: f32 = 16.0;
@@ -28,6 +29,9 @@ const PLAIN_GAP: f32 = 2.0;
 const LINE_SPACING: f32 = 1.2;
 /// Píxeles de desplazamiento por tic de rueda en la letra plana.
 const WHEEL_STEP: f32 = 36.0;
+
+/// Lo que se deja a la flecha de página cuando las líneas empiezan a su lado.
+const ARROW_ROOM: f32 = 18.0;
 
 /// Estado de la columna, dentro de `PageUiState`.
 #[derive(Clone, Debug, Default)]
@@ -40,13 +44,16 @@ pub struct LyricsUi {
     /// El alto medido de cada línea, y de qué letra, estilo y ancho es.
     heights: Vec<f32>,
     heights_key: u64,
+    /// Si esa letra se lee de derecha a izquierda.
+    rtl: bool,
 }
 
-/// Una huella de la letra, el estilo y el ancho: si cambia, se vuelve a medir.
-fn heights_key(lyrics: &Lyrics, synced: bool, w: f32) -> u64 {
+/// Una huella de la letra, el estilo, el ancho y el lado de la página: si
+/// cambia, se vuelve a medir.
+fn heights_key(lyrics: &Lyrics, synced: bool, w: f32, mirrored: bool) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    synced.hash(&mut h);
+    (synced, mirrored).hash(&mut h);
     w.to_bits().hash(&mut h);
     for l in &lyrics.lines {
         l.text.hash(&mut h);
@@ -71,7 +78,7 @@ fn measure_lines(ui: &mut Ui, lyrics: &Lyrics, style: &TextStyle, w: f32) -> Vec
 }
 
 /// Dibuja la columna de letra en `area` y atiende su entrada.
-pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
+pub fn draw(ui: &mut Ui, st: &mut AppState, mut area: Rect) {
     let now = ui.now;
     let Some(m) = st.media.as_ref() else { return };
     let lu = &mut st.ui.lyrics;
@@ -87,15 +94,11 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
         LyricsStatus::Instrumental => Some(INSTRUMENTAL),
         LyricsStatus::Idle | LyricsStatus::NotFound | LyricsStatus::Error(_) => Some(NO_LYRICS),
     };
-    let Some(lyrics) = st.lyrics.lyrics.as_ref().filter(|_| message.is_none()) else {
+    let found = st.lyrics.lyrics.as_ref().filter(|l| message.is_none() && !l.is_empty());
+    let Some(lyrics) = found else {
         ui.c.text(&message.unwrap_or(NO_LYRICS), area, &msg_style);
         return;
     };
-    if lyrics.is_empty() {
-        ui.c.text(&NO_LYRICS, area, &msg_style);
-        return;
-    }
-    let mut cmds = Vec::new();
     let synced = synced_view(lyrics.synced, m.timeline.has_duration());
     let style = if synced {
         TextStyle::new(SYNCED_SIZE).weight(Weight::Bold)
@@ -103,9 +106,24 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
         TextStyle::new(PLAIN_SIZE).color(palette::TEXT)
     }
     .wrap()
-    .line_spacing(LINE_SPACING);
-    let key = heights_key(lyrics, synced, area.w);
-    if lu.heights_key != key || lu.heights.len() != lyrics.lines.len() {
+    .line_spacing(LINE_SPACING)
+    .user();
+    let key = heights_key(lyrics, synced, area.w, ui.c.mirrored());
+    let new = lu.heights_key != key || lu.heights.len() != lyrics.lines.len();
+    if new {
+        lu.rtl = most_rtl(lyrics.lines.iter().map(|l| l.text.as_str()));
+    }
+    // Cada letra, al lado por el que se empieza a leer (lo dicen la mayoría de
+    // sus líneas), sea cual sea el idioma de la app. En el de fuera está la
+    // flecha de página: se le deja su sitio.
+    let (side, edge) = if lu.rtl == ui.c.mirrored() {
+        (Align::Start, area.x)
+    } else {
+        area.w -= ARROW_ROOM;
+        (Align::End, area.right())
+    };
+    let style = style.align(side);
+    if new {
         lu.heights = measure_lines(ui, lyrics, &style, area.w);
         lu.heights_key = key;
     }
@@ -121,14 +139,14 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
             let r = Rect::new(area.x, cy - row.h / 2.0, area.w, row.h);
             if !line.text.trim().is_empty() {
                 let saved = ui.c.save_transform();
-                ui.c.scale_about(Point::new(area.x, cy), row.scale);
+                ui.c.scale_about(Point::new(edge, cy), row.scale);
                 ui.c.text(&line.text, r, &style.color(palette::TEXT.with_alpha(row.alpha)));
                 ui.c.restore_transform(saved);
             }
             let (y0, y1) = (r.y.max(area.y), r.bottom().min(area.bottom()));
             let hit = Rect::new(r.x, y0, r.w, y1 - y0);
             if hit.h > 4.0 && ui.button(wid_n("lyrics.row", row.index as u64), hit).clicked {
-                cmds.push(Command::Media(MediaCmd::Seek(line.time_s)));
+                st.cmds.push(Command::Media(MediaCmd::Seek(line.time_s)));
             }
         }
         if m.is_playing() {
@@ -156,5 +174,4 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, area: Rect) {
         }
     }
     ui.c.unclip();
-    st.cmds.extend(cmds);
 }

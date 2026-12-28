@@ -14,6 +14,22 @@ pub mod table;
 
 pub use book::DeviceBook;
 
+/// Cuándo contestó algo de hace `ago_s` segundos, como se haya elegido
+/// (`Thing::LastSeen`): "visto hace un momento", "visto hace 12 min" o "visto
+/// hace 2 h" ("seen just now", "seen 12 min ago", "seen 2 h ago"); lo mismo con
+/// sus minutos y según "Duraciones"; la hora (o el día), o nada.
+pub fn seen_text(ago_s: f64, now: &crate::datetime::LocalDateTime, how: usize) -> String {
+    let s = ago_s.max(0.0);
+    match how {
+        2 => crate::shown_as::moment(now, s),
+        3 => String::new(),
+        _ if s < 60.0 => crate::t!("seen just now").into(),
+        1 => crate::tf!("seen {time} ago", time = crate::resources::uptime_text(s as u64)),
+        _ if s < 3600.0 => crate::tf!("seen {m} min ago", m = (s / 60.0) as u64),
+        _ => crate::tf!("seen {h} h ago", h = (s / 3600.0) as u64),
+    }
+}
+
 /// Lo que es el dispositivo, para su icono y su nombre de reserva.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

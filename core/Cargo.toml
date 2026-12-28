@@ -9,6 +9,15 @@ description = "Lógica pura del notch, sin llamadas al sistema (testeable en cua
 [lib]
 name = "notchi_core"
 
+# Los idiomas de pega de los tests (D202): la app la pide solo en sus
+# `dev-dependencies`, así que no llega al exe.
+[features]
+pseudo = []
+
 [dependencies]
 serde.workspace = true
+serde_json.workspace = true
+
+# Lee los catálogos de `locales/` al compilar (D171); no va en el exe.
+[build-dependencies]
 serde_json.workspace = true

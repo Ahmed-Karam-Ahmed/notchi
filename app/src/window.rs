@@ -1,23 +1,24 @@
 //! Creación de ventanas, elección de monitor y reloj de frames enganchado al vblank.
 // Lo que aún no se usa lo usarán los planes siguientes (Música, Shelf, ajustes).
-#![allow(dead_code)]
 
 use crate::clock;
 use crate::events::{SendHwnd, WM_APP_FRAME};
+use notchi_core::displays::{Connected, PxRect, Screen};
 use notchi_core::frametime::{period_for_hz, VsyncTimeline, OFF_RHYTHM_LIMIT};
-use notchi_core::settings::{choose_monitor, MonitorChoice};
+
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
-use windows::core::{w, Result, PCWSTR};
+use windows::core::{w, Result, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{BOOL, HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::DwmFlush;
 use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1, IDXGIOutput};
 use windows::Win32::Graphics::Gdi::{
     EnumDisplayDevicesW, EnumDisplayMonitors, EnumDisplaySettingsW, GetMonitorInfoW, MonitorFromPoint, DEVMODEW, DISPLAY_DEVICEW,
-    ENUM_CURRENT_SETTINGS, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTOPRIMARY,
+    ENUM_CURRENT_SETTINGS, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -97,6 +98,17 @@ pub fn register_classes(island_proc: WndProc, helper_proc: WndProc, settings_pro
     }
 }
 
+/// Las clases para los tests, con ventanas que no hacen nada. Se registran una
+/// vez por proceso, y los tests van a la vez en varios hilos.
+#[cfg(test)]
+pub fn register_quiet_classes() {
+    unsafe extern "system" fn quiet(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> windows::Win32::Foundation::LRESULT {
+        DefWindowProcW(h, m, w, l)
+    }
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| register_classes(quiet, quiet, quiet).expect("clases"));
+}
+
 /// El notch: ventana de herramienta sin borde, siempre encima, que no se
 /// activa, por capas con alfa por píxel (sin botón en la barra de tareas,
 /// nunca roba el foco al hacer clic).
@@ -124,8 +136,11 @@ pub fn create_island_window() -> Result<HWND> {
 /// dibuja DirectComposition y nunca recibe entrada. La ventana del notch solo
 /// lleva entonces la máscara de clics (un bitmap por capas), y ratón, lápiz y
 /// toque siguen su alfa. Es propiedad de la del notch, así que queda justo
-/// encima de ella cada vez que se eleva.
-pub fn create_visual_window(island: HWND) -> Result<HWND> {
+/// encima de ella cada vez que se eleva. `out`: su notch está fuera de las
+/// capturas, y ella nace fuera: lleva los píxeles, y enseñarla antes la dejaría
+/// salir en una grabación, o en la copia de su propio cristal. Devuelve también
+/// si quedó como se pedía.
+pub fn create_visual_window(island: HWND, out: bool) -> Result<(HWND, bool)> {
     let visual = unsafe {
         CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
@@ -142,85 +157,14 @@ pub fn create_visual_window(island: HWND) -> Result<HWND> {
             None,
         )?
     };
-    VISUAL.with(|v| v.set(visual.0 as isize));
-    // Lleva los píxeles: fuera de las capturas también si el cristal lo pide (D113).
-    if CAPTURE.with(|c| c.get()) {
-        unsafe {
-            let _ = SetWindowDisplayAffinity(visual, WDA_EXCLUDEFROMCAPTURE);
-        }
-    }
-    Ok(visual)
+    Ok((visual, !out || set_affinity(visual, true)))
 }
 
-// Ventanas fuera de las capturas (`exclude_from_capture`, `windows_build`):
-// lo piden el cristal y el ajuste "Ocultar en capturas" (D117).
-thread_local! {
-    // Lo que Windows tiene dicho ahora: el notch fuera de las capturas. Solo
-    // el hilo de la UI.
-    static CAPTURE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    // Quién lo pide: el cristal y el usuario. Fuera si cualquiera lo pide.
-    static GLASS_WANTS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    static USER_WANTS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    // La ventana visual, cuando el renderer GPU la creó (0 antes).
-    static VISUAL: std::cell::Cell<isize> = const { std::cell::Cell::new(0) };
-}
-
-/// La ventana visual, si el renderer GPU creó una.
-fn visual() -> Option<HWND> {
-    let v = VISUAL.with(|v| v.get());
-    (v != 0).then_some(HWND(v as *mut core::ffi::c_void))
-}
-
-/// El cristal pide dejar el notch fuera de capturas, grabaciones y
-/// pantallas compartidas (`on`), o ya no lo pide (D113). Sigue fuera si el
-/// usuario lo pidió. True si Windows tiene el notch como se pidió.
-pub fn exclude_from_capture(hwnd: HWND, on: bool) -> bool {
-    GLASS_WANTS.with(|g| g.set(on));
-    let want = on || USER_WANTS.with(|u| u.get());
-    apply_capture(hwnd, want)
-}
-
-/// El ajuste "Ocultar en capturas" (D117): el notch fuera de las capturas
-/// con cualquier estilo. Sin él, fuera solo si el cristal lo pide.
-pub fn hide_in_capture(hwnd: HWND, on: bool) {
-    USER_WANTS.with(|u| u.set(on));
-    let want = on || GLASS_WANTS.with(|g| g.get());
-    apply_capture(hwnd, want);
-}
-
-/// Deja el notch fuera de las capturas (`on`) o dentro: la ventana del notch
-/// y la visual, donde dibuja el renderer GPU. True si Windows tiene lo pedido.
-fn apply_capture(hwnd: HWND, on: bool) -> bool {
-    if CAPTURE.with(|c| c.get()) == on {
-        return true;
-    }
-    let want = if on { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE };
-    let set = |h: HWND| unsafe {
-        if SetWindowDisplayAffinity(h, want).is_err() {
-            return false;
-        }
-        let mut got = 0u32;
-        GetWindowDisplayAffinity(h, &mut got).is_ok() && got == want.0
-    };
-    // Las dos, aunque la primera se niegue.
-    let island = set(hwnd);
-    let ok = visual().is_none_or(set) && island;
-    if ok {
-        CAPTURE.with(|c| c.set(on));
-        crate::pinfo!("capture: notch {}", if on { "left out" } else { "back in" });
-    } else if on {
-        // A medias no sirve: las dos vuelven a las capturas.
-        unsafe {
-            let _ = SetWindowDisplayAffinity(hwnd, WDA_NONE);
-            if let Some(v) = visual() {
-                let _ = SetWindowDisplayAffinity(v, WDA_NONE);
-            }
-        }
-        crate::pwarn!("capture: Windows refused to leave the notch out");
-    } else {
-        crate::pwarn!("capture: putting the notch back in failed");
-    }
-    ok
+/// Le dice a Windows si `hwnd` queda fuera de las capturas. True si quedó así.
+pub fn set_affinity(hwnd: HWND, out: bool) -> bool {
+    let want = if out { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE };
+    let mut got = 0u32;
+    unsafe { SetWindowDisplayAffinity(hwnd, want).is_ok() && GetWindowDisplayAffinity(hwnd, &mut got).is_ok() && got == want.0 }
 }
 
 /// El número de compilación de Windows (19041 = Windows 10 versión 2004, la
@@ -256,7 +200,7 @@ pub fn create_helper_window() -> Result<HWND> {
         CreateWindowExW(
             WS_EX_TOOLWINDOW,
             HELPER_CLASS,
-            w!("Notchi Helper"),
+            &HSTRING::from(crate::paths::helper_title()),
             WS_POPUP,
             0,
             0,
@@ -281,19 +225,22 @@ pub struct MonitorInfo {
 }
 
 impl MonitorInfo {
-    pub fn scale(&self) -> f32 {
-        self.dpi as f32 / 96.0
-    }
-    /// Y de la que cuelga el notch: bajo una barra de tareas arriba, si no el borde del monitor.
-    pub fn top(&self) -> i32 {
-        if self.work.top > self.rect.top && self.work.left <= self.rect.left && self.work.right >= self.rect.right {
-            self.work.top
-        } else {
-            self.rect.top
+    /// Lo que necesita `core::displays` para colocar el notch.
+    pub fn screen(&self) -> Screen {
+        Screen {
+            rect: px_rect(&self.rect),
+            work: px_rect(&self.work),
+            dpi: self.dpi,
         }
     }
-    pub fn center_x(&self) -> i32 {
-        (self.rect.left + self.rect.right) / 2
+}
+
+pub fn px_rect(r: &RECT) -> PxRect {
+    PxRect {
+        left: r.left,
+        top: r.top,
+        right: r.right,
+        bottom: r.bottom,
     }
 }
 
@@ -317,16 +264,14 @@ pub fn monitor_info(hmon: HMONITOR) -> Option<MonitorInfo> {
     }
 }
 
-/// Un monitor conectado: su asa, su identificador de dispositivo (no cambia
-/// al reconectarlo; D103), su nombre (`\\.\DISPLAY1`), su rectángulo en
-/// píxeles de pantalla y si es el principal.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Display {
-    pub handle: isize,
-    pub id: String,
-    pub name: String,
-    pub rect: RECT,
-    pub primary: bool,
+/// Los monitores conectados, dos listas en el mismo orden: las medidas de cada
+/// uno con su asa, y lo que sabe de él `core::displays`: su identificador de
+/// dispositivo (no cambia al reconectarlo; D103), su nombre (`\\.\DISPLAY1`) y
+/// si es el principal.
+#[derive(Default)]
+pub struct Displays {
+    pub info: Vec<MonitorInfo>,
+    pub on: Vec<Connected>,
 }
 
 /// El `DeviceID` del monitor conectado a la salida `name` (`\\.\DISPLAY1`),
@@ -342,50 +287,37 @@ fn monitor_id(name: &[u16]) -> Option<String> {
 }
 
 /// Los monitores conectados ahora mismo.
-pub fn displays() -> Vec<Display> {
+pub fn displays() -> Displays {
     unsafe extern "system" fn each(hmon: HMONITOR, _hdc: HDC, _rect: *mut RECT, lp: LPARAM) -> BOOL {
-        let out = &mut *(lp.0 as *mut Vec<Display>);
+        let out = &mut *(lp.0 as *mut Displays);
         let mut mi = MONITORINFOEXW::default();
         mi.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
         if GetMonitorInfoW(hmon, &mut mi as *mut MONITORINFOEXW as *mut MONITORINFO).as_bool() {
             let len = mi.szDevice.iter().position(|&c| c == 0).unwrap_or(mi.szDevice.len());
             let name = String::from_utf16_lossy(&mi.szDevice[..len]);
-            out.push(Display {
-                handle: hmon.0 as isize,
-                id: monitor_id(&mi.szDevice).unwrap_or_else(|| name.clone()),
-                name,
-                rect: mi.monitorInfo.rcMonitor,
-                primary: mi.monitorInfo.dwFlags & MONITORINFOF_PRIMARY != 0,
-            });
+            if let Some(info) = monitor_info(hmon) {
+                out.info.push(info);
+                out.on.push(Connected {
+                    id: monitor_id(&mi.szDevice).unwrap_or_else(|| name.clone()),
+                    name,
+                    primary: mi.monitorInfo.dwFlags & MONITORINFOF_PRIMARY != 0,
+                    screen: info.screen(),
+                });
+            }
         }
         BOOL(1)
     }
-    let mut out: Vec<Display> = Vec::new();
+    let mut out = Displays::default();
     unsafe {
-        let _ = EnumDisplayMonitors(None, None, Some(each), LPARAM(&mut out as *mut Vec<Display> as isize));
+        let _ = EnumDisplayMonitors(None, None, Some(each), LPARAM(&mut out as *mut Displays as isize));
     }
     out
 }
 
-pub fn pick_monitor(choice: &MonitorChoice) -> MonitorInfo {
-    let all = displays();
-    let keys: Vec<(String, String, bool)> = all.iter().map(|d| (d.id.clone(), d.name.clone(), d.primary)).collect();
-    let picked = choose_monitor(choice, &keys).and_then(|(id, _, _)| all.iter().find(|d| &d.id == id));
-    // El elegido no está conectado: se usa el principal y la elección se
-    // conserva (vuelve sola al reconectarlo; D103).
-    let found = picked.is_some_and(|d| match choice {
-        MonitorChoice::Primary => true,
-        MonitorChoice::Named(n) => &d.name == n,
-        MonitorChoice::Device { id, name } => &d.id == id || &d.name == name,
-    });
-    if !found {
-        crate::pinfo!("monitor: the chosen one is not connected; using the primary one");
-    }
-    let hmon = match picked {
-        Some(d) => HMONITOR(d.handle as *mut core::ffi::c_void),
-        None => unsafe { MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY) },
-    };
-    monitor_info(hmon).unwrap_or(MonitorInfo {
+/// Dónde empieza el notch si al arrancar no hay ninguna pantalla en la lista:
+/// la principal según Windows o, si tampoco la da, una de 1920×1080.
+pub fn some_display() -> (MonitorInfo, Connected) {
+    let info = monitor_info(unsafe { MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY) }).unwrap_or(MonitorInfo {
         handle: 0,
         rect: RECT {
             left: 0,
@@ -400,7 +332,33 @@ pub fn pick_monitor(choice: &MonitorChoice) -> MonitorInfo {
             bottom: 1040,
         },
         dpi: 96,
-    })
+    });
+    let on = Connected {
+        primary: true,
+        screen: info.screen(),
+        ..Default::default()
+    };
+    (info, on)
+}
+
+/// El asa de la pantalla donde está el cursor; en un hueco, la más cercana.
+pub fn cursor_monitor() -> isize {
+    let mut p = POINT::default();
+    unsafe {
+        let _ = GetCursorPos(&mut p);
+        MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST).0 as isize
+    }
+}
+
+/// Si `w` es la ventana de un notch de este proceso.
+pub fn is_notch(w: HWND) -> bool {
+    let mut class = [0u16; 32];
+    let mut pid = 0u32;
+    unsafe {
+        GetWindowThreadProcessId(w, Some(&mut pid));
+        let n = GetClassNameW(w, &mut class).max(0) as usize;
+        pid == GetCurrentProcessId() && class[..n] == *ISLAND_CLASS.as_wide()
+    }
 }
 
 // ---------------------------------------------------------------- reloj de frames
@@ -513,8 +471,6 @@ struct ClockShared {
     monitor: AtomicIsize,
     /// El reloj se reanudó tras estar parado (lo limpia la UI).
     resumed: AtomicBool,
-    /// Vblanks entre el frame anterior enviado y el más reciente.
-    periods: AtomicU32,
     /// Frecuencia del modo de pantalla (Hz, 0 = desconocida).
     nominal_hz: AtomicU32,
     /// Cambió la configuración de pantalla: releer la frecuencia y la salida.
@@ -533,7 +489,6 @@ impl ClockShared {
             period: AtomicU64::new(period_for_hz(hz).to_bits()),
             monitor: AtomicIsize::new(monitor),
             resumed: AtomicBool::new(true),
-            periods: AtomicU32::new(1),
             nominal_hz: AtomicU32::new(hz),
             display_changed: AtomicBool::new(false),
         }
@@ -578,8 +533,6 @@ pub struct FrameTick {
     pub period: f64,
     /// Primer frame tras estar parado el reloj.
     pub resumed: bool,
-    /// Vblanks desde el frame anterior enviado (1 = ninguno saltado).
-    pub periods: u32,
 }
 
 /// Envía `WM_APP_FRAME` en cada barrido vertical de la pantalla del notch
@@ -609,6 +562,18 @@ impl FrameClock {
             *a = on;
             self.shared.cv.notify_all();
         }
+    }
+
+    #[cfg(test)]
+    pub fn is_active(&self) -> bool {
+        *self.shared.active.lock().unwrap()
+    }
+
+    /// Un frame en el próximo vblank, aunque el reloj duerma entre dos frames
+    /// ambientales: lo que hace el usuario no espera a la siesta (D196).
+    pub fn request(&self) {
+        self.set_divisor(1);
+        self.set_active(true);
     }
 
     /// Enviar cada `n` vblanks (1 = cada refresco).
@@ -642,7 +607,6 @@ impl FrameClock {
             vblank: f64_load(&self.shared.latest),
             period: self.period(),
             resumed: self.shared.resumed.swap(false, Ordering::AcqRel),
-            periods: self.shared.periods.load(Ordering::Acquire),
         }
     }
 
@@ -773,7 +737,6 @@ fn clock_thread(s: Arc<ClockShared>, hwnd: SendHwnd) {
             continue;
         }
         if !s.pending.swap(true, Ordering::AcqRel) {
-            s.periods.store(since_post.min(1000), Ordering::Release);
             since_post = 0;
             unsafe {
                 let _ = PostMessageW(hwnd.hwnd(), WM_APP_FRAME, WPARAM(0), LPARAM(0));
@@ -782,14 +745,105 @@ fn clock_thread(s: Arc<ClockShared>, hwnd: SendHwnd) {
     }
 }
 
+/// Da la vuelta al marco de una ventana con barra de título, como hace Windows
+/// en árabe: los botones a la izquierda y el icono a la derecha (D220).
+/// `DWMWA_NONCLIENT_RTL_LAYOUT` solo los dibuja allí: los clics siguen a la
+/// derecha. El estilo mueve las dos cosas, y también la x de lo de dentro, que
+/// deshacen `client_x` y `Gfx::blit_to`: quien la refleja es `Ui`.
+pub fn turn_frame(hwnd: HWND, turned: bool) {
+    use windows::Win32::UI::WindowsAndMessaging::*;
+    let flag = WS_EX_LAYOUTRTL.0 as isize;
+    unsafe {
+        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, if turned { ex | flag } else { ex & !flag });
+        let same = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
+        let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, same | SWP_FRAMECHANGED);
+    }
+}
+
+/// La x del ratón (px) contada desde la izquierda, en una ventana de `w` de
+/// ancho con el marco del revés (`turned`) o no. Es la cuenta de
+/// `ScreenToClient`: el origen está en el borde derecho, no en el último píxel.
+pub fn client_x(x: i32, w: i32, turned: bool) -> i32 {
+    if turned {
+        w - x
+    } else {
+        x
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
+    fn a_turned_frame_is_pressed_where_its_buttons_are() {
+        // Una ventana que no se enseña: Windows ya dice qué hay en cada punto.
+        use windows::Win32::Graphics::Gdi::ScreenToClient;
+        use windows::Win32::UI::WindowsAndMessaging::*;
+        unsafe {
+            let hwnd = CreateWindowExW(
+                WINDOW_EX_STYLE::default(),
+                w!("STATIC"),
+                w!(""),
+                WS_OVERLAPPEDWINDOW,
+                100,
+                100,
+                600,
+                300,
+                None,
+                None,
+                None,
+                None,
+            )
+            .expect("ventana");
+            let hit = |x: i32, y: i32| DefWindowProcW(hwnd, WM_NCHITTEST, WPARAM(0), LPARAM(((y << 16) | x) as isize)).0 as u32;
+            // La x del primer punto de `what` a la altura del título.
+            let first = |what: u32| (100..700).find(|x| hit(*x, 115) == what);
+            let mut rc = RECT::default();
+            let mut seen = Vec::new();
+            for turned in [false, true, false] {
+                turn_frame(hwnd, turned);
+                let close = first(HTCLOSE).expect("el botón de cerrar");
+                assert_eq!(close < 300, turned, "{close}");
+                // El ratón de la ventana, siempre desde la izquierda.
+                GetClientRect(hwnd, &mut rc).unwrap();
+                let left = |x: i32| {
+                    let mut p = POINT { x, y: 200 };
+                    let _ = ScreenToClient(hwnd, &mut p);
+                    client_x(p.x, rc.right, turned)
+                };
+                assert_eq!(left(400) - left(150), 250, "{turned}");
+                seen.push(left(150));
+            }
+            assert_eq!(seen, [seen[0]; 3], "el mismo punto, con los dos marcos");
+            let _ = DestroyWindow(hwnd);
+        }
+    }
+
+    #[test]
     fn window_classes_carry_the_product_name() {
         for class in [ISLAND_CLASS, HELPER_CLASS, VISUAL_CLASS, SETTINGS_CLASS] {
             assert!(unsafe { class.to_string() }.unwrap().starts_with("Notchi."));
+        }
+    }
+
+    #[test]
+    fn the_visual_window_is_born_out_of_the_captures() {
+        // Se crea al llegar la GPU, con el notch ya fuera: si naciera dentro,
+        // saldría en una grabación hasta que algo volviera a pedirlo.
+        register_quiet_classes();
+        for out in [false, true] {
+            let island = create_island_window().unwrap();
+            let (visual, done) = create_visual_window(island, out).unwrap();
+            let mut got = 0u32;
+            unsafe {
+                GetWindowDisplayAffinity(visual, &mut got).unwrap();
+                // La visual es de la otra: se va con ella.
+                DestroyWindow(island).unwrap();
+                assert!(!IsWindow(visual).as_bool());
+            }
+            assert!(done && (got != 0) == out);
         }
     }
 
@@ -815,8 +869,30 @@ mod tests {
     }
 
     #[test]
+    fn a_requested_frame_does_not_wait_for_the_ambient_nap() {
+        // Música abierta va a 4 fps (O7): un clic esperaba hasta 250 ms (D196).
+        let clock = FrameClock {
+            shared: Arc::new(ClockShared::new(60, 0)),
+        };
+        clock.set_active(true);
+        clock.set_divisor(15);
+        let s = clock.shared.clone();
+        let nap = std::thread::spawn(move || {
+            let t0 = std::time::Instant::now();
+            (s.nap(15, std::time::Duration::from_millis(800)), t0.elapsed())
+        });
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        clock.request();
+        let (cut, took) = nap.join().unwrap();
+        assert!(cut, "el frame pedido debía cortar la siesta");
+        assert!(took < std::time::Duration::from_millis(300), "{took:?}");
+        // Y sale en el próximo vblank, no en el que tocaba al ambiental.
+        assert_eq!(clock.shared.divisor.load(Ordering::Relaxed), 1);
+    }
+
+    #[test]
     fn displays_lists_the_primary_monitor() {
-        let d = displays();
+        let d = displays().on;
         assert!(d.iter().any(|m| m.primary), "{d:?}");
         assert!(d.iter().all(|m| m.name.starts_with(r"\\.\DISPLAY")), "{d:?}");
     }

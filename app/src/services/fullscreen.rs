@@ -1,48 +1,47 @@
 //! Pantalla completa: el notch se esconde mientras un juego, un vídeo o una
 //! presentación cubre su monitor (D93), y vuelve a ponerse encima cuando
-//! otra ventana pasa a primer plano (D94).
+//! otra ventana pasa a primer plano (D94). Con varios notches, cada señal los
+//! mira todos una vez, y cada pantalla tiene su veredicto (D350).
 //!
 //! Everything is event-driven (nothing polls):
 //! * the shell's `ABN_FULLSCREENAPP` notification, delivered to the helper
 //!   window registered as an AppBar. It never calls `ABM_SETPOS`, so it
 //!   reserves no screen space;
+//! * Notchi (D184): si el shell no admite AppBars (Rusty Files en lugar del
+//!   Explorador rechaza `ABM_NEW`), los mismos avisos por el gancho del shell
+//!   (`shell_hook`), que Windows manda sin pasar por la barra de tareas;
 //! * a global out-of-context `EVENT_SYSTEM_FOREGROUND` WinEvent hook;
-//! * Notchi (O1): solo si el AppBar no se pudo registrar,
-//!   `EVENT_OBJECT_LOCATIONCHANGE` hooks scoped to the thread of the foreground
-//!   window (and of a full-screen window kept while focus is on another
-//!   monitor), so F11 in a browser is noticed. Con el AppBar no se ponen:
-//!   fuera de contexto, cada movimiento del ratón o del caret de la app en
-//!   primer plano despertaba el hilo de UI (200-334 veces/s medidas) y
-//!   `ABN_FULLSCREENAPP` ya avisa de F11. The callback ignores everything but
-//!   `OBJID_WINDOW` of the watched windows, and a move only triggers a full
-//!   re-evaluation when it changes how the window relates to the island's
-//!   monitor (spans it, covers it, sits on it).
+//! * `EVENT_OBJECT_DESTROY`..`HIDE` del hilo de cada ventana que cubre un
+//!   monitor con notch, solo mientras lo cubre.
 //!
-//! Every signal runs the same rule ([`evaluate`]) and only changes are
-//! reported. WinEvent callbacks are free functions running on the thread that
+//! Nunca `EVENT_OBJECT_LOCATIONCHANGE` (O1): fuera de contexto, cada
+//! movimiento del ratón o del caret de la app en primer plano despertaba el
+//! hilo de UI (200-334 veces/s medidas) aunque el filtro lo descartara.
+//!
+//! Every signal runs the same rule (`notchi_core::cover`) and only changes
+//! are reported. WinEvent callbacks are free functions running on the thread that
 //! installed them (the UI thread), so the shared state lives in a thread-local.
 //!
-use crate::events::{AppEvent, EventSink, WM_APP_APPBAR};
+use crate::events::{AppEvent, EventSink, SendHwnd, WM_APP_APPBAR, WM_APP_SHELL_FULLSCREEN};
+use crate::services::shell_hook::ShellHook;
+use crate::sys::{self, class_name, cloaked};
+use notchi_core::cover::{Cover, Look, Shell, Why};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use windows::core::PCWSTR;
-use windows::Win32::Foundation::{E_UNEXPECTED, HMODULE, HWND, LPARAM, POINT, RECT, WPARAM};
-use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
-use windows::Win32::Graphics::Gdi::{
-    GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, HMONITOR, MONITORINFO, MONITOR_DEFAULTTONULL, MONITOR_DEFAULTTOPRIMARY,
-};
+use windows::core::{w, Owned, PCWSTR};
+use windows::Win32::Foundation::{GetLastError, SetLastError, E_UNEXPECTED, HWND, RECT, WIN32_ERROR, WPARAM};
+use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, HMONITOR, MONITORINFO, MONITOR_DEFAULTTONULL};
 use windows::Win32::System::Threading::GetCurrentProcessId;
-use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
+use windows::Win32::UI::Accessibility::HWINEVENTHOOK;
 use windows::Win32::UI::Shell::{
     SHAppBarMessage, SHQueryUserNotificationState, ABM_NEW, ABM_REMOVE, ABN_FULLSCREENAPP, APPBARDATA, QUERY_USER_NOTIFICATION_STATE,
     QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowExW, GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetShellWindow, GetWindow, GetWindowLongW, GetWindowRect,
-    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, IsZoomed, CHILDID_SELF, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE,
-    EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND, GWL_STYLE, GW_HWNDPREV, OBJID_WINDOW, WINEVENT_OUTOFCONTEXT, WS_CAPTION,
-    WS_THICKFRAME,
+    FindWindowW, GetDesktopWindow, GetForegroundWindow, GetShellWindow, GetTopWindow, GetWindow, GetWindowLongW, GetWindowRect, IsIconic,
+    IsWindow, IsWindowVisible, IsZoomed, CHILDID_SELF, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_SYSTEM_FOREGROUND, GWL_EXSTYLE,
+    GWL_STYLE, GW_HWNDNEXT, GW_HWNDPREV, OBJID_WINDOW, WS_CAPTION, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_THICKFRAME,
 };
 
 /// Desktop and shell surfaces that cover a whole monitor without being a
@@ -72,11 +71,18 @@ const POPUP_CLASSES: [&str; 7] = [
     "TopLevelWindowForOverflowXamlIsland",
 ];
 
-/// Re-runs of [`evaluate`] when signals arrive while it is running.
+/// Re-runs of [`look_again`] when signals arrive while it is running.
 const MAX_PASSES: usize = 3;
+
+/// Cuántas ventanas mira [`on_top`] como mucho.
+const MAX_WINDOWS: usize = 4096;
 
 thread_local! {
     static WATCH: RefCell<Option<Rc<Watch>>> = const { RefCell::new(None) };
+    /// Las pantallas con notch ([`watch`]).
+    static DISPLAYS: RefCell<Vec<isize>> = const { RefCell::new(Vec::new()) };
+    /// Cuántas estaban tapadas tras cada cambio que la app aún no atendió.
+    static STEPS: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
 }
 
 static WARNED_THREAD_HOOK: AtomicBool = AtomicBool::new(false);
@@ -84,50 +90,79 @@ static WARNED_THREAD_HOOK: AtomicBool = AtomicBool::new(false);
 /// Shared by the AppBar path and the WinEvent callbacks (UI thread only).
 struct Watch {
     sink: EventSink,
-    pid: u32,
-    /// The state last reported to the app.
-    fullscreen: Cell<bool>,
-    /// Cached island window (looked up by class, our process only).
-    island: Cell<HWND>,
-    /// Foreground window at the last evaluation.
-    fg: Cell<Tracked>,
-    /// The window that made the island's monitor full-screen. Kept while the
-    /// focus is on another monitor (watching a video on one screen while
-    /// working on the other); null otherwise.
-    culprit: Cell<Tracked>,
-    thread_hooks: RefCell<Vec<ThreadHooks>>,
-    /// Vigilar los movimientos de la ventana en primer plano: solo sin el
-    /// aviso del shell (sin AppBar), O1.
-    moves: Cell<bool>,
+    /// Lo último que se vio de cada pantalla con notch, y qué ventana la cubre.
+    cover: RefCell<Cover>,
+    /// Uno por hilo con una ventana que cubre una de ellas.
+    thread_hooks: RefCell<Vec<ThreadHook>>,
     busy: Cell<bool>,
     dirty: Cell<bool>,
 }
 
-/// A window and its geometry at the last evaluation, so that the per-move
-/// location events can cheaply tell whether anything relevant changed.
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct Tracked {
-    hwnd: HWND,
-    /// A visible foreign app window whose rect contains the island's monitor.
-    spans: bool,
-    /// `spans`, and frameless and not maximized: full screen on its own.
-    covers: bool,
-    on_island_monitor: bool,
+impl Watch {
+    fn new(sink: EventSink) -> Self {
+        Self {
+            sink,
+            cover: RefCell::default(),
+            thread_hooks: RefCell::default(),
+            busy: Cell::new(false),
+            dirty: Cell::new(false),
+        }
+    }
+
+    /// Vuelve a mirar y lo cuenta si algo cambió.
+    fn look(&self) -> bool {
+        let changed = look_again(self);
+        if changed {
+            self.sink.send(AppEvent::Fullscreen);
+        }
+        changed
+    }
 }
 
-impl Tracked {
-    const NONE: Tracked = Tracked {
-        hwnd: HWND(std::ptr::null_mut()),
-        spans: false,
-        covers: false,
-        on_island_monitor: false,
-    };
+/// Quién avisa de que una ventana entra o sale de pantalla completa sin que
+/// cambie la de primer plano (F11, un vídeo).
+enum Signal {
+    AppBar,
+    ShellHook(#[allow(dead_code)] ShellHook), // se guarda para que, al soltarlo, pare su hilo
+    /// Nadie: se nota al cambiar la ventana en primer plano.
+    ForegroundOnly,
+}
+
+impl Signal {
+    /// El gancho del shell solo se prueba si el AppBar no se pudo registrar.
+    fn choose(appbar: bool, shell_hook: impl FnOnce() -> Option<ShellHook>) -> Self {
+        if appbar {
+            Self::AppBar
+        } else {
+            shell_hook().map_or(Self::ForegroundOnly, Self::ShellHook)
+        }
+    }
+
+    fn register(helper: HWND) -> Self {
+        let refused = register_appbar(helper);
+        let signal = Self::choose(refused.is_none(), || ShellHook::start(SendHwnd::new(helper)));
+        if let Some(why) = refused {
+            match signal {
+                Self::ForegroundOnly => {
+                    crate::pwarn!("fullscreen: AppBar registration failed ({why}) and no shell hook; relying on the foreground window")
+                }
+                _ => crate::pinfo!("fullscreen: AppBar registration refused ({why}); using the shell hook"),
+            }
+        }
+        signal
+    }
+
+    fn unregister(self, helper: HWND) {
+        if matches!(self, Self::AppBar) {
+            unregister_appbar(helper);
+        }
+    }
 }
 
 pub struct FullscreenWatcher {
     helper: HWND,
-    fg_hook: HWINEVENTHOOK,
-    appbar: Cell<bool>,
+    fg_hook: Owned<HWINEVENTHOOK>,
+    signal: RefCell<Signal>,
 }
 
 impl FullscreenWatcher {
@@ -137,40 +172,20 @@ impl FullscreenWatcher {
         if current().is_some() {
             return Err(windows::core::Error::new(E_UNEXPECTED, "full-screen watcher already running"));
         }
-        let appbar = register_appbar(helper);
-        let fg_hook = unsafe {
-            SetWinEventHook(
-                EVENT_SYSTEM_FOREGROUND,
-                EVENT_SYSTEM_FOREGROUND,
-                HMODULE::default(),
-                Some(on_win_event),
-                0,
-                0,
-                WINEVENT_OUTOFCONTEXT,
-            )
-        };
+        let signal = Signal::register(helper);
+        let foreground = (EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND);
+        let fg_hook = sys::window_events(foreground, Some(on_win_event), (0, 0), 0);
         if fg_hook.is_invalid() {
-            if !appbar {
-                return Err(windows::core::Error::new(E_UNEXPECTED, "no AppBar and no foreground hook"));
+            if matches!(signal, Signal::ForegroundOnly) {
+                return Err(windows::core::Error::new(E_UNEXPECTED, "no shell signal and no foreground hook"));
             }
-            crate::pwarn!("fullscreen: foreground hook failed; relying on AppBar notifications");
+            crate::pwarn!("fullscreen: foreground hook failed; relying on the shell's notifications");
         }
-        let watch = Rc::new(Watch {
-            sink,
-            pid: unsafe { GetCurrentProcessId() },
-            fullscreen: Cell::new(false),
-            island: Cell::new(HWND::default()),
-            fg: Cell::new(Tracked::NONE),
-            culprit: Cell::new(Tracked::NONE),
-            thread_hooks: RefCell::new(Vec::new()),
-            moves: Cell::new(!appbar),
-            busy: Cell::new(false),
-            dirty: Cell::new(false),
-        });
+        let watch = Rc::new(Watch::new(sink));
         let me = Self {
             helper,
             fg_hook,
-            appbar: Cell::new(appbar),
+            signal: RefCell::new(signal),
         };
         let stored = WATCH.try_with(|w| match w.try_borrow_mut() {
             Ok(mut g) => {
@@ -180,46 +195,29 @@ impl FullscreenWatcher {
             Err(_) => false,
         });
         if !matches!(stored, Ok(true)) {
-            // `me` is dropped here, which removes the AppBar and the hook.
+            // `me` is dropped here, which removes the shell signal and the hook.
             return Err(windows::core::Error::new(E_UNEXPECTED, "full-screen watcher state unavailable"));
         }
         // Notchi puede arrancar con algo ya a pantalla completa.
-        if let Some(on) = reevaluate(&watch, None) {
-            watch.sink.send(AppEvent::Fullscreen(on));
-        }
+        watch.look();
         Ok(me)
     }
 
-    /// The helper window's `WM_APP_APPBAR` callback. Returns `Some(state)`
-    /// only when the full-screen state of the island's monitor changed.
-    pub fn on_appbar_message(&self, wp: WPARAM, _lp: LPARAM, monitor: isize) -> Option<bool> {
-        if wp.0 != ABN_FULLSCREENAPP as usize {
-            return None;
+    /// The helper window's `WM_APP_APPBAR` callback.
+    pub fn on_appbar_message(&self, wp: WPARAM) {
+        // lParam says "opening"/"closing" for *some* monitor; look at ours.
+        if wp.0 == ABN_FULLSCREENAPP as usize {
+            self.recheck();
         }
-        // lParam says "opening"/"closing" for *some* monitor; re-evaluate ours.
-        let w = current()?;
-        let hint = HMONITOR(monitor as *mut core::ffi::c_void);
-        let on = reevaluate(&w, Some(hint))?;
-        // Also queue the new state behind any WinEvent report still waiting in
-        // the channel, so an older report cannot overwrite it. The app ignores
-        // the repeat (it only acts when the state differs).
-        w.sink.send(AppEvent::Fullscreen(on));
-        Some(on)
     }
 
-    /// Re-register the AppBar after Explorer restarted (`TaskbarCreated`):
-    /// a new shell has no record of the old registration.
+    /// Re-register after the shell restarted (`TaskbarCreated`): a new shell
+    /// has no record of the old AppBar, and puede ser otro shell (del
+    /// Explorador a Rusty Files, o al revés).
     pub fn on_taskbar_created(&self) {
-        if self.appbar.get() {
-            unregister_appbar(self.helper);
-        }
-        self.appbar.set(register_appbar(self.helper));
-        if let Some(w) = current() {
-            w.moves.set(!self.appbar.get());
-            if let Some(on) = reevaluate(&w, None) {
-                w.sink.send(AppEvent::Fullscreen(on));
-            }
-        }
+        self.signal.replace(Signal::ForegroundOnly).unregister(self.helper);
+        self.signal.replace(Signal::register(self.helper));
+        self.recheck();
     }
 
     /// Notchi: vuelve a evaluar sin que haya llegado ninguna señal. El estado
@@ -228,9 +226,7 @@ impl FullscreenWatcher {
     /// navegador maximizado delante (D93).
     pub fn recheck(&self) {
         if let Some(w) = current() {
-            if let Some(on) = reevaluate(&w, None) {
-                w.sink.send(AppEvent::Fullscreen(on));
-            }
+            w.look();
         }
     }
 
@@ -246,17 +242,11 @@ impl Drop for FullscreenWatcher {
             .ok()
             .flatten();
         if let Some(w) = watch {
-            // Unhooks every per-thread hook.
-            drop(w.thread_hooks.take());
+            drop(w.thread_hooks.take()); // unhooks them
+            STEPS.take();
         }
-        if !self.fg_hook.is_invalid() {
-            unsafe {
-                let _ = UnhookWinEvent(self.fg_hook);
-            }
-        }
-        if self.appbar.get() {
-            unregister_appbar(self.helper);
-        }
+        self.fg_hook = Owned::default();
+        self.signal.replace(Signal::ForegroundOnly).unregister(self.helper);
     }
 }
 
@@ -271,13 +261,22 @@ fn appbar_data(helper: HWND) -> APPBARDATA {
     }
 }
 
-fn register_appbar(helper: HWND) -> bool {
+/// `None` si se registró; si no, por qué: quién lleva la barra de tareas (a
+/// esa ventana manda sus mensajes `SHAppBarMessage`) y el error de Windows,
+/// que es 0 cuando es ella la que lo rechaza.
+fn register_appbar(helper: HWND) -> Option<String> {
     let mut abd = appbar_data(helper);
-    let ok = unsafe { SHAppBarMessage(ABM_NEW, &mut abd) } != 0;
-    if !ok {
-        crate::pwarn!("fullscreen: AppBar registration failed; relying on window events");
-    }
-    ok
+    let (ok, error) = unsafe {
+        SetLastError(WIN32_ERROR(0));
+        (SHAppBarMessage(ABM_NEW, &mut abd) != 0, GetLastError().0)
+    };
+    (!ok).then(|| format!("taskbar of {}, error {error}", taskbar_owner().as_deref().unwrap_or("nobody")))
+}
+
+/// El programa dueño de la barra de tareas.
+fn taskbar_owner() -> Option<String> {
+    let tray = unsafe { FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) }.ok()?;
+    crate::shell::process_identity(sys::window_thread(tray).1).map(|(name, _)| name)
 }
 
 fn unregister_appbar(helper: HWND) {
@@ -287,7 +286,93 @@ fn unregister_appbar(helper: HWND) {
     }
 }
 
+// ------------------------------------------------------------------ shell hook
+
+/// Un mensaje de la ventana auxiliar, antes de que lo vea la app: true si era
+/// del gancho del shell. Como los WinEvents, informa por el canal, así que
+/// también vale con la app prestada (un bucle de mensajes anidado).
+pub fn on_helper_message(msg: u32) -> bool {
+    if msg != WM_APP_SHELL_FULLSCREEN {
+        return false;
+    }
+    if let Some(w) = current() {
+        w.look();
+    }
+    true
+}
+
 // ------------------------------------------------------------------ WinEvents
+
+/// Las pantallas que cuentan: las que tienen notch, en cualquier orden. Si son
+/// otras, se miran ya: [`covers`] lo sabe al volver. Con una sola antes y
+/// después, como siempre: no se mira hasta la señal siguiente, salvo que una
+/// llegara cuando Windows ya no conocía su asa.
+pub fn watch(mut displays: Vec<isize>) {
+    displays.sort_unstable();
+    let same = DISPLAYS.with_borrow(|d| *d == displays);
+    let to_look = current().filter(|w| {
+        let mut c = w.cover.borrow_mut();
+        if same {
+            c.missed()
+        } else {
+            !c.follow(&displays)
+        }
+    });
+    DISPLAYS.set(displays);
+    if let Some(w) = to_look {
+        look_again(&w);
+    }
+}
+
+/// Cuántas pantallas estaban tapadas tras cada cambio desde la última vez que
+/// se preguntó, en orden: entrar y salir antes de que la app atienda su aviso
+/// son dos, y las reglas oyen los dos (D352).
+pub fn steps() -> Vec<usize> {
+    STEPS.take()
+}
+
+/// Si algo a pantalla completa tapa `display`, según lo último que vio el
+/// vigilante: lo sabe antes de que la app atienda su aviso. Sin vigilante, no.
+pub fn covers(display: isize) -> bool {
+    #[cfg(test)]
+    if fake::COVERED.with_borrow(|c| c.contains(&display)) {
+        return true;
+    }
+    current().is_some_and(|w| w.cover.borrow().covers(display))
+}
+
+/// Para los tests de la app, que no tienen ventanas a pantalla completa.
+#[cfg(test)]
+pub mod fake {
+    use std::cell::RefCell;
+
+    thread_local! {
+        /// Las que [`super::covers`] da por tapadas.
+        pub static COVERED: RefCell<Vec<isize>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// Lo que dirá [`super::steps`].
+    pub fn stepped(steps: &[usize]) {
+        super::STEPS.set(steps.to_vec());
+    }
+
+    pub fn watched() -> Vec<isize> {
+        super::DISPLAYS.with_borrow(Vec::clone)
+    }
+}
+
+/// Lo mismo, una vez y ahora, también sin vigilante (con "Esconder a pantalla
+/// completa" apagado): la misma regla, sin ganchos ni nada que se quede (D200).
+pub fn covers_now(display: isize) -> bool {
+    match current() {
+        Some(w) => w.cover.borrow().covers(display),
+        None => {
+            let mut c = Cover::default();
+            judge(&mut c, &[display]);
+            c.covers(display)
+        }
+    }
+}
 
 fn current() -> Option<Rc<Watch>> {
     WATCH.try_with(|w| w.try_borrow().ok().and_then(|g| g.clone())).ok().flatten()
@@ -307,308 +392,208 @@ unsafe extern "system" fn on_win_event(
         return;
     }
     let Some(w) = current() else { return };
-    if event == EVENT_OBJECT_LOCATIONCHANGE {
-        let fg = w.fg.get();
-        let culprit = w.culprit.get();
-        let last = if hwnd == fg.hwnd {
-            fg
-        } else if hwnd == culprit.hwnd {
-            culprit
-        } else {
-            return;
-        };
-        // Window drags fire this once per mouse move: only a change in what
-        // the rule looks at is worth a full evaluation.
-        let mon = island_monitor(&w, None);
-        if track(&w, hwnd, mon, monitor_rect(mon).as_ref()) == last {
-            return;
-        }
-    } else if event != EVENT_SYSTEM_FOREGROUND {
-        // EVENT_OBJECT_DESTROY ..= EVENT_OBJECT_HIDE: only the kept window matters.
-        if hwnd.is_invalid() || hwnd != w.culprit.get().hwnd {
-            return;
-        }
+    // EVENT_OBJECT_DESTROY ..= EVENT_OBJECT_HIDE: only the kept window matters.
+    if event != EVENT_SYSTEM_FOREGROUND && (hwnd.is_invalid() || !w.cover.borrow().kept(hwnd.0 as isize)) {
+        return;
     }
-    match reevaluate(&w, None) {
-        Some(on) => w.sink.send(AppEvent::Fullscreen(on)),
-        // Still full-screen, but the new foreground window (a game often makes
-        // itself topmost) may now sit above the island: report it again so the
-        // app can raise the island.
-        None if event == EVENT_SYSTEM_FOREGROUND && w.fullscreen.get() => w.sink.send(AppEvent::Fullscreen(true)),
-        // Any other new foreground window can do the same (a browser left
-        // topmost after F11, a tool's "always on top").
-        None if event == EVENT_SYSTEM_FOREGROUND => w.sink.send(AppEvent::Foreground),
-        None => {}
+    let changed = w.look();
+    // Another foreground window (a browser left topmost after F11, a tool's
+    // "always on top") may now sit above an island in sight: the app raises it.
+    // The one that just came back raises itself.
+    if event == EVENT_SYSTEM_FOREGROUND {
+        let (seen, several) = {
+            let c = w.cover.borrow();
+            let all = c.displays();
+            (all.iter().any(|d| d.why.is_none()), all.len() > 1)
+        };
+        if seen && (!changed || several) {
+            w.sink.send(AppEvent::Foreground);
+        }
     }
 }
 
-/// Location hooks (and, for the kept full-screen window, destroy/hide hooks)
-/// on one foreign UI thread.
-struct ThreadHooks {
-    tid: u32,
-    moves: bool,
-    life: bool,
-    hooks: [HWINEVENTHOOK; 2],
+/// The destroy/hide hook on the thread of a window that covers the monitor.
+struct ThreadHook {
+    /// (thread id, process id).
+    thread: (u32, u32),
+    #[allow(dead_code)] // se guarda para que, al soltarlo, se quite
+    hook: Owned<HWINEVENTHOOK>,
 }
 
-impl ThreadHooks {
-    fn install(t: Want) -> Option<Self> {
-        let hook = |min: u32, max: u32| unsafe {
-            SetWinEventHook(
-                min,
-                max,
-                HMODULE::default(),
-                Some(on_win_event),
-                t.pid,
-                t.tid,
-                WINEVENT_OUTOFCONTEXT,
-            )
-        };
-        let loc = if t.moves {
-            hook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE)
-        } else {
-            HWINEVENTHOOK::default()
-        };
+impl ThreadHook {
+    fn install(thread: (u32, u32)) -> Option<Self> {
         // DESTROY..=HIDE also spans SHOW; the callback filters by window.
-        let gone = if t.life {
-            hook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE)
-        } else {
-            HWINEVENTHOOK::default()
-        };
-        if (t.moves && loc.is_invalid()) || (t.life && gone.is_invalid()) {
+        let hook = sys::window_events((EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE), Some(on_win_event), thread, 0);
+        if hook.is_invalid() {
             if !WARNED_THREAD_HOOK.swap(true, Ordering::Relaxed) {
                 crate::pwarn!("fullscreen: thread hook failed ({})", windows::core::Error::from_win32());
             }
-            if loc.is_invalid() && gone.is_invalid() {
-                return None;
-            }
+            return None;
         }
-        Some(Self {
-            tid: t.tid,
-            moves: t.moves,
-            life: t.life,
-            hooks: [loc, gone],
-        })
+        Some(Self { thread, hook })
     }
 }
 
-impl Drop for ThreadHooks {
-    fn drop(&mut self) {
-        for h in self.hooks {
-            if !h.is_invalid() {
-                unsafe {
-                    let _ = UnhookWinEvent(h);
-                }
-            }
-        }
-    }
-}
-
-/// Los ganchos que quiere un hilo ajeno: los movimientos de sus ventanas
-/// (`moves`) y el cierre de la ventana que cubre el monitor (`life`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Want {
-    tid: u32,
-    pid: u32,
-    moves: bool,
-    life: bool,
-}
-
-/// Qué ganchos poner en los hilos de la ventana en primer plano (`fg`) y de
-/// la que cubre el monitor si es otra (`culprit`); `fg_covers`: la de primer
-/// plano es la que cubre. Notchi (O1, D121): los movimientos solo se vigilan
-/// sin el aviso del shell (`moves` false con AppBar): fuera de contexto,
-/// cada movimiento del ratón o del caret de esa app despertaba el hilo de UI
-/// (200-334 veces/s medidas) aunque el filtro lo descartara. `ABN_FULLSCREENAPP`
-/// ya avisa de F11 y de los vídeos a pantalla completa.
-fn wanted_hooks(fg: Option<(u32, u32)>, culprit: Option<(u32, u32)>, fg_covers: bool, moves: bool) -> Vec<Want> {
-    let mut want: Vec<Want> = Vec::with_capacity(2);
-    if let Some((tid, pid)) = fg {
-        // Notchi: si es la que cubre el monitor, también su cierre, porque al
-        // cerrarla puede que ninguna ventana pase a primer plano y no llegue
-        // otro EVENT_SYSTEM_FOREGROUND (el notch se quedaría escondido).
-        want.push(Want {
-            tid,
-            pid,
-            moves,
-            life: fg_covers,
-        });
-    }
-    if let Some((tid, pid)) = culprit {
-        match want.iter_mut().find(|t| t.tid == tid) {
-            Some(t) => t.life = true,
-            None => want.push(Want {
-                tid,
-                pid,
-                moves,
-                life: true,
-            }),
-        }
-    }
-    want.retain(|t| t.moves || t.life);
-    want
-}
-
-/// Keep hooks on the threads of the foreground window and the kept
-/// full-screen window (at most two threads), re-using hooks that still fit.
+/// Los ganchos siguen a las ventanas que cubren un monitor con notch, estén o
+/// no en primer plano: al cerrarse una puede que ninguna otra pase a primer
+/// plano y no llegue otro `EVENT_SYSTEM_FOREGROUND` (el notch se quedaría
+/// escondido).
 fn update_thread_hooks(w: &Watch) {
-    let fg = w.fg.get().hwnd;
-    let culprit = w.culprit.get().hwnd;
-    let other = if culprit != fg { foreign_thread(w, culprit) } else { None };
-    let want = wanted_hooks(foreign_thread(w, fg), other, culprit == fg && !culprit.is_invalid(), w.moves.get());
-    let mut old = w.thread_hooks.take();
-    let mut new = Vec::with_capacity(want.len());
-    for t in want {
-        match old.iter().position(|h| h.tid == t.tid && h.moves == t.moves && h.life == t.life) {
-            Some(i) => new.push(old.swap_remove(i)),
-            None => new.extend(ThreadHooks::install(t)),
+    let mut want: Vec<(u32, u32)> = Vec::new();
+    for d in w.cover.borrow().displays() {
+        if let Some(t) = foreign_thread(d.by).filter(|t| !want.contains(t)) {
+            want.push(t);
         }
     }
-    drop(old); // unhooks threads no longer watched
-    w.thread_hooks.replace(new);
+    let mut hooks = w.thread_hooks.take();
+    // Se quitan los viejos antes de poner los nuevos.
+    hooks.retain(|h| want.contains(&h.thread));
+    for t in want {
+        if !hooks.iter().any(|h| h.thread == t) {
+            hooks.extend(ThreadHook::install(t));
+        }
+    }
+    w.thread_hooks.replace(hooks);
 }
 
 /// (thread id, process id) of a window owned by another process.
-fn foreign_thread(w: &Watch, hwnd: HWND) -> Option<(u32, u32)> {
-    if hwnd.is_invalid() {
+fn foreign_thread(window: isize) -> Option<(u32, u32)> {
+    if window == 0 {
         return None;
     }
-    let mut pid = 0u32;
-    let tid = unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
-    (tid != 0 && pid != w.pid).then_some((tid, pid))
+    let (tid, pid) = sys::window_thread(as_hwnd(window));
+    (tid != 0 && pid != unsafe { GetCurrentProcessId() }).then_some((tid, pid))
+}
+
+fn as_hwnd(window: isize) -> HWND {
+    HWND(window as *mut core::ffi::c_void)
 }
 
 // ------------------------------------------------------------------ the rule
 
-/// Re-evaluate and remember the result; `Some(state)` only on a change.
-/// Signals that arrive while an evaluation runs (an OS call may dispatch
-/// sent messages and WinEvents) mark it dirty and are folded into a re-run.
-fn reevaluate(w: &Watch, hint: Option<HMONITOR>) -> Option<bool> {
+/// Looks at every display and remembers the result; `true` if any changed.
+/// Signals that arrive meanwhile (an OS call may dispatch sent messages and
+/// WinEvents) mark it dirty and are folded into a re-run.
+fn look_again(w: &Watch) -> bool {
     if w.busy.replace(true) {
         w.dirty.set(true);
-        return None;
+        return false;
     }
-    let before = w.fullscreen.get();
-    let mut verdict = Verdict::off();
+    let before = w.cover.borrow().clone();
+    let mut now = before.clone();
     for _ in 0..MAX_PASSES {
         w.dirty.set(false);
-        verdict = evaluate(w, hint);
+        judge(&mut now, &DISPLAYS.with_borrow(Vec::clone));
         if !w.dirty.get() {
             break;
         }
     }
-    w.fullscreen.set(verdict.on);
+    w.cover.replace(now.clone());
     update_thread_hooks(w);
     w.busy.set(false);
-    if verdict.on == before {
-        return None;
-    }
-    if verdict.on {
-        let class = if verdict.hwnd.is_invalid() {
-            "-".to_string()
-        } else {
-            class_name(verdict.hwnd)
-        };
-        crate::pinfo!("fullscreen: {} (window class {class})", verdict.why);
-    } else {
-        crate::pinfo!("fullscreen: monitor uncovered");
-    }
-    Some(verdict.on)
-}
-
-struct Verdict {
-    on: bool,
-    why: &'static str,
-    /// The window that decided it (its class goes to the log).
-    hwnd: HWND,
-}
-
-impl Verdict {
-    fn off() -> Self {
-        Self {
-            on: false,
-            why: "",
-            hwnd: HWND::default(),
+    let mut changed = false;
+    for d in now.displays() {
+        if d.why.is_some() == before.covers(d.display) {
+            continue;
+        }
+        changed = true;
+        match d.why {
+            Some(why) => {
+                let window = if d.by != 0 {
+                    as_hwnd(d.by)
+                } else {
+                    unsafe { GetForegroundWindow() }
+                };
+                let class = if window.is_invalid() { "-".to_string() } else { class_name(window) };
+                crate::pinfo!("fullscreen: {} (window class {class})", why_text(why));
+            }
+            None => crate::pinfo!("fullscreen: monitor uncovered"),
         }
     }
-    fn on(why: &'static str, hwnd: HWND) -> Self {
-        Self { on: true, why, hwnd }
+    // Una tapada que se fue también es noticia: la cuentan las reglas.
+    changed |= before.displays().iter().any(|b| b.why.is_some() && !now.covers(b.display));
+    if changed {
+        let covered = now.displays().iter().filter(|d| d.why.is_some()).count();
+        STEPS.with_borrow_mut(|s| s.push(covered));
+    }
+    changed
+}
+
+fn why_text(why: Why) -> &'static str {
+    match why {
+        Why::Front => "the foreground window covers the monitor",
+        Why::Kept => "a full-screen window stays on this monitor",
+        Why::Shell => "the shell reports a full-screen app",
+        Why::Presentation => "presentation mode",
     }
 }
 
-/// The island's monitor counts as full-screen when:
-/// 1. the foreground window covers it on its own: it spans the monitor, is a
-///    foreign app window (not ours, not the desktop or shell) and is
-///    frameless and not maximized (see [`is_ordinary_window`]); or
-/// 2. the shell reports presentation mode; or
-/// 3. the shell reports a full-screen app (`QUNS_BUSY`) or Direct3D full
-///    screen, and the foreground window spans the island's monitor. Those
-///    states are system-wide, so they alone would also hide the island while
-///    a video plays full screen on *another* monitor; requiring the
-///    foreground window to span this one keeps the island where the user
-///    works, while still catching full-screen windows that keep a frame or a
-///    maximized state; or
-/// 4. focus is on another monitor and the window that last made this monitor
-///    full-screen still covers it.
-fn evaluate(w: &Watch, hint: Option<HMONITOR>) -> Verdict {
-    let mon = island_monitor(w, hint);
-    let rect = monitor_rect(mon);
-    let fg = track(w, unsafe { GetForegroundWindow() }, mon, rect.as_ref());
-    w.fg.set(fg);
-    if fg.covers {
-        w.culprit.set(fg);
-        return Verdict::on("the foreground window covers the monitor", fg.hwnd);
+/// Lo que Windows dice ahora, para la regla de `core::cover`.
+fn judge(cover: &mut Cover, displays: &[isize]) {
+    let mut front = unsafe { GetForegroundWindow() };
+    // El escritorio y la barra pueden ocupar varias pantallas: pulsarlos no es
+    // ir a la del vídeo. Con un solo notch, como siempre.
+    if displays.len() > 1 && !front.is_invalid() && is_shell(front) {
+        front = HWND::default();
     }
-    let quns = unsafe { SHQueryUserNotificationState() }.unwrap_or(QUERY_USER_NOTIFICATION_STATE(0));
-    if quns == QUNS_PRESENTATION_MODE {
-        return Verdict::on("presentation mode", fg.hwnd);
-    }
-    if fg.spans && fg.on_island_monitor {
-        if quns == QUNS_RUNNING_D3D_FULL_SCREEN {
-            return Verdict::on("Direct3D full screen", fg.hwnd);
-        }
-        if quns == QUNS_BUSY {
-            return Verdict::on("the shell reports a full-screen app", fg.hwnd);
+    // De una pantalla nueva no se sabe qué hay: se busca una vez. Con una sola,
+    // cuenta la ventana en primer plano, como siempre.
+    if displays.len() > 1 {
+        for &d in displays {
+            if !cover.knows(d) {
+                cover.suspect(d, on_top(d).0 as isize);
+            }
         }
     }
-    let kept = w.culprit.get();
-    if !fg.on_island_monitor && !kept.hwnd.is_invalid() && kept.hwnd != fg.hwnd {
-        let now = track(w, kept.hwnd, mon, rect.as_ref());
-        if now.covers {
-            w.culprit.set(now);
-            return Verdict::on("a full-screen window stays on this monitor", now.hwnd);
-        }
-    }
-    w.culprit.set(Tracked::NONE);
-    Verdict::off()
-}
-
-fn track(w: &Watch, hwnd: HWND, mon: HMONITOR, rect: Option<&RECT>) -> Tracked {
-    if hwnd.is_invalid() {
-        // No foreground window (mid-switch): it is on no other monitor.
-        return Tracked {
-            on_island_monitor: true,
-            ..Tracked::NONE
-        };
-    }
-    let on_island_monitor = unsafe {
-        let m = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL);
-        m.is_invalid() || mon.is_invalid() || m == mon
+    let shell = || match unsafe { SHQueryUserNotificationState() } {
+        Ok(QUNS_PRESENTATION_MODE) => Shell::Presentation,
+        Ok(QUNS_BUSY | QUNS_RUNNING_D3D_FULL_SCREEN) => Shell::FullScreen,
+        _ => Shell::Quiet,
     };
-    let spans = rect.is_some_and(|r| spans(w, hwnd, r));
-    let covers = spans && !is_ordinary_window(hwnd);
-    Tracked {
-        hwnd,
-        spans,
-        covers,
-        on_island_monitor,
+    cover.judge(displays, front.0 as isize, &shell, &|w, d| {
+        look_at(as_hwnd(w), HMONITOR(d as *mut core::ffi::c_void))
+    });
+}
+
+/// La primera ventana, de arriba abajo, que ocupa entera `display`; nula si
+/// ninguna. No cuentan las que nunca pasan a primer plano, como las capas de
+/// los grabadores de pantalla.
+fn on_top(display: isize) -> HWND {
+    const NEVER_IN_FRONT: u32 = WS_EX_TRANSPARENT.0 | WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0;
+    let Some(r) = monitor_rect(HMONITOR(display as *mut core::ffi::c_void)) else {
+        return HWND::default();
+    };
+    let mut next = unsafe { GetTopWindow(HWND::default()) };
+    // El tope, por si las ventanas se reordenan mientras se recorren.
+    for _ in 0..MAX_WINDOWS {
+        let Ok(w) = next else { break };
+        if unsafe { GetWindowLongW(w, GWL_EXSTYLE) } as u32 & NEVER_IN_FRONT == 0 && spans(w, &r) {
+            return w;
+        }
+        next = unsafe { GetWindow(w, GW_HWNDNEXT) };
     }
+    HWND::default()
+}
+
+/// `None`: Windows ya no conoce esa pantalla por su asa.
+fn look_at(hwnd: HWND, mon: HMONITOR) -> Option<Look> {
+    let rect = monitor_rect(mon)?;
+    let here = unsafe {
+        let m = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL);
+        m.is_invalid() || m == mon
+    };
+    let spans = spans(hwnd, &rect);
+    Some(Look {
+        spans,
+        covers: spans && !is_ordinary_window(hwnd),
+        here,
+    })
 }
 
 /// True when `hwnd` is a visible, foreign, non-shell window whose rect
 /// contains the monitor rect `mon` (physical pixels: the process is
 /// per-monitor-v2 DPI aware, so both come back unscaled).
-fn spans(w: &Watch, hwnd: HWND, mon: &RECT) -> bool {
+fn spans(hwnd: HWND, mon: &RECT) -> bool {
     unsafe {
         if !IsWindow(hwnd).as_bool() || !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
             return false;
@@ -617,17 +602,17 @@ fn spans(w: &Watch, hwnd: HWND, mon: &RECT) -> bool {
         if GetWindowRect(hwnd, &mut r).is_err() || !contains(&r, mon) {
             return false;
         }
-        if hwnd == GetDesktopWindow() || hwnd == GetShellWindow() {
-            return false;
-        }
-        let mut pid = 0u32;
-        GetWindowThreadProcessId(hwnd, Some(&mut pid));
-        if pid == w.pid || is_cloaked(hwnd) {
+        if sys::window_thread(hwnd).1 == GetCurrentProcessId() || cloaked(hwnd) != 0 {
             return false;
         }
     }
-    let class = class_name(hwnd);
-    !SHELL_CLASSES.contains(&class.as_str())
+    !is_shell(hwnd)
+}
+
+/// El escritorio, la barra o una ventana de paso del shell.
+fn is_shell(hwnd: HWND) -> bool {
+    let desktop = unsafe { hwnd == GetDesktopWindow() || hwnd == GetShellWindow() };
+    desktop || SHELL_CLASSES.contains(&class_name(hwnd).as_str())
 }
 
 /// Maximized or framed (caption / sizing border): an ordinary app window.
@@ -645,20 +630,6 @@ fn contains(outer: &RECT, inner: &RECT) -> bool {
     outer.left <= inner.left && outer.top <= inner.top && outer.right >= inner.right && outer.bottom >= inner.bottom
 }
 
-/// Hidden by DWM (another virtual desktop, a suspended UWP app).
-fn is_cloaked(hwnd: HWND) -> bool {
-    let mut cloaked = 0u32;
-    let ok = unsafe {
-        DwmGetWindowAttribute(
-            hwnd,
-            DWMWA_CLOAKED,
-            &mut cloaked as *mut u32 as *mut core::ffi::c_void,
-            std::mem::size_of::<u32>() as u32,
-        )
-    };
-    ok.is_ok() && cloaked != 0
-}
-
 /// The class of the first window above the island in the z-order that
 /// overlaps it: visible, not cloaked, not ours, and not a pop-up or a shell
 /// surface (those may cover the island for a moment). `None` when the island
@@ -672,7 +643,7 @@ pub fn window_above(island: HWND) -> Option<String> {
     // that changes under the walk.
     for _ in 0..2048 {
         hwnd = unsafe { GetWindow(hwnd, GW_HWNDPREV) }.ok()?;
-        if !unsafe { IsWindowVisible(hwnd) }.as_bool() || is_cloaked(hwnd) {
+        if !unsafe { IsWindowVisible(hwnd) }.as_bool() || cloaked(hwnd) != 0 {
             continue;
         }
         let mut wr = RECT::default();
@@ -684,9 +655,7 @@ pub fn window_above(island: HWND) -> Option<String> {
         {
             continue;
         }
-        let mut owner = 0u32;
-        unsafe { GetWindowThreadProcessId(hwnd, Some(&mut owner)) };
-        if owner == pid {
+        if sys::window_thread(hwnd).1 == pid {
             continue;
         }
         let class = class_name(hwnd);
@@ -696,31 +665,6 @@ pub fn window_above(island: HWND) -> Option<String> {
         return Some(class);
     }
     None
-}
-
-fn class_name(hwnd: HWND) -> String {
-    let mut buf = [0u16; 128];
-    let n = unsafe { GetClassNameW(hwnd, &mut buf) };
-    let n = usize::try_from(n).unwrap_or(0).min(buf.len());
-    String::from_utf16_lossy(&buf[..n])
-}
-
-/// The island's monitor: the app's hint (AppBar path), else the monitor the
-/// island window is on, else the primary monitor.
-fn island_monitor(w: &Watch, hint: Option<HMONITOR>) -> HMONITOR {
-    if let Some(h) = hint.filter(|h| monitor_rect(*h).is_some()) {
-        return h;
-    }
-    let island = island_window(w);
-    unsafe {
-        if !island.is_invalid() {
-            let m = MonitorFromWindow(island, MONITOR_DEFAULTTOPRIMARY);
-            if !m.is_invalid() {
-                return m;
-            }
-        }
-        MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY)
-    }
 }
 
 fn monitor_rect(mon: HMONITOR) -> Option<RECT> {
@@ -734,98 +678,138 @@ fn monitor_rect(mon: HMONITOR) -> Option<RECT> {
     unsafe { GetMonitorInfoW(mon, &mut mi).as_bool() }.then_some(mi.rcMonitor)
 }
 
-/// La ventana del notch (`Notchi.Island` de este proceso), en caché.
-fn island_window(w: &Watch) -> HWND {
-    let cached = w.island.get();
-    if !cached.is_invalid() && unsafe { IsWindow(cached) }.as_bool() {
-        return cached;
-    }
-    let mut after = HWND::default();
-    let found = loop {
-        let next = unsafe { FindWindowExW(HWND::default(), after, crate::window::ISLAND_CLASS, PCWSTR::null()) };
-        let Ok(h) = next else { break HWND::default() };
-        if h.is_invalid() {
-            break HWND::default();
-        }
-        let mut pid = 0u32;
-        unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
-        if pid == w.pid {
-            break h;
-        }
-        after = h;
-    };
-    w.island.set(found);
-    found
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn with_the_appbar_no_hook_follows_every_move() {
-        // O1: con el aviso del shell, el gancho de movimientos (cada movimiento
-        // del ratón o del caret de la app en primer plano despertaba la UI)
-        // no se pone; solo el cierre de la ventana que cubre el monitor.
-        assert!(wanted_hooks(Some((10, 1)), None, false, false).is_empty());
-        assert_eq!(
-            wanted_hooks(Some((10, 1)), None, true, false),
-            vec![Want {
-                tid: 10,
-                pid: 1,
-                moves: false,
-                life: true
-            }]
-        );
-        assert_eq!(
-            wanted_hooks(Some((10, 1)), Some((20, 2)), false, false),
-            vec![Want {
-                tid: 20,
-                pid: 2,
-                moves: false,
-                life: true
-            }]
-        );
+    fn what_covers_a_display_is_known_before_the_app_hears_it() {
+        // Cada test tiene su hilo, y WATCH es de cada hilo.
+        assert!(!covers(1), "sin vigilante");
+        let (tx, _rx) = std::sync::mpsc::channel();
+        let watch = Watch::new(EventSink::new(tx, SendHwnd::new(HWND::default())));
+        let full = Look {
+            spans: true,
+            covers: true,
+            here: true,
+        };
+        watch.cover.borrow_mut().judge(&[1, 2], 9, &|| Shell::Quiet, &|_, d| {
+            Some(if d == 1 { full } else { Look::default() })
+        });
+        WATCH.with(|w| *w.borrow_mut() = Some(Rc::new(watch)));
+        assert!(covers(1) && covers_now(1) && !covers(2));
     }
 
     #[test]
-    fn without_the_appbar_moves_are_watched_as_before() {
-        assert_eq!(
-            wanted_hooks(Some((10, 1)), None, false, true),
-            vec![Want {
-                tid: 10,
-                pid: 1,
-                moves: true,
-                life: false
-            }]
-        );
-        assert_eq!(
-            wanted_hooks(Some((10, 1)), Some((20, 2)), false, true),
-            vec![
-                Want {
-                    tid: 10,
-                    pid: 1,
-                    moves: true,
-                    life: false
-                },
-                Want {
-                    tid: 20,
-                    pid: 2,
-                    moves: true,
-                    life: true
-                }
-            ]
-        );
-        // El mismo hilo: un solo juego de ganchos, con el cierre.
-        assert_eq!(
-            wanted_hooks(Some((10, 1)), Some((10, 1)), false, true),
-            vec![Want {
-                tid: 10,
-                pid: 1,
-                moves: true,
-                life: true
-            }]
-        );
+    fn a_new_list_of_displays_is_looked_at_once() {
+        let (tx, _rx) = std::sync::mpsc::channel();
+        watch(vec![1]);
+        let w = Rc::new(Watch::new(EventSink::new(tx, SendHwnd::new(HWND::default()))));
+        WATCH.with(|g| *g.borrow_mut() = Some(w.clone()));
+        let known = || w.cover.borrow().displays().len();
+        watch(vec![1]);
+        assert_eq!(known(), 0, "la misma lista no se vuelve a mirar");
+        // Asas que no son de ninguna pantalla: nada las tapa, y se vigilan.
+        watch(vec![2, 1]);
+        assert!(known() == 2 && !covers(1) && !covers(2));
+        assert!(w.thread_hooks.borrow().is_empty());
+        w.cover.replace(Cover::default());
+        watch(vec![1, 2]);
+        assert_eq!(known(), 0, "en otro orden es la misma");
+        watch(Vec::new());
+        assert!(fake::watched().is_empty() && known() == 0);
+        // Una sola que pasa a ser otra: lo que se sabía va con ella.
+        let taken = Look {
+            spans: true,
+            covers: true,
+            here: true,
+        };
+        w.cover.borrow_mut().judge(&[1], 9, &|| Shell::Quiet, &|_, _| Some(taken));
+        watch(vec![2]);
+        assert!(covers(2) && !covers(1));
+    }
+
+    /// La única pantalla de verdad con la que se puede probar: la principal.
+    fn main_display() -> isize {
+        use windows::Win32::Graphics::Gdi::{MonitorFromPoint, MONITOR_DEFAULTTOPRIMARY};
+        unsafe { MonitorFromPoint(Default::default(), MONITOR_DEFAULTTOPRIMARY) }.0 as isize
+    }
+
+    #[test]
+    fn a_signal_with_a_dead_handle_keeps_what_was_known() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let w = Rc::new(Watch::new(EventSink::new(tx, SendHwnd::new(HWND::default()))));
+        WATCH.with(|g| *g.borrow_mut() = Some(w.clone()));
+        // Un asa que ya no es de ninguna pantalla, tapada por una ventana que
+        // tampoco está.
+        watch(vec![1]);
+        let taken = Look {
+            spans: true,
+            covers: true,
+            here: true,
+        };
+        w.cover.borrow_mut().judge(&[1], 9, &|| Shell::Quiet, &|_, _| Some(taken));
+        assert!(!w.look() && covers(1), "no se da por ido");
+        assert!(rx.try_recv().is_err() && steps().is_empty());
+        // Llega la nueva: se mira una vez, y ahí no hay nada de lo de antes.
+        let main = main_display();
+        watch(vec![main]);
+        assert!(!w.cover.borrow().missed() && w.cover.borrow().displays()[0].by != 9);
+        // La misma, sin nada perdido, no se vuelve a mirar.
+        w.cover.borrow_mut().judge(&[main], 9, &|| Shell::Quiet, &|_, _| Some(taken));
+        watch(vec![main]);
+        assert!(covers(main));
+        steps();
+    }
+
+    #[test]
+    fn going_in_and_out_leaves_both_steps() {
+        let (tx, _rx) = std::sync::mpsc::channel();
+        let w = Watch::new(EventSink::new(tx, SendHwnd::new(HWND::default())));
+        // La única pantalla con notch deja de contar estando tapada.
+        let taken = Look {
+            spans: true,
+            covers: true,
+            here: true,
+        };
+        w.cover.borrow_mut().judge(&[1], 9, &|| Shell::Quiet, &|_, _| Some(taken));
+        assert!(look_again(&w));
+        assert_eq!((steps(), steps()), (vec![0], vec![]), "se cuentan una vez");
+        assert!(!look_again(&w) && steps().is_empty());
+    }
+
+    #[test]
+    fn a_hook_goes_with_the_window_it_was_for() {
+        let shell = unsafe { GetShellWindow() }.0 as isize;
+        if foreign_thread(shell).is_none() {
+            return; // Sin shell (otra sesión) no hay ventana ajena que seguir.
+        }
+        let (tx, _rx) = std::sync::mpsc::channel();
+        let w = Watch::new(EventSink::new(tx, SendHwnd::new(HWND::default())));
+        let full = Look {
+            spans: true,
+            covers: true,
+            here: true,
+        };
+        let see = |front| {
+            w.cover.borrow_mut().judge(&[1, 2], front, &|| Shell::Quiet, &|h, _| {
+                Some(if h == shell { full } else { Look::default() })
+            });
+            update_thread_hooks(&w);
+            w.thread_hooks.borrow().len()
+        };
+        assert_eq!(see(shell), 1, "una ventana sobre las dos pantallas, un gancho");
+        w.cover.replace(Cover::default());
+        assert_eq!(see(0), 0);
+    }
+
+    #[test]
+    fn the_shell_hook_fills_in_for_a_refused_appbar() {
+        assert!(matches!(
+            Signal::choose(true, || panic!("con AppBar no hace falta")),
+            Signal::AppBar
+        ));
+        assert!(matches!(Signal::choose(false, || None), Signal::ForegroundOnly));
     }
 
     fn r(left: i32, top: i32, right: i32, bottom: i32) -> RECT {
@@ -847,4 +831,12 @@ mod tests {
         assert!(!contains(&r(0, 0, 1919, 1080), &mon));
         assert!(!contains(&r(0, 1, 1920, 1080), &mon));
     }
+}
+
+/// Si Windows pide no molestar ahora (D179): el No molestar o las horas
+/// tranquilas, una presentación, una app o un juego a pantalla completa, o
+/// la sesión bloqueada. Se pregunta solo al ir a avisar, nunca en bucle.
+pub fn windows_quiet() -> bool {
+    let quns = unsafe { SHQueryUserNotificationState() }.unwrap_or(QUERY_USER_NOTIFICATION_STATE(0));
+    notchi_core::notify::windows_quiet(quns.0)
 }

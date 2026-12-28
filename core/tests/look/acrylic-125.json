@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "theme": "light",
+  "theme_setting": "system",
+  "language": "pt-BR",
+  "accent": "#8E3A9D",
+  "font": "Verdana",
+  "text_percent": 125,
+  "material": "acrylic",
+  "glass": null,
+  "colors": {
+    "window": "#F3F3F3B3",
+    "sidebar": "#F3F3F380",
+    "content": "#FFFFFF99",
+    "card": "#FFFFFFB3",
+    "text": "#1A1A1A",
+    "text_secondary": "#5C5C5C",
+    "text_tertiary": "#868686",
+    "border": "#0000000F",
+    "divider": "#00000014",
+    "accent": "#8E3A9D",
+    "accent_text": "#FFFFFF",
+    "hover": "#0000000A",
+    "pressed": "#00000006",
+    "selection": "#8E3A9D33",
+    "danger": "#C42B1C"
+  }
+}

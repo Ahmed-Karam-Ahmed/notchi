@@ -23,6 +23,7 @@ impl Spring {
     }
 
     /// A slightly under-damped spring (small overshoot), good for the island outline.
+    #[cfg(test)]
     pub fn bouncy(value: f32) -> Self {
         Self::new(value, 420.0, 30.0)
     }

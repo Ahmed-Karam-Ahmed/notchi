@@ -10,6 +10,7 @@
 //! [`Client`] conserva un `HttpClient` (y su pool de conexiones) mientras se
 //! usa; el servicio de letras lo suelta tras un minuto sin peticiones (O34).
 
+use crate::sys::ComInit;
 use std::fmt;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
@@ -19,7 +20,6 @@ use windows::Storage::Streams::{DataReader, IBuffer};
 use windows::Web::Http::Filters::{HttpBaseProtocolFilter, HttpCacheReadBehavior, HttpCacheWriteBehavior, HttpCookieUsageBehavior};
 use windows::Web::Http::{HttpClient, HttpResponseMessage, IHttpContent};
 use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
-use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
 
 pub use pure::parse_retry_after;
 use pure::{decode_body, network_detail};
@@ -60,45 +60,24 @@ impl fmt::Display for FetchError {
     }
 }
 
-/// Mantiene el hilo en el apartamento COM multihilo mientras vive la guarda.
-/// Equilibrada: `CoUninitialize` solo se llama en `drop` si el `CoInitializeEx`
-/// correspondiente tuvo éxito (`S_OK` o `S_FALSE`). Un hilo que ya es de un
-/// solo hilo (`RPC_E_CHANGED_MODE`) se deja en paz; WinRT también funciona
-/// ahí, pero será un hilo de UI y no debe bloquearse.
-pub struct MtaGuard {
-    initialized: bool,
-}
-
-impl MtaGuard {
-    pub fn new() -> Self {
-        let hr = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-        if hr == RPC_E_CHANGED_MODE {
-            crate::pwarn!("http: called on a single-threaded apartment thread; requests block this thread");
-        } else if let Err(e) = hr.ok() {
-            crate::pwarn!("http: CoInitializeEx failed ({e})");
-        }
-        Self { initialized: hr.is_ok() }
+/// Mantiene el hilo en el apartamento COM multihilo mientras vive lo que
+/// devuelve. Un hilo que ya es de un solo hilo (`RPC_E_CHANGED_MODE`) se deja
+/// en paz; WinRT también funciona ahí, pero será un hilo de UI y no debe
+/// bloquearse.
+pub fn enter_mta() -> ComInit {
+    let com = ComInit::mta();
+    if com.0 == RPC_E_CHANGED_MODE {
+        crate::pwarn!("http: called on a single-threaded apartment thread; requests block this thread");
+    } else if let Err(e) = com.0.ok() {
+        crate::pwarn!("http: CoInitializeEx failed ({e})");
     }
-}
-
-impl Default for MtaGuard {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl Drop for MtaGuard {
-    fn drop(&mut self) {
-        if self.initialized {
-            unsafe { CoUninitialize() };
-        }
-    }
+    com
 }
 
 /// Un cliente HTTP reutilizable que envía un `User-Agent` fijo.
 ///
 /// Se crea y se usa en un hilo de servicio que esté en un apartamento COM
-/// (ver [`MtaGuard`]); se suelta antes de abandonar ese apartamento.
+/// (ver [`enter_mta`]); se suelta antes de abandonar ese apartamento.
 ///
 /// Sin la caché HTTP ni las cookies de WinINet (O34): las letras ya tienen su
 /// caché en disco, y otra copia debajo solo ocupa sitio; un reintento tiene

@@ -60,9 +60,6 @@ impl LrclibRecord {
     pub fn has_synced(&self) -> bool {
         self.synced_lyrics.as_deref().is_some_and(|s| !s.trim().is_empty())
     }
-    pub fn has_plain(&self) -> bool {
-        self.plain_lyrics.as_deref().is_some_and(|s| !s.trim().is_empty())
-    }
     /// Synced lyrics with at least [`MIN_LINES`] timed lines of text.
     pub fn has_full_synced(&self) -> bool {
         self.synced_lyrics.as_deref().is_some_and(|s| {
@@ -155,6 +152,7 @@ fn best_of<'a>(records: impl Iterator<Item = &'a LrclibRecord>, q: &TrackQuery) 
 /// How well a candidate fits the query; `None` when the title doesn't match
 /// at all. Title, artist, duration and synced lyrics add up; compare with
 /// [`MIN_SCORE`].
+#[cfg(test)]
 pub fn match_score(q: &TrackQuery, title: &str, artist: &str, duration_s: Option<f64>, synced: bool) -> Option<i32> {
     Wanted::new(q)
         .score(title, artist, duration_s)

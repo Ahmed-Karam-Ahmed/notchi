@@ -1,41 +1,55 @@
 //! Lo que hay en cada sección de la ventana de ajustes (spec de ajustes,
-//! 5.3; D108). Cada sección dibuja sus tarjetas de arriba abajo sobre un
-//! `Panel` y cambia una copia de los ajustes; `draw` devuelve la copia si
-//! algo cambió.
+//! 5.3; D108), pintado desde la tabla de `core::settings_schema` (D164): cada
+//! sección recorre sus bloques de arriba abajo sobre un `Panel` (rótulos,
+//! tarjetas, notas y filas especiales) y cambia una copia de los ajustes;
+//! `draw` devuelve la copia si algo cambió. Las filas de una tarjeta se
+//! pintan según su control; las especiales, con su código de `sections/`.
 
-use super::controls::{
-    card, card_box, choice_tile, dropdown, link_button, row, segmented, slider, stepper, toggle_switch, value_text, Ctl, SWITCH_LABEL_W,
-};
+use super::controls::{card, card_box, dropdown_in, dropdown_w, link_button, link_row, slider, Ctl, Notice, PIC_W, SWITCH_LABEL_W};
 use super::Section;
-use notchi_core::i18n::{choice_index, from_choice, Lang, Text};
-use notchi_core::t;
+pub use guide::{draw_footer, draw_guide, FOOTER_H};
 
+mod all_settings;
+mod counters;
+pub mod formats;
 mod glass_controls;
+mod guide;
+mod kit;
+pub(super) mod news;
+mod phases;
+pub mod rules;
+mod special;
+mod styles;
+use crate::activities::sample_format;
 use crate::gfx::{TextStyle, Weight};
 use crate::icons::Icon;
-use crate::ui::{wid, wid_n, CursorKind, FieldLook, Ui};
-use crate::window::Display;
-use notchi_core::geom::{Color, Rect};
-use notchi_core::pomodoro::{phase_name, Phase, Preset};
-use notchi_core::settings::{
-    choose_monitor, DateFormat, HoverOpen, MonitorChoice, RightClick, Settings, Style, TimeFormat, MASCOT_AFTER_OPTIONS, PHASE_NAME_MAX,
-};
-use notchi_core::settings_layout::{fit_monitors, lay_out, water_hour_ranges, CardSpec, RowKind, CARD_GAP, PAD};
+use crate::ui::{wid, wid_n, FieldLook, Ui};
+use kit::Line;
+use notchi_core::closed_formats;
+use notchi_core::closed_layout::Piece;
+use notchi_core::counter::COUNTERS_MAX;
+use notchi_core::displays::Connected;
+use notchi_core::geom::Rect;
+use notchi_core::pomodoro::PRESETS_MAX;
+use notchi_core::settings::Settings;
+use notchi_core::settings_edit::{put_back_counter, reset_section, undo, undo_preset, DELETED_COUNTER, ONE_PRESET};
+use notchi_core::settings_layout::{lay_out, CardSpec, RowKind, CARD_GAP, PAD, ROW_GAP};
+use notchi_core::settings_schema::{blocks, entry, piece_labels, section_keys, value_text, Block, Control, Entry, Glyph};
+use notchi_core::settings_theme::SettingsColors;
 
-/// Anchos del control a la derecha de cada fila.
+/// Lo más que ocupa el control a la derecha de cada fila; las filas de la
+/// tabla reservan solo lo que mide (`switch_w`, `dropdown_w`, `stepper_w`).
 const SWITCH_W: f32 = 40.0 + 12.0 + SWITCH_LABEL_W;
-const STEPPER_W: f32 = 180.0;
-const SEGMENTED_W: f32 = 240.0;
+const STEPPER_W: f32 = 240.0;
+const SEGMENTED_W: f32 = 280.0;
 const SLIDER_W: f32 = 200.0;
 const LINK_W: f32 = 200.0;
 const FIELD_W: f32 = 200.0;
-/// Las flechas de mover una página (D128).
-const MOVE_W: f32 = 62.0;
-/// Alto del dibujo de los monitores y de la miniatura del estilo.
-const MONITORS_H: f32 = 170.0;
-const STYLE_H: f32 = 112.0;
 /// Donde empieza la primera tarjeta, bajo el título de la sección.
 const TOP: f32 = 84.0;
+/// Alto de la línea de "Deshacer" sobre el pie del panel, y su margen.
+pub const NOTICE_H: f32 = 44.0;
+pub const NOTICE_GAP: f32 = 12.0;
 
 /// El panel derecho mientras se dibuja: su borde izquierdo, su ancho y por
 /// dónde va (ya con el desplazamiento restado).
@@ -48,8 +62,38 @@ struct Panel {
     after_card: bool,
 }
 
+/// Dónde va el título de una pantalla.
+fn title_rect(area: Rect, scroll: f32) -> Rect {
+    Rect::new(area.x + PAD, 26.0 - scroll, area.w - 2.0 * PAD, 40.0)
+}
+
 impl Panel {
+    /// Pinta el título de la pantalla, con `room` libre a su derecha, y empieza
+    /// el panel debajo.
+    fn titled(ui: &mut Ui, ctl: &Ctl, area: Rect, scroll: f32, title: &str, room: f32) -> Panel {
+        let st = TextStyle::new(28.0).weight(Weight::Semibold).color(ctl.c().text);
+        let head = title_rect(area, scroll);
+        ui.c.text(title, Rect::new(head.x, head.y, head.w - room, head.h), &st);
+        Panel {
+            x: area.x,
+            w: area.w,
+            y: TOP - scroll,
+            after_card: false,
+        }
+    }
+
+    /// El alto de todo lo pintado, con sitio para la línea de "Deshacer".
+    fn content_h(&self, ctl: &Ctl, scroll: f32) -> f32 {
+        let h = self.y + scroll - CARD_GAP + PAD;
+        if ctl.notice.is_some() {
+            h + (NOTICE_H + NOTICE_GAP)
+        } else {
+            h
+        }
+    }
+
     /// Una tarjeta con estas filas; devuelve la caja de cada una.
+    #[inline(never)] // la usan muchas: una sola copia en el exe
     fn card(&mut self, ui: &mut Ui, ctl: &Ctl, rows: &[RowKind]) -> Vec<Rect> {
         let spec = CardSpec {
             rows: rows.to_vec(),
@@ -64,6 +108,14 @@ impl Panel {
         rows
     }
 
+    /// Una fila suelta, pegada a la siguiente.
+    #[inline(never)]
+    fn one(&mut self, ui: &mut Ui, ctl: &Ctl) -> Rect {
+        let r = self.card(ui, ctl, &[RowKind::Plain])[0];
+        self.y = r.bottom() + 4.0;
+        r
+    }
+
     /// Una tarjeta de alto libre (el dibujo de los monitores, los estilos).
     fn free_card(&mut self, ui: &mut Ui, ctl: &Ctl, h: f32) -> Rect {
         let r = Rect::new(self.x + PAD, self.y, self.w - 2.0 * PAD, h);
@@ -75,6 +127,7 @@ impl Panel {
 
     /// El rótulo de un grupo de tarjetas, en seminegrita como los de Rusty
     /// Files.
+    #[inline(never)]
     fn header(&mut self, ui: &mut Ui, ctl: &Ctl, text: &str) {
         let st = TextStyle::new(14.0).weight(Weight::Semibold).color(ctl.c().text);
         ui.c.text(text, Rect::new(self.x + PAD + 2.0, self.y, self.w - 2.0 * PAD - 4.0, 20.0), &st);
@@ -83,6 +136,7 @@ impl Panel {
     }
 
     /// La nota gris debajo de la tarjeta anterior.
+    #[inline(never)]
     fn note(&mut self, ui: &mut Ui, ctl: &Ctl, text: &str) {
         let st = TextStyle::new(12.0).color(ctl.c().text2).wrap().top();
         let w = self.w - 2.0 * PAD - 4.0;
@@ -96,6 +150,18 @@ impl Panel {
     }
 }
 
+/// Lo que la ventana sabe del PC y no está en los ajustes.
+pub struct Env<'a> {
+    pub displays: &'a [Connected],
+    pub devices: &'a [notchi_core::devices::Device],
+    /// Mis skins (D180), leídas al abrir la ventana y tras cada cambio.
+    pub skins: &'a [notchi_core::skin::SavedSkin],
+    /// El énfasis de Windows, para "El de Windows" de los acentos.
+    pub windows_accent: Option<u32>,
+    /// Las listas de tareas, la batería y el cristal (D181).
+    pub live: &'a super::Live,
+}
+
 /// Dibuja `section` en el panel `area` (desplazado `scroll`); devuelve los
 /// ajustes cambiados, si los hay, y el alto de todo su contenido.
 #[allow(clippy::too_many_arguments)]
@@ -106,962 +172,370 @@ pub fn draw(
     scroll: f32,
     section: Section,
     settings: &Settings,
-    displays: &[Display],
-    devices: &[notchi_core::devices::Device],
+    env: &Env,
 ) -> (Option<Settings>, f32) {
-    let c = ctl.c();
     let mut s = settings.clone();
-    let title = TextStyle::new(28.0).weight(Weight::Semibold).color(c.text);
-    ui.c.text(
-        section.title(),
-        Rect::new(area.x + PAD, 26.0 - scroll, area.w - 2.0 * PAD, 40.0),
-        &title,
-    );
-    let mut p = Panel {
-        x: area.x,
-        w: area.w,
-        y: TOP - scroll,
-        after_card: false,
-    };
-    match section {
-        Section::General => general(ui, ctl, &mut p, &mut s),
-        Section::Display => display(ui, ctl, &mut p, &mut s, displays),
-        Section::Appearance => appearance(ui, ctl, &mut p, &mut s),
-        Section::Pages => pages(ui, ctl, &mut p, &mut s),
-        Section::Notices => notices(ui, ctl, &mut p, &mut s),
-        Section::Devices => devices_section(ui, ctl, &mut p, &mut s, devices),
-        Section::Mascot => mascot(ui, ctl, &mut p, &mut s),
-        Section::Music => music(ui, ctl, &mut p, &mut s),
-        Section::Pomodoro => pomodoro(ui, ctl, &mut p, &mut s),
-        Section::Water => water(ui, ctl, &mut p, &mut s),
-        Section::Todo => todo(ui, ctl, &mut p, &mut s),
-        Section::About => about(ui, ctl, &mut p),
+    let mut p = Panel::titled(ui, ctl, area, scroll, section.title(), 0.0);
+    unsaved_card(ui, ctl, &mut p, &env.live.unsaved);
+    draw_blocks(ui, ctl, &mut p, &mut s, env, blocks(section));
+    // "Restablecer esta sección" (D166): lo de sus filas, a sus valores de
+    // serie, con "Deshacer" en la línea de abajo.
+    if !section_keys(section).is_empty() {
+        let slot = Rect::new(p.x + PAD, p.y, p.w - 2.0 * PAD, 32.0);
+        let label = notchi_core::t!("Reset this section");
+        if link_button(ui, ctl, wid("set.reset_section"), slot, label) {
+            let before = s.clone();
+            let keys = reset_section(&mut s, section);
+            set_reset_notice(ctl, before, keys);
+        }
+        p.y += 32.0 + CARD_GAP;
     }
-    let content_h = p.y + scroll - CARD_GAP + PAD;
-    ((s != *settings).then_some(s), content_h)
+    ((s != *settings).then_some(s), p.content_h(ctl, scroll))
 }
 
-/// Una fila con un interruptor que cambia `value`.
-#[allow(clippy::too_many_arguments)]
-fn switch_row(
-    ui: &mut Ui,
-    ctl: &mut Ctl,
-    r: Rect,
-    key: &str,
-    icon: Option<(Icon, Color)>,
-    title: &str,
-    subtitle: Option<&str>,
-    value: &mut bool,
-) {
-    let slot = row(ui, r, icon, title, subtitle, SWITCH_W, ctl.c());
-    if let Some(v) = toggle_switch(ui, ctl, wid(key), slot, *value) {
-        *value = v;
+/// Lo que no se está guardando (D390), encima de cualquier sección mientras
+/// dure: qué archivos, por qué y qué se pierde.
+fn unsaved_card(ui: &mut Ui, ctl: &Ctl, p: &mut Panel, files: &[String]) {
+    if files.is_empty() {
+        return;
     }
+    let mut lines = vec![notchi_core::unsaved::title()];
+    lines.extend(files.iter().map(String::as_str));
+    lines.push(notchi_core::t!("Until this is fixed, what you change is lost when Notchi closes."));
+    p.y = rules::text_card(ui, ctl, p, &lines, 0.0).bottom() + CARD_GAP;
 }
 
-/// Una fila con un contador − +.
-#[allow(clippy::too_many_arguments)]
-fn stepper_row(ui: &mut Ui, ctl: &mut Ctl, r: Rect, key: &str, title: &str, value: &mut u32, range: (u32, u32, u32), label: &str) {
-    let slot = row(ui, r, None, title, None, STEPPER_W, ctl.c());
-    if let Some(v) = stepper(ui, ctl, wid(key), slot, *value, range, label) {
-        *value = v;
-    }
-}
-
-fn general(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings) {
-    let rows = p.card(ui, ctl, &[RowKind::Plain]);
-    switch_row(
-        ui,
-        ctl,
-        rows[0],
-        "set.autostart",
-        None,
-        t!("Iniciar con Windows", "Start with Windows"),
-        None,
-        &mut s.autostart,
-    );
-
-    let rows = p.card(ui, ctl, &[RowKind::TwoLine, RowKind::TwoLine]);
-    let slot = row(
-        ui,
-        rows[0],
-        None,
-        t!("Abrir el notch", "Open the notch"),
-        Some(t!("Al llegar el puntero", "When the pointer reaches it")),
-        SEGMENTED_W,
-        ctl.c(),
-    );
-    const HOVER: [HoverOpen; 4] = [HoverOpen::Fast, HoverOpen::Normal, HoverOpen::Slow, HoverOpen::ClickOnly];
-    let at = HOVER.iter().position(|h| *h == s.hover).unwrap_or(1);
-    if let Some(i) = segmented(
-        ui,
-        ctl,
-        wid("set.hover"),
-        slot,
-        &[t!("Rápido", "Fast"), "Normal", t!("Lento", "Slow"), t!("Solo clic", "Click only")],
-        at,
-    ) {
-        s.hover = HOVER[i];
-    }
-    switch_row(
-        ui,
-        ctl,
-        rows[1],
-        "set.lift",
-        None,
-        t!("Elevar al pasar", "Lift on hover"),
-        Some(t!(
-            "El notch cerrado crece un poco bajo el puntero",
-            "The closed notch grows a little under the pointer"
-        )),
-        &mut s.lift_on_hover,
-    );
-
-    // Qué hace el clic derecho sobre el notch (D135).
-    let rows = p.card(ui, ctl, &[RowKind::TwoLine]);
-    let slot = row(
-        ui,
-        rows[0],
-        None,
-        t!("Clic derecho en el notch", "Right-click on the notch"),
-        Some(t!(
-            "Minimalista o llevarlo a la pantalla siguiente",
-            "Minimal, or move it to the next display"
-        )),
-        SEGMENTED_W,
-        ctl.c(),
-    );
-    const CLICKS: [RightClick; 2] = [RightClick::Minimal, RightClick::NextMonitor];
-    let at = CLICKS.iter().position(|c| *c == s.right_click).unwrap_or(0);
-    if let Some(i) = segmented(
-        ui,
-        ctl,
-        wid("set.right_click"),
-        slot,
-        &[t!("Minimalista", "Minimal"), t!("Otra pantalla", "Next display")],
-        at,
-    ) {
-        s.right_click = CLICKS[i];
-    }
-
-    // El idioma de la interfaz (D147): "Sistema" sigue a Rusty Files o a
-    // Windows; los nombres de los idiomas van en su propio idioma.
-    let rows = p.card(ui, ctl, &[RowKind::Plain]);
-    let slot = row(ui, rows[0], None, t!("Idioma", "Language"), None, SEGMENTED_W, ctl.c());
-    let system = notchi_core::tf!("Sistema ({})", "System ({})", crate::language::system().native_name());
-    let names = [system.as_str(), Lang::En.native_name(), Lang::Es.native_name()];
-    let at = choice_index(s.language_chosen, s.language);
-    if let Some(i) = dropdown(ui, ctl, wid("set.language"), slot, &names, at) {
-        (s.language_chosen, s.language) = from_choice(i, s.language);
-    }
-}
-
-fn display(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings, displays: &[Display]) {
-    let c = ctl.c();
-    let list: Vec<(String, String, bool)> = displays.iter().map(|d| (d.id.clone(), d.name.clone(), d.primary)).collect();
-    let chosen = choose_monitor(&s.monitor, &list).map(|d| d.0.clone());
-    let area = p.free_card(ui, ctl, MONITORS_H);
-    let rects: Vec<(i32, i32, i32, i32)> = displays
-        .iter()
-        .map(|d| (d.rect.left, d.rect.top, d.rect.right, d.rect.bottom))
-        .collect();
-    for (i, (m, d)) in fit_monitors(&rects, area.inset(24.0, 18.0)).iter().zip(displays).enumerate() {
-        let r = m.inset(3.0, 3.0);
-        let resp = ui.interact(wid_n("set.monitor", i as u64), r, CursorKind::Hand);
-        let on = chosen.as_deref() == Some(d.id.as_str());
-        if on {
-            ui.c.fill_rrect(r, 6.0, c.selected);
-        } else {
-            ui.c.fill_rrect(r, 6.0, c.hover);
-            if resp.hovered {
-                ui.c.fill_rrect(r, 6.0, c.hover);
+/// Los bloques de una sección, o de un paso de la bienvenida (D182).
+fn draw_blocks(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings, env: &Env, list: &[Block]) {
+    for b in list {
+        match *b {
+            Block::Header(text) => p.header(ui, ctl, &text),
+            Block::Note(text, when) => {
+                if when.is_none_or(|f| f(s)) {
+                    p.note(ui, ctl, &text);
+                }
             }
-            ui.c.stroke_rrect(r.inset(0.5, 0.5), 5.5, c.border, 1.0);
-        }
-        let text = if on { c.accent_text } else { c.text };
-        let num = TextStyle::new(20.0).weight(Weight::Semibold).color(text).center();
-        ui.c.text(&(i + 1).to_string(), Rect::new(r.x, r.center().y - 16.0, r.w, 24.0), &num);
-        if d.primary {
-            let st = TextStyle::new(11.0).color(text).center();
-            ui.c.text(t!("Principal", "Main"), Rect::new(r.x, r.center().y + 8.0, r.w, 16.0), &st);
-        }
-        if resp.clicked {
-            s.monitor = MonitorChoice::Device {
-                id: d.id.clone(),
-                name: d.name.clone(),
-            };
+            Block::Card(ids) => paint_card(ui, ctl, p, s, env, ids),
+            Block::Special(kind, ids) => {
+                let top = p.y;
+                special::draw(ui, ctl, p, s, env, kind);
+                // Un enlace a algo suyo lleva al bloque, con el alto que tiene
+                // (como poco acaba en un hueco entre filas).
+                if ctl.reveal.is_some_and(|id| ids.contains(&id)) {
+                    ctl.reveal_rect = Some(Rect::new(p.x, top, p.w, (p.y - ROW_GAP - top).max(0.0)));
+                }
+            }
         }
     }
-    p.note(
-        ui,
-        ctl,
-        t!(
-            "Pulse una pantalla para poner el notch en ella.",
-            "Click a display to put the notch on it."
-        ),
-    );
-    let rows = p.card(ui, ctl, &[RowKind::TwoLine]);
-    let mut main = s.monitor == MonitorChoice::Primary;
-    switch_row(
-        ui,
-        ctl,
-        rows[0],
-        "set.monitor.main",
-        None,
-        t!("Seguir a la pantalla principal", "Follow the main display"),
-        Some(t!(
-            "Si cambia la principal, el notch se va con ella",
-            "If the main display changes, the notch moves with it"
-        )),
-        &mut main,
-    );
-    if main != (s.monitor == MonitorChoice::Primary) {
-        s.monitor = if main {
-            MonitorChoice::Primary
-        } else {
-            displays
-                .iter()
-                .find(|d| Some(d.id.as_str()) == chosen.as_deref())
-                .map_or(MonitorChoice::Primary, |d| MonitorChoice::Device {
-                    id: d.id.clone(),
-                    name: d.name.clone(),
-                })
+}
+
+/// La línea de abajo tras restablecer: lo hecho y "Deshacer" si cambió algo.
+/// Un restablecer que no cambia nada no tapa el "Deshacer" de antes.
+pub fn set_reset_notice(ctl: &mut Ctl, before: Settings, keys: Vec<&'static str>) {
+    if keys.is_empty() && ctl.notice.as_ref().is_some_and(|n| n.undo.is_some()) {
+        return;
+    }
+    ctl.notice = Some(reset_notice(before, keys));
+}
+
+fn reset_notice(before: Settings, keys: Vec<&'static str>) -> Notice {
+    if keys.is_empty() {
+        return Notice {
+            text: notchi_core::t!("Everything was already at its default.").to_string(),
+            undo: None,
         };
     }
-
-    let rows = p.card(ui, ctl, &[RowKind::TwoLine]);
-    let pct = notchi_core::i18n::percent((s.scale * 100.0).round() as u32);
-    let slot = row(
-        ui,
-        rows[0],
-        None,
-        t!("Tamaño del notch", "Notch size"),
-        Some(&pct),
-        SLIDER_W,
-        ctl.c(),
-    );
-    if let Some(v) = slider(ui, ctl, wid("set.scale"), slot, s.scale, (0.8, 1.6, 0.05)) {
-        s.scale = (v * 100.0).round() / 100.0;
+    Notice {
+        text: notchi_core::tf!("Reset: {n} settings are back to their defaults.", n = keys.len()),
+        undo: Some((before, keys)),
     }
 }
 
-/// Las miniaturas de los estilos (D112). Como complemento, la primera es
-/// "Rusty Files" (D157): elegirla sigue su skin; elegir otra la deja.
-fn styles(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings) {
-    let c = ctl.c();
-    p.header(ui, ctl, t!("Estilo", "Style"));
-    let area = p.free_card(ui, ctl, STYLE_H);
-    const STYLES: [(Style, Text); 5] = [
-        (Style::Classic, Text::new("Clásico", "Classic")),
-        (Style::Smoke, Text::new("Ahumado", "Smoked")),
-        (Style::Frost, Text::new("Esmerilado", "Frosted")),
-        (Style::Liquid, Text::new("Líquido", "Liquid")),
-        (Style::Light, Text::new("Claro", "Light")),
-    ];
-    let addon = crate::addon::layout().is_addon();
-    let following = follows_rusty_skin(s);
-    let n = STYLES.len() + usize::from(addon);
-    let gap = 12.0;
-    let w = ((area.w - 36.0 - gap * (n - 1) as f32) / n as f32).min(110.0);
-    let h = (w * 0.62).round();
-    let x0 = area.x + (area.w - (w * n as f32 + gap * (n - 1) as f32)) / 2.0;
-    let tile = |i: usize| Rect::new(x0 + i as f32 * (w + gap), area.y + 18.0, w, h);
-    let name_at = |ui: &mut Ui, r: Rect, name: &str, chosen: bool| {
-        let weight = if chosen { Weight::Semibold } else { Weight::Regular };
-        let st = TextStyle::new(12.0).weight(weight).color(c.text).center();
-        ui.c.text(name, Rect::new(r.x - 6.0, r.bottom() + 8.0, r.w + 12.0, 18.0), &st);
-    };
-    if addon {
-        let r = tile(0);
-        if choice_tile(ui, ctl, wid("set.style.rusty"), r, following) {
-            s.follow_rusty_skin = true;
-        }
-        rusty_preview(ui, r, c.on);
-        name_at(ui, r, "Rusty Files", following);
-    }
-    for (i, (style, name)) in STYLES.iter().enumerate() {
-        let r = tile(i + usize::from(addon));
-        let chosen = !following && s.style == *style;
-        if choice_tile(ui, ctl, wid_n("set.style", i as u64), r, chosen) {
-            s.follow_rusty_skin = false;
-            s.choose_style(*style);
-        }
-        style_preview(ui, r, *style);
-        name_at(ui, r, name, chosen);
-    }
-    if following {
+/// Los resultados del buscador en el panel: una fila por ajuste, como las de
+/// enlace; pulsarla (o Enter en el campo, `enter`, la primera) lleva a su
+/// fila. Devuelve el alto del contenido.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_results(ui: &mut Ui, ctl: &mut Ctl, area: Rect, scroll: f32, query: &str, settings: &Settings, env: &Env, enter: bool) -> f32 {
+    let mut found = notchi_core::settings_search::search(query, settings, env.live.rusty_look);
+    // Una fila que ahora no sale no se encuentra: no habría adonde ir.
+    found.retain(|e| special::offered(e, settings, env));
+    let title = notchi_core::tf!("Results ({n})", n = found.len());
+    let mut p = Panel::titled(ui, ctl, area, scroll, &title, 0.0);
+    if found.is_empty() {
         p.note(
             ui,
             ctl,
-            t!(
-                "El notch sigue el tema, el color de énfasis y el fondo de Rusty Files (cristal, acrílico o sólido). Su estilo y su cristal de aquí se guardan para cuando elija otro.",
-                "The notch follows Rusty Files' theme, accent colour and backdrop (glass, acrylic or solid). Your own style and glass here are kept for when you pick another one."
-            ),
+            &notchi_core::tf!("No setting matches \u{201c}{query}\u{201d}.", query = query.trim()),
         );
-    }
-}
-
-/// La miniatura de "Rusty Files": el notch mitad oscuro y mitad claro, como
-/// el tema que tenga, con la carátula del color de énfasis (D157).
-fn rusty_preview(ui: &mut Ui, r: Rect, accent: Color) {
-    ui.c.clip(r);
-    ui.c.fill_rrect(r, 10.0, Color::hex(0x3A3D45));
-    ui.c.fill_rrect(Rect::new(r.x + r.w * 0.5, r.y, r.w * 0.5, r.h), 0.0, Color::hex(0xE6E8EC));
-    let notch = Rect::new(r.x + r.w * 0.16, r.y, r.w * 0.68, r.h * 0.42);
-    let rad = notch.h * 0.45;
-    ui.c.fill_rrect(notch, rad, Color::black(1.0));
-    let half = Rect::new(notch.x + notch.w * 0.5, notch.y, notch.w * 0.5, notch.h);
-    ui.c.clip(half);
-    ui.c.fill_rrect(notch, rad, Color::rgba(0.965, 0.965, 0.972, 1.0));
-    ui.c.unclip();
-    let art = Rect::new(notch.x + notch.h * 0.25, notch.y + notch.h * 0.22, notch.h * 0.56, notch.h * 0.56);
-    ui.c.fill_rrect(art, 3.0, accent);
-    let tx = art.right() + 5.0;
-    ui.c.fill_rrect(Rect::new(tx, art.y + 1.0, notch.w * 0.42, 3.0), 1.5, accent.with_alpha(0.95));
-    ui.c.fill_rrect(Rect::new(tx, art.y + 7.0, notch.w * 0.26, 3.0), 1.5, accent.with_alpha(0.6));
-    ui.c.unclip();
-}
-
-/// Si el notch sigue la skin de Rusty Files (D157): como complemento y con
-/// su miniatura elegida.
-fn follows_rusty_skin(s: &Settings) -> bool {
-    s.follow_rusty_skin && crate::addon::layout().is_addon()
-}
-
-fn appearance(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings) {
-    styles(ui, ctl, p, s);
-    // Los ajustes del cristal elegido (D133); con la skin de Rusty Files, el
-    // cristal es el suyo y no salen.
-    if !follows_rusty_skin(s) {
-        glass_controls::draw(ui, ctl, p, s);
-    }
-    let rows = p.card(ui, ctl, &[RowKind::TwoLine, RowKind::TwoLine]);
-    switch_row(
-        ui,
-        ctl,
-        rows[0],
-        "set.minimal",
-        None,
-        t!("Minimalista", "Minimal"),
-        Some(t!(
-            "El notch cerrado se queda en una raya",
-            "The closed notch shrinks to a thin line"
-        )),
-        &mut s.minimal,
-    );
-    switch_row(
-        ui,
-        ctl,
-        rows[1],
-        "set.clock_date",
-        None,
-        t!("Fecha completa en el notch cerrado", "Full date on the closed notch"),
-        Some(t!(
-            "Junto a la hora; el notch se ensancha",
-            "Next to the time; the notch gets wider"
-        )),
-        &mut s.clock_date,
-    );
-    let rows = p.card(ui, ctl, &[RowKind::Plain; 2]);
-    let slot = row(ui, rows[1], None, t!("Formato de fecha", "Date format"), None, SEGMENTED_W, ctl.c());
-    const DATES: [DateFormat; 4] = [DateFormat::Full, DateFormat::Short, DateFormat::DayMonth, DateFormat::Numeric];
-    let at = DATES.iter().position(|f| *f == s.date_format).unwrap_or(0);
-    if let Some(i) = segmented(
-        ui,
-        ctl,
-        wid("set.date_format"),
-        slot,
-        &[
-            t!("Completa", "Full"),
-            t!("Corta", "Short"),
-            t!("Día y mes", "Day and month"),
-            t!("Números", "Numbers"),
-        ],
-        at,
-    ) {
-        s.date_format = DATES[i];
-    }
-    let slot = row(ui, rows[0], None, t!("Formato de hora", "Time format"), None, SEGMENTED_W, ctl.c());
-    const FORMATS: [TimeFormat; 3] = [TimeFormat::System, TimeFormat::H24, TimeFormat::H12];
-    let at = FORMATS.iter().position(|f| *f == s.time_format).unwrap_or(0);
-    if let Some(i) = segmented(
-        ui,
-        ctl,
-        wid("set.time_format"),
-        slot,
-        &[t!("Como Windows", "Like Windows"), "24 h", "12 h"],
-        at,
-    ) {
-        s.time_format = FORMATS[i];
-    }
-
-    // Cuándo desaparece el notch: lo decide el usuario, con cualquier
-    // estilo (D118).
-    p.header(ui, ctl, t!("Ocultar el notch", "Hide the notch"));
-    let rows = p.card(ui, ctl, &[RowKind::TwoLine, RowKind::TwoLine]);
-    switch_row(
-        ui,
-        ctl,
-        rows[0],
-        "set.capture",
-        None,
-        t!("En capturas y al compartir pantalla", "In screenshots and screen sharing"),
-        Some(t!(
-            "Capturas, grabaciones y videollamadas no lo ven",
-            "Screenshots, recordings and video calls don't show it"
-        )),
-        &mut s.hide_in_capture,
-    );
-    switch_row(
-        ui,
-        ctl,
-        rows[1],
-        "set.fullscreen",
-        None,
-        t!("En pantalla completa", "In full screen"),
-        Some(t!("Juegos, vídeos y presentaciones", "Games, videos and presentations")),
-        &mut s.hide_fullscreen,
-    );
-    if s.style.is_glass() && !s.hide_in_capture {
-        p.note(ui, ctl, t!("Sin ocultarse en capturas, el Esmerilado y el Líquido se ven como el Ahumado: el cristal necesita copiar lo que hay detrás sin copiarse a sí mismo.", "If the notch isn't hidden from captures, Frosted and Liquid look like Smoked: the glass has to copy what's behind it without copying itself."));
-    }
-}
-
-/// La miniatura de un estilo: un fondo de colores como el del boceto y el
-/// notch abierto encima, pintado como lo pinta ese estilo (D112).
-fn style_preview(ui: &mut Ui, r: Rect, style: Style) {
-    ui.c.clip(r);
-    ui.c.fill_rrect(r, 10.0, Color::hex(0x4A3F7A));
-    ui.c.fill_circle(
-        notchi_core::geom::Point::new(r.x + r.w * 0.22, r.y + r.h * 0.55),
-        r.h * 0.55,
-        Color::hex(0xFF8A3D).with_alpha(0.9),
-    );
-    ui.c.fill_circle(
-        notchi_core::geom::Point::new(r.x + r.w * 0.55, r.y + r.h * 0.95),
-        r.h * 0.5,
-        Color::hex(0x2FD3C0).with_alpha(0.8),
-    );
-    ui.c.fill_circle(
-        notchi_core::geom::Point::new(r.x + r.w * 0.85, r.y + r.h * 0.4),
-        r.h * 0.5,
-        Color::hex(0x7B5CFF).with_alpha(0.85),
-    );
-    let notch = Rect::new(r.x + r.w * 0.16, r.y, r.w * 0.68, r.h * 0.42);
-    let rad = notch.h * 0.45;
-    let (fill, border, ink) = match style {
-        Style::Classic => (Color::black(1.0), None, Color::white(1.0)),
-        Style::Smoke => (Color::black(0.70), Some(Color::white(0.3)), Color::white(1.0)),
-        Style::Frost => (Color::rgba(0.16, 0.14, 0.26, 0.82), Some(Color::white(0.18)), Color::white(1.0)),
-        Style::Liquid => (Color::white(0.16), Some(Color::white(0.7)), Color::white(1.0)),
-        Style::Light => (Color::rgba(0.965, 0.965, 0.972, 0.96), None, Color::rgba(0.11, 0.11, 0.118, 1.0)),
-    };
-    ui.c.fill_rrect(notch, rad, fill);
-    if let Some(b) = border {
-        ui.c.stroke_rrect(notch.inset(0.5, 0.5), rad, b, 1.0);
-    }
-    // La carátula y dos rayas de texto.
-    let art = Rect::new(notch.x + notch.h * 0.25, notch.y + notch.h * 0.22, notch.h * 0.56, notch.h * 0.56);
-    ui.c.fill_rrect(art, 3.0, Color::hex(0xFF8A3D));
-    let tx = art.right() + 5.0;
-    ui.c.fill_rrect(Rect::new(tx, art.y + 1.0, notch.w * 0.42, 3.0), 1.5, ink.with_alpha(0.95));
-    ui.c.fill_rrect(Rect::new(tx, art.y + 7.0, notch.w * 0.26, 3.0), 1.5, ink.with_alpha(0.6));
-    ui.c.unclip();
-}
-
-fn pages(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings) {
-    let rows = p.card(ui, ctl, &[RowKind::Plain; 7]);
-    let on = [
-        s.pages.music,
-        s.pages.pomodoro,
-        s.pages.water,
-        s.pages.shelf,
-        s.pages.todo,
-        s.pages.devices,
-        s.pages.clipboard,
-    ]
-    .iter()
-    .filter(|v| **v)
-    .count();
-    // En el orden del usuario, con ↑ y ↓ para moverlas (D128); en
-    // `PAGE_KEYS`, la posición de cada una.
-    let order = s.pages.order;
-    let mut shift = None;
-    let c = ctl.c();
-    for (slot, (&page, r)) in order.0.iter().zip(rows).enumerate() {
-        let (key, title, icon, color) = match page {
-            0 => ("set.page.music", t!("Música y vídeo", "Music & video"), Icon::Music, 0xFF375F),
-            1 => ("set.page.pomodoro", "Pomodoro", Icon::Timer, 0xFF7A59),
-            2 => ("set.page.water", t!("Agua", "Water"), Icon::Drop, 0x4AB3FF),
-            3 => ("set.page.shelf", t!("Estante", "Shelf"), Icon::Tray, 0xFF9F0A),
-            4 => ("set.page.todo", t!("Tareas", "Tasks"), Icon::ListChecks, 0xA78BFA),
-            5 => ("set.page.devices", t!("Dispositivos", "Devices"), Icon::Battery, 0x30D158),
-            _ => ("set.page.clipboard", t!("Portapapeles", "Clipboard"), Icon::Clipboard, 0x0A84FF),
-        };
-        let value = match page {
-            0 => &mut s.pages.music,
-            1 => &mut s.pages.pomodoro,
-            2 => &mut s.pages.water,
-            3 => &mut s.pages.shelf,
-            4 => &mut s.pages.todo,
-            5 => &mut s.pages.devices,
-            _ => &mut s.pages.clipboard,
-        };
-        let slot_r = row(ui, r, Some((icon, Color::hex(color))), title, None, SWITCH_W + MOVE_W, c);
-        let mut v = *value;
-        if let Some(n) = toggle_switch(ui, ctl, wid(key), slot_r, v) {
-            v = n;
-        }
-        // La última encendida no se apaga.
-        if v || on > 1 {
-            *value = v;
-        }
-        for (dx, by, arrow, enabled) in [
-            (0.0, -1, Icon::ChevronUp, slot > 0),
-            (26.0, 1, Icon::ChevronDown, slot + 1 < order.0.len()),
-        ] {
-            let b = Rect::new(slot_r.x + dx, slot_r.center().y - 12.0, 24.0, 24.0);
-            let color = if enabled { c.text2 } else { c.text2.with_alpha(0.25) };
-            let id = wid_n(if by < 0 { "set.page.up" } else { "set.page.down" }, slot as u64);
-            if ui.icon_button(id, b, arrow, color, 14.0).clicked && enabled {
-                shift = Some((slot, by));
+    } else {
+        let kinds = vec![RowKind::TwoLine; found.len()];
+        let rows = p.card(ui, ctl, &kinds);
+        for (i, (e, r)) in found.iter().zip(rows).enumerate() {
+            let title = e.title.text(settings);
+            let sub = notchi_core::tf!("In {section}", section = e.home().title());
+            let value = notchi_core::settings_edit::shown_value(e, settings);
+            let clicked = link_row(
+                ui,
+                ctl,
+                crate::ui::wid_n("set.search.hit", i as u64),
+                r,
+                e.icon.map(icon_of),
+                &title,
+                &sub,
+                &value,
+            );
+            if clicked || (enter && i == 0) {
+                ctl.goto = Some((e.home(), Some(e.id)));
             }
         }
     }
-    if let Some((slot, by)) = shift {
-        s.pages.order.shift(slot, by);
-    }
-    p.note(
-        ui,
-        ctl,
-        t!(
-            "Las flechas cambian el orden de las páginas. Siempre queda al menos una encendida.",
-            "The arrows change the order of the pages. At least one page always stays on."
-        ),
-    );
-    // El historial del portapapeles (D142): de serie, solo en memoria.
-    let rows = p.card(ui, ctl, &[RowKind::TwoLine]);
-    switch_row(
-        ui,
-        ctl,
-        rows[0],
-        "set.clip.keep",
-        Some((Icon::Clipboard, Color::hex(0x0A84FF))),
-        t!("Guardar el historial del portapapeles", "Save clipboard history"),
-        Some(t!("Si no, se borra al cerrar Notchi", "Otherwise it's cleared when Notchi closes")),
-        &mut s.keep_clipboard,
-    );
-    p.note(
-        ui,
-        ctl,
-        t!(
-            "Lo que los gestores de contraseñas marcan como privado nunca entra en el historial, y nada sale del PC.",
-            "Anything password managers mark as private never enters the history, and nothing leaves your PC."
-        ),
-    );
+    p.content_h(ctl, scroll)
 }
 
-/// Ajustes > Dispositivos (spec de dispositivos, 6.3).
-fn devices_section(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings, list: &[notchi_core::devices::Device]) {
-    use notchi_core::devices::Source;
-    let rows = p.card(ui, ctl, &[RowKind::TwoLine, RowKind::Plain, RowKind::Plain]);
-    let green = Color::hex(0x30D158);
-    switch_row(
-        ui,
-        ctl,
-        rows[0],
-        "set.dev.enabled",
-        Some((Icon::Battery, green)),
-        t!(
-            "Leer la batería de los dispositivos inalámbricos",
-            "Read the battery of wireless devices"
-        ),
-        Some(t!(
-            "Pregunta a los dispositivos cada pocos minutos",
-            "Asks the devices every few minutes"
-        )),
-        &mut s.devices.enabled,
-    );
-    switch_row(
-        ui,
-        ctl,
-        rows[1],
-        "set.dev.bar",
-        None,
-        t!("Mostrar en la barra", "Show in the bar"),
-        None,
-        &mut s.devices.in_bar,
-    );
-    switch_row(
-        ui,
-        ctl,
-        rows[2],
-        "set.dev.page",
-        None,
-        t!("Página Dispositivos", "Devices page"),
-        None,
-        &mut s.pages.devices,
-    );
+/// La línea de "Deshacer" (o el aviso de importar y exportar), quieta sobre
+/// el pie del panel. Devuelve los ajustes deshechos si se pulsó "Deshacer".
+pub fn draw_notice(ui: &mut Ui, ctl: &mut Ctl, area: Rect, settings: &Settings) -> Option<Settings> {
+    let notice = ctl.notice.as_ref()?;
+    let c = ctl.c();
+    let r = Rect::new(area.x + PAD, area.bottom() - NOTICE_H - NOTICE_GAP, area.w - 2.0 * PAD, NOTICE_H);
+    // Lo que queda debajo no responde.
+    ui.interact(wid("set.notice.bg"), r, crate::ui::CursorKind::Arrow);
+    ui.c.fill_rrect(r, notchi_core::settings_layout::CARD_R, c.segment);
+    ui.c.stroke_rrect(r.inset(0.5, 0.5), notchi_core::settings_layout::CARD_R - 0.5, c.border, 1.0);
+    let has_undo = notice.undo.is_some();
+    let buttons_w = if has_undo { 150.0 } else { 40.0 };
+    let st = TextStyle::new(13.0).color(c.text);
+    let text = notice.text.clone();
+    let text_w = r.w - buttons_w - 24.0;
+    // Un aviso largo ocupa dos líneas (D201).
+    let st = if ui.c.fits(&text, &st, text_w) { st } else { st.wrap() };
+    ui.c.text(&text, Rect::new(r.x + 16.0, r.y, text_w, r.h), &st);
+    let close = Rect::new(r.right() - 36.0, r.center().y - 12.0, 24.0, 24.0);
+    let resp = ui.interact(wid("set.notice.close"), close, crate::ui::CursorKind::Hand);
+    if resp.hovered {
+        ui.c.fill_rrect(close, 4.0, c.hover);
+    }
+    ui.c.icon(Icon::Close, close.inset(5.0, 5.0), c.text2);
+    if resp.clicked {
+        ctl.notice = None;
+        return None;
+    }
+    if has_undo {
+        let slot = Rect::new(close.x - 112.0, r.y, 104.0, r.h);
+        if link_button(ui, ctl, wid("set.notice.undo"), slot, notchi_core::t!("Undo")) {
+            let mut notice = ctl.notice.take()?;
+            let (before, keys) = notice.undo.as_ref()?;
+            let mut s = settings.clone();
+            let mut full = 0;
+            if keys[..] == [ONE_PRESET] {
+                if !undo_preset(&mut s, before) {
+                    full = PRESETS_MAX;
+                }
+            } else if keys[..] != [DELETED_COUNTER] {
+                undo(&mut s, before, keys);
+            } else if let Some(at) = put_back_counter(&mut s, before) {
+                ctl.which = at;
+            } else if s.counters.len() >= COUNTERS_MAX {
+                full = COUNTERS_MAX;
+            }
+            if full > 0 {
+                // No cabe: el aviso dice por qué y sigue ahí.
+                notice.text = notchi_core::tf!("There are already {n}: delete one to make room.", n = full);
+                ctl.notice = Some(notice);
+                return None;
+            }
+            return Some(s);
+        }
+    }
+    None
+}
 
-    let rows = p.card(ui, ctl, &[RowKind::Plain; 2]);
-    switch_row(
-        ui,
-        ctl,
-        rows[0],
-        "set.dev.alert",
-        Some((Icon::Bell, Color::hex(0xFF453A))),
-        t!("Avisar con batería baja", "Low battery alert"),
-        None,
-        &mut s.devices.low_alert,
-    );
-    let (lo, hi) = notchi_core::settings::LOW_THRESHOLD_RANGE;
-    let mut t = s.devices.low_threshold as u32;
-    let label = notchi_core::i18n::percent(t);
-    stepper_row(
-        ui,
-        ctl,
-        rows[1],
-        "set.dev.threshold",
-        t!("Umbral", "Threshold"),
-        &mut t,
-        (lo as u32, hi as u32, 5),
-        &label,
-    );
-    s.devices.low_threshold = t as u8;
-
-    p.header(ui, ctl, t!("Detectados", "Detected"));
-    if list.is_empty() {
-        p.note(ui, ctl, t!("Ninguno detectado todavía.", "None detected yet."));
+/// Una tarjeta con las filas de `ids`; con explicación, con enlace o
+/// atenuada (con su motivo), la fila lleva dos líneas.
+fn paint_card(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings, env: &Env, ids: &[&str]) {
+    let mut rows_of: Vec<&Entry> = ids.iter().filter_map(|id| entry(id)).collect();
+    rows_of.retain(|e| special::offered(e, s, env));
+    if rows_of.is_empty() {
         return;
     }
-    let rows = p.card(ui, ctl, &vec![RowKind::TwoLine; list.len()]);
-    for (i, (d, r)) in list.iter().zip(rows).enumerate() {
-        let family = match d.source {
-            Source::Vendor => t!("Marca", "Brand"),
-            Source::HidStandard => "HID",
-            Source::Bluetooth => "Bluetooth",
-            Source::Gamepad => "Xbox",
-        };
-        let sub = match d.battery {
-            Some(b) => format!("{family} · {}", notchi_core::i18n::percent(b.percent)),
-            None => family.to_string(),
-        };
-        let mut shown = !s.devices.hidden.contains(&d.id.0);
-        let icon = crate::activities::device_icon(d.kind);
-        let slot = row(ui, r, Some((icon, green)), &d.name, Some(&sub), SWITCH_W, ctl.c());
-        if let Some(v) = toggle_switch(ui, ctl, wid_n("set.dev.show", i as u64), slot, shown) {
-            shown = v;
-            s.devices.hidden.retain(|h| *h != d.id.0);
-            if !shown {
-                s.devices.hidden.push(d.id.0.clone());
+    let kinds: Vec<RowKind> = rows_of
+        .iter()
+        .map(|e| {
+            let two = e.subtitle.is_some() || !e.enabled(s) || matches!(e.control, Control::Link(_)) || piece_note(e, s, env).is_some();
+            if two {
+                RowKind::TwoLine
+            } else {
+                RowKind::Plain
+            }
+        })
+        .collect();
+    let rows = p.card(ui, ctl, &kinds);
+    for (e, r) in rows_of.into_iter().zip(rows) {
+        if ctl.reveal == Some(e.id) {
+            ctl.reveal_rect = Some(r);
+        }
+        paint_entry(ui, ctl, if e.part { under(r) } else { r }, e, s, env, None);
+    }
+}
+
+/// Lo que se mete una fila que es parte de la de encima: el icono y su hueco.
+const PART_X: f32 = 34.0;
+
+/// La fila `r`, metida bajo la de encima.
+fn under(r: Rect) -> Rect {
+    Rect::new(r.x + PART_X, r.y, r.w - PART_X, r.h)
+}
+
+/// Por qué no sale en el notch el recurso elegido en esta fila, si no sale.
+#[inline(never)] // D178
+fn piece_note(e: &Entry, s: &mut Settings, env: &Env) -> Option<&'static str> {
+    let Control::Piece { field, .. } = e.control else { return None };
+    let k = field(s).resource()?;
+    if env.live.resources_gone.has(k) {
+        Some(notchi_core::t!("This PC doesn't have it"))
+    } else if s.saver_now(env.live.on_battery).resources {
+        Some(notchi_core::t!("Hidden on battery power"))
+    } else {
+        None
+    }
+}
+
+/// Una fila de la tabla, con su texto a la izquierda (`sub` sustituye a la
+/// explicación) y su control a la derecha. Si su dependencia está apagada
+/// (plan, 5): a la vista, con el texto atenuado, el motivo debajo y el control
+/// tapado, sin responder ni coger el foco.
+fn paint_entry(ui: &mut Ui, ctl: &mut Ctl, r: Rect, e: &Entry, s: &mut Settings, env: &Env, sub: Option<&str>) {
+    let c = ctl.c();
+    if e.enabled(s) {
+        paint_control(ui, ctl, r, e, s, env, sub, c);
+        return;
+    }
+    let why = e.needs.map(|n| n.why.text(s)).unwrap_or_default();
+    let dim = SettingsColors { text: c.text2, ..*c };
+    let (was_inert, was_disabled) = (ui.inert, ctl.disabled);
+    ui.inert = true;
+    ctl.disabled = true;
+    let before = s.clone();
+    let slot = paint_control(ui, ctl, r, e, s, env, Some(&why), &dim);
+    // Lo que no responde no cambia nada.
+    *s = before;
+    // Sin tapar el borde de arriba y de abajo de la tarjeta.
+    ui.c.fill_rect(slot.inset(0.0, 2.0), c.card.with_alpha(0.6));
+    ui.inert = was_inert;
+    ctl.disabled = was_disabled;
+}
+
+/// El texto y el control de una fila; `why` sustituye a la explicación y
+/// `c` da el color del texto. Devuelve el hueco del control.
+#[allow(clippy::too_many_arguments)]
+fn paint_control(
+    ui: &mut Ui,
+    ctl: &mut Ctl,
+    r: Rect,
+    e: &Entry,
+    s: &mut Settings,
+    env: &Env,
+    why: Option<&str>,
+    c: &SettingsColors,
+) -> Rect {
+    let title = e.title.text(s);
+    let subtitle = why.map(str::to_string).or_else(|| e.subtitle.map(|l| l.text(s)));
+    let mut line = Line {
+        icon: e.icon.map(icon_of),
+        ..Line::new(r, wid(e.id), &title, subtitle.as_deref(), c)
+    };
+    match e.control {
+        Control::Switch { get, set } => {
+            if let Some(v) = line.switch(ui, ctl, get(s)) {
+                set(s, v);
             }
         }
-    }
-}
-
-fn notices(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings) {
-    p.header(ui, ctl, t!("Avisos", "Notifications"));
-    let rows = p.card(ui, ctl, &[RowKind::Plain; 3]);
-    let n = &mut s.notices;
-    switch_row(
-        ui,
-        ctl,
-        rows[0],
-        "set.n.charger",
-        Some((Icon::Bolt, Color::hex(0x30D158))),
-        t!("Cargador", "Charger"),
-        None,
-        &mut n.charger,
-    );
-    switch_row(
-        ui,
-        ctl,
-        rows[1],
-        "set.n.headphones",
-        Some((Icon::Headphones, Color::hex(0x0A84FF))),
-        t!("Auriculares", "Headphones"),
-        None,
-        &mut n.headphones,
-    );
-    switch_row(
-        ui,
-        ctl,
-        rows[2],
-        "set.n.network",
-        Some((Icon::Wifi, Color::hex(0x64D2FF))),
-        "Internet",
-        None,
-        &mut n.network,
-    );
-    p.header(ui, ctl, "HUD");
-    let rows = p.card(ui, ctl, &[RowKind::Plain; 4]);
-    let h = &mut s.huds;
-    switch_row(
-        ui,
-        ctl,
-        rows[0],
-        "set.h.volume",
-        Some((Icon::Volume, Color::hex(0xFF375F))),
-        t!("Volumen", "Volume"),
-        None,
-        &mut h.volume,
-    );
-    switch_row(
-        ui,
-        ctl,
-        rows[1],
-        "set.h.brightness",
-        Some((Icon::Sun, Color::hex(0xFF9F0A))),
-        t!("Brillo", "Brightness"),
-        None,
-        &mut h.brightness,
-    );
-    switch_row(
-        ui,
-        ctl,
-        rows[2],
-        "set.h.caps",
-        Some((Icon::CapsLock, Color::hex(0x8E8E93))),
-        t!("Bloq Mayús", "Caps Lock"),
-        None,
-        &mut h.caps_lock,
-    );
-    switch_row(
-        ui,
-        ctl,
-        rows[3],
-        "set.h.language",
-        Some((Icon::Keyboard, Color::hex(0x8E8E93))),
-        t!("Idioma del teclado", "Keyboard language"),
-        None,
-        &mut h.language,
-    );
-    p.note(
-        ui,
-        ctl,
-        t!(
-            "Con Bloq Mayús e Idioma del teclado apagados, Notchi deja de mirar el teclado.",
-            "With Caps Lock and Keyboard language off, Notchi stops watching the keyboard."
-        ),
-    );
-}
-
-fn mascot(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings) {
-    let rows = p.card(ui, ctl, &[RowKind::TwoLine, RowKind::Plain]);
-    switch_row(
-        ui,
-        ctl,
-        rows[0],
-        "set.mascot",
-        None,
-        t!("Mascota", "Mascot"),
-        Some(t!(
-            "Sale en el notch cuando no usa el PC",
-            "Appears on the notch when you're away from the PC"
-        )),
-        &mut s.mascot,
-    );
-    let slot = row(ui, rows[1], None, t!("Sale tras", "Appears after"), None, SEGMENTED_W, ctl.c());
-    let at = MASCOT_AFTER_OPTIONS.iter().position(|v| *v == s.mascot_after_s).unwrap_or(2);
-    if let Some(i) = segmented(
-        ui,
-        ctl,
-        wid("set.mascot.after"),
-        slot,
-        &["30 s", "1 min", t!("1,5 min", "1.5 min"), "3 min"],
-        at,
-    ) {
-        s.mascot_after_s = MASCOT_AFTER_OPTIONS[i];
-    }
-    p.note(
-        ui,
-        ctl,
-        t!(
-            "No sale con música sonando, en pantalla completa ni en minimalista.",
-            "It doesn't appear while music is playing, in full screen or in minimal mode."
-        ),
-    );
-}
-
-fn music(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings) {
-    let rows = p.card(ui, ctl, &[RowKind::TwoLine]);
-    switch_row(
-        ui,
-        ctl,
-        rows[0],
-        "set.lyrics",
-        None,
-        t!("Letras", "Lyrics"),
-        Some(t!("Letras sincronizadas en la página Música", "Synced lyrics on the Music page")),
-        &mut s.lyrics_online,
-    );
-    p.note(
-        ui,
-        ctl,
-        t!(
-            "Lo único que Notchi envía por Internet: el título, el artista, el álbum y la duración de la canción, a LRCLIB.",
-            "The only thing Notchi sends over the internet: the song's title, artist, album and length, to LRCLIB."
-        ),
-    );
-    // Sin la página ni el ecualizador nadie mira lo que suena: la miniatura no
-    // podría salir, y su fila tampoco (D161).
-    let thumb = s.pages.music || s.equalizer;
-    let rows = p.card(ui, ctl, &[RowKind::Plain; 2][..if thumb { 2 } else { 1 }]);
-    switch_row(
-        ui,
-        ctl,
-        rows[0],
-        "set.equalizer",
-        None,
-        t!("Ecualizador en el notch cerrado", "Equalizer on the closed notch"),
-        None,
-        &mut s.equalizer,
-    );
-    if thumb {
-        switch_row(
-            ui,
-            ctl,
-            rows[1],
-            "set.video_thumb",
-            None,
-            t!("Miniatura del vídeo en el notch cerrado", "Video thumbnail on the closed notch"),
-            None,
-            &mut s.video_thumb,
-        );
-    }
-}
-
-fn pomodoro(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings) {
-    // El preajuste rellena todo; tocar cualquier valor lo deja en
-    // "Personalizado" (D126).
-    let rows = p.card(ui, ctl, &[RowKind::TwoLine]);
-    let pm = &mut s.pomodoro;
-    let slot = row(
-        ui,
-        rows[0],
-        None,
-        t!("Preajuste", "Preset"),
-        Some(t!("Rellena todo de golpe", "Sets everything at once")),
-        SEGMENTED_W,
-        ctl.c(),
-    );
-    let mut labels: Vec<&str> = Preset::ALL.iter().map(|p| p.label()).collect();
-    labels.push(t!("Personalizado", "Custom"));
-    let at = Preset::of(pm).map_or(Preset::ALL.len(), |p| Preset::ALL.iter().position(|x| *x == p).unwrap_or(0));
-    if let Some(i) = dropdown(ui, ctl, wid("set.pomo.preset"), slot, &labels, at) {
-        if let Some(preset) = Preset::ALL.get(i) {
-            preset.apply(pm);
+        Control::Choice { labels, get, set } => {
+            if let Some(i) = line.list(ui, ctl, &labels(), SEGMENTED_W, get(s)) {
+                set(s, i);
+            }
         }
+        Control::Piece { swap, field } => {
+            let at = field(s).index(&s.counters);
+            line.sub = line.sub.or(piece_note(e, s, env));
+            if let Some(i) = line.list(ui, ctl, &piece_labels(s, swap), SEGMENTED_W, at) {
+                *field(s) = Piece::from_index(i, &s.counters);
+            }
+        }
+        Control::Format { field } => {
+            let p = *field(s);
+            let all = closed_formats::offered(p, s);
+            let chosen = s.closed.formats.get(p);
+            let at = all.iter().position(|f| *f == chosen).unwrap_or(0);
+            let (pics, texts): (Vec<_>, Vec<_>) = all.iter().map(|f| sample_format(p, *f, s)).unzip();
+            let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+            let more = if pics.iter().any(Option::is_some) { PIC_W } else { 0.0 };
+            let w = (dropdown_w(ui, &texts, SEGMENTED_W) + more).min(SEGMENTED_W);
+            let slot = line.place(ui, w);
+            ctl.pics = pics;
+            if let Some(i) = dropdown_in(ui, ctl, line.id, slot, w, &texts, at) {
+                s.closed.formats.set(p, all[i]);
+            }
+        }
+        Control::Stepper { range, get, set, label } => {
+            if let Some(v) = line.count(ui, ctl, get(s), range(s), &label(s), STEPPER_W) {
+                set(s, v);
+            }
+        }
+        Control::Slider { range, get, set } => {
+            let slot = line.place(ui, SLIDER_W);
+            if let Some(v) = slider(ui, ctl, line.id, slot, get(s), range) {
+                set(s, v);
+            }
+        }
+        Control::Text { max, field, placeholder } => {
+            let max = max(s);
+            line.text(ui, ctl, FIELD_W, field(s), (placeholder(), max));
+        }
+        // Un enlace a la fila de su sitio (un ajuste, un sitio): enseña el
+        // valor que tiene allí.
+        Control::Link(to) => {
+            let Some(t) = entry(to) else { return r };
+            let sub = notchi_core::tf!("In {section}", section = t.section.title());
+            if link_row(ui, ctl, line.id, r, line.icon, &title, &sub, &value_text(t, s)) {
+                ctl.goto = Some((t.section, Some(t.id)));
+            }
+        }
+        Control::Color { accent, field } => {
+            let shown = special::swatch_color(e.id, s, env);
+            special::color_field(ui, ctl, &mut line, wid_n(e.id, 1), accent, field(s), shown);
+        }
+        Control::Custom(kind) => special::custom_row(ui, ctl, r, e, kind, s, env),
+        Control::Special => {}
     }
+    line.slot
+}
 
-    // Los nombres de las fases; vacíos, los de siempre.
-    let rows = p.card(ui, ctl, &[RowKind::Plain; 3]);
-    let look = field_look(ctl);
-    for (r, key, title, buf, phase) in [
-        (
-            rows[0],
-            "set.pomo.name.focus",
-            t!("Nombre de la concentración", "Focus name"),
-            &mut pm.focus_name,
-            Phase::Focus,
-        ),
-        (
-            rows[1],
-            "set.pomo.name.short",
-            t!("Nombre del descanso", "Break name"),
-            &mut pm.short_name,
-            Phase::ShortBreak,
-        ),
-        (
-            rows[2],
-            "set.pomo.name.long",
-            t!("Nombre del descanso largo", "Long break name"),
-            &mut pm.long_name,
-            Phase::LongBreak,
-        ),
-    ] {
-        let slot = row(ui, r, None, title, None, FIELD_W, ctl.c());
-        let field = Rect::new(slot.right() - FIELD_W, slot.center().y - 15.0, FIELD_W, 30.0);
-        ui.text_field_with(wid(key), field, buf, phase.label(), PHASE_NAME_MAX, &look);
+/// El icono de la app de cada `Glyph` de la tabla.
+fn icon_of(g: Glyph) -> Icon {
+    match g {
+        Glyph::Battery => Icon::Battery,
+        Glyph::Bell => Icon::Bell,
+        Glyph::Bolt => Icon::Bolt,
+        Glyph::CapsLock => Icon::CapsLock,
+        Glyph::Clipboard => Icon::Clipboard,
+        Glyph::Desktops => Icon::Desktops,
+        Glyph::Drop => Icon::Drop,
+        Glyph::Headphones => Icon::Headphones,
+        Glyph::Keyboard => Icon::Keyboard,
+        Glyph::ListChecks => Icon::ListChecks,
+        Glyph::Music => Icon::Music,
+        Glyph::Resources => Icon::Gauge,
+        Glyph::Sun => Icon::Sun,
+        Glyph::Timer => Icon::Timer,
+        Glyph::Tray => Icon::Tray,
+        Glyph::Volume => Icon::Volume,
+        Glyph::Wifi => Icon::Wifi,
     }
-
-    let rows = p.card(ui, ctl, &[RowKind::Plain; 4]);
-    let l = format!("{} min", pm.focus_min);
-    let title = phase_name(pm, Phase::Focus).to_string();
-    stepper_row(ui, ctl, rows[0], "set.pomo.focus", &title, &mut pm.focus_min, (1, 120, 5), &l);
-    let l = format!("{} min", pm.short_min);
-    let title = phase_name(pm, Phase::ShortBreak).to_string();
-    stepper_row(ui, ctl, rows[1], "set.pomo.short", &title, &mut pm.short_min, (1, 60, 1), &l);
-    let l = format!("{} min", pm.long_min);
-    let title = phase_name(pm, Phase::LongBreak).to_string();
-    stepper_row(ui, ctl, rows[2], "set.pomo.long", &title, &mut pm.long_min, (1, 60, 5), &l);
-    let l = match pm.long_every {
-        0 => t!("Nunca", "Never").to_string(),
-        1 => t!("Cada vez", "Every time").to_string(),
-        n => notchi_core::tf!("Cada {n}", "Every {n}"),
-    };
-    stepper_row(
-        ui,
-        ctl,
-        rows[3],
-        "set.pomo.every",
-        t!("Descanso largo", "Long break"),
-        &mut pm.long_every,
-        (0, 8, 1),
-        &l,
-    );
-
-    let rows = p.card(ui, ctl, &[RowKind::Plain, RowKind::Plain, RowKind::TwoLine]);
-    switch_row(
-        ui,
-        ctl,
-        rows[0],
-        "set.pomo.auto",
-        None,
-        t!("Los descansos empiezan solos", "Breaks start on their own"),
-        None,
-        &mut pm.auto_breaks,
-    );
-    switch_row(
-        ui,
-        ctl,
-        rows[1],
-        "set.pomo.autofocus",
-        None,
-        t!("La concentración empieza sola", "Focus starts on its own"),
-        None,
-        &mut pm.auto_focus,
-    );
-    switch_row(
-        ui,
-        ctl,
-        rows[2],
-        "set.pomo.launch",
-        None,
-        t!("Empezar al iniciar Notchi", "Start when Notchi opens"),
-        Some(t!(
-            "Notchi arranca con Windows: empieza en cuanto se siente",
-            "Notchi starts with Windows, so focus begins as soon as you sit down"
-        )),
-        &mut pm.start_on_launch,
-    );
-
-    let rows = p.card(ui, ctl, &[RowKind::Plain; 2]);
-    switch_row(
-        ui,
-        ctl,
-        rows[0],
-        "set.pomo.open",
-        None,
-        t!("Abrir el notch al acabar cada fase", "Open the notch when each phase ends"),
-        None,
-        &mut pm.open_on_end,
-    );
-    switch_row(ui, ctl, rows[1], "set.pomo.sound", None, t!("Sonido", "Sound"), None, &mut pm.sound);
 }
 
 /// Los colores de un campo de texto en Ajustes, con su tema (D126).
-fn field_look(ctl: &Ctl) -> FieldLook {
+pub fn field_look(ctl: &Ctl) -> FieldLook {
     let c = ctl.c();
     FieldLook {
         bg: c.hover,
@@ -1073,139 +547,4 @@ fn field_look(ctl: &Ctl) -> FieldLook {
         selection: c.selected.with_alpha(0.3),
         caret: c.text,
     }
-}
-
-fn water(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings) {
-    let rows = p.card(ui, ctl, &[RowKind::Plain; 2]);
-    let w = &mut s.water;
-    let l = format!("{} ml", w.goal_ml);
-    stepper_row(
-        ui,
-        ctl,
-        rows[0],
-        "set.water.goal",
-        t!("Objetivo diario", "Daily goal"),
-        &mut w.goal_ml,
-        (250, 5000, 250),
-        &l,
-    );
-    let l = format!("{} ml", w.sip_ml);
-    stepper_row(
-        ui,
-        ctl,
-        rows[1],
-        "set.water.sip",
-        t!("Tamaño del trago", "Sip size"),
-        &mut w.sip_ml,
-        (50, 1000, 50),
-        &l,
-    );
-    let rows = p.card(ui, ctl, &[RowKind::Plain; 4]);
-    switch_row(
-        ui,
-        ctl,
-        rows[0],
-        "set.water.reminders",
-        None,
-        t!("Recordatorios", "Reminders"),
-        None,
-        &mut w.reminders,
-    );
-    // Cada hora se para antes de la otra: nunca se cruzan (D108).
-    let (from_range, to_range) = water_hour_ranges(w.from_hour, w.to_hour);
-    let mut from = w.from_hour as u32;
-    let l = format!("{from}:00");
-    stepper_row(
-        ui,
-        ctl,
-        rows[1],
-        "set.water.from",
-        t!("Desde", "From"),
-        &mut from,
-        (from_range.0, from_range.1, 1),
-        &l,
-    );
-    w.from_hour = from as u8;
-    let mut to = w.to_hour as u32;
-    let l = format!("{to}:00");
-    stepper_row(
-        ui,
-        ctl,
-        rows[2],
-        "set.water.to",
-        t!("Hasta", "Until"),
-        &mut to,
-        (to_range.0, to_range.1, 1),
-        &l,
-    );
-    w.to_hour = to as u8;
-    let l = format!("{} min", w.every_min);
-    stepper_row(
-        ui,
-        ctl,
-        rows[3],
-        "set.water.every",
-        t!("Cada", "Every"),
-        &mut w.every_min,
-        (15, 240, 15),
-        &l,
-    );
-}
-
-fn todo(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings) {
-    let rows = p.card(ui, ctl, &[RowKind::TwoLine, RowKind::Plain]);
-    let t = &mut s.todo;
-    switch_row(
-        ui,
-        ctl,
-        rows[0],
-        "set.todo.alerts",
-        None,
-        t!("Avisos de «Es la hora»", "\"It's time\" alerts"),
-        Some(t!(
-            "Un aviso cuando llega la hora de una tarea",
-            "An alert when a task's time comes"
-        )),
-        &mut t.alerts,
-    );
-    let l = format!("{} min", t.snooze_min);
-    stepper_row(
-        ui,
-        ctl,
-        rows[1],
-        "set.todo.snooze",
-        t!("Posponer", "Snooze"),
-        &mut t.snooze_min,
-        (1, 60, 5),
-        &l,
-    );
-}
-
-fn about(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel) {
-    let c = ctl.c();
-    let rows = p.card(ui, ctl, &[RowKind::Plain; 4]);
-    let slot = row(ui, rows[0], None, t!("Versión", "Version"), None, LINK_W, c);
-    value_text(ui, slot, env!("CARGO_PKG_VERSION"), c);
-    let slot = row(ui, rows[1], None, t!("Carpeta de datos", "Data folder"), None, LINK_W, c);
-    if link_button(ui, ctl, wid("set.about.data"), slot, t!("Abrir", "Open")) {
-        crate::shell::open(&crate::paths::data_dir().to_string_lossy());
-    }
-    let slot = row(ui, rows[2], None, t!("Carpeta de registros", "Logs folder"), None, LINK_W, c);
-    if link_button(ui, ctl, wid("set.about.log"), slot, t!("Abrir", "Open")) {
-        crate::shell::open(&crate::paths::cache_dir().to_string_lossy());
-    }
-    let slot = row(ui, rows[3], None, t!("Licencias", "Licenses"), None, LINK_W, c);
-    if link_button(ui, ctl, wid("set.about.licenses"), slot, t!("Abrir", "Open")) {
-        if let Some(path) = license_file() {
-            crate::shell::open(&path.to_string_lossy());
-        }
-    }
-}
-
-/// La licencia: `LICENSE.txt` junto al exe (instalador y complemento) o
-/// `LICENSE` en el repositorio.
-fn license_file() -> Option<std::path::PathBuf> {
-    let by_exe = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("LICENSE.txt")));
-    let in_repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().map(|d| d.join("LICENSE"));
-    [by_exe, in_repo].into_iter().flatten().find(|p| p.is_file())
 }

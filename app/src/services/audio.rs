@@ -8,76 +8,47 @@
 //! Los cambios de dispositivo por defecto llegan por [`DeviceClient`], que
 //! solo despierta al hilo; el hilo se vuelve a enlazar al dispositivo nuevo
 //! (Core Audio prohíbe (des)registrar desde sus propias devoluciones) e
-//! informa de su estado. `set_volume` viaja por el mismo canal.
+//! informa de su estado. `set_volume` viaja por el mismo canal; lo que se
+//! junta en la cola mientras el dispositivo atiende una orden se aplica de una
+//! vez (`core::volume_ask`, D196).
 //!
 //! Coste en reposo: el hilo duerme en un `recv` bloqueante; nada sondea.
 
 use crate::events::{AppEvent, EventSink};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use crate::sys::{lock, take_text, ComInit, Worker};
+use notchi_core::volume_ask::VolumeAsk;
+use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::thread::JoinHandle;
 use std::time::Duration;
 use windows::core::{implement, Result, PCWSTR};
-use windows::Win32::Foundation::E_FAIL;
 use windows::Win32::Media::Audio::Endpoints::{IAudioEndpointVolume, IAudioEndpointVolumeCallback, IAudioEndpointVolumeCallback_Impl};
 use windows::Win32::Media::Audio::{
     eConsole, eMultimedia, eRender, EDataFlow, ERole, IMMDevice, IMMDeviceEnumerator, IMMNotificationClient, IMMNotificationClient_Impl,
     MMDeviceEnumerator, AUDCLNT_E_DEVICE_INVALIDATED, AUDIO_VOLUME_NOTIFICATION_DATA, DEVICE_STATE,
 };
-use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED};
+use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
 use windows::Win32::UI::Shell::PropertiesSystem::PROPERTYKEY;
 
 /// Cuánto espera `Drop` a que el hilo se desregistre antes de soltarlo.
 const STOP_TIMEOUT: Duration = Duration::from_millis(800);
 
 /// Vigilante del volumen maestro. Al soltarlo se desregistra todo.
-pub struct AudioService {
-    tx: Sender<Msg>,
-    done: Receiver<()>,
-    thread: Option<JoinHandle<()>>,
-}
+pub struct AudioService(Worker<Msg>);
 
 impl AudioService {
     pub fn start(sink: EventSink) -> Result<Self> {
-        let (tx, rx) = mpsc::channel();
-        let (done_tx, done) = mpsc::channel();
-        let client_tx = tx.clone();
-        let thread = std::thread::Builder::new()
-            .name("notchi-audio".into())
-            .spawn(move || {
-                worker(sink, rx, client_tx);
-                let _ = done_tx.send(());
-            })
-            .map_err(|e| windows::core::Error::new(E_FAIL, format!("audio thread: {e}")))?;
-        Ok(Self {
-            tx,
-            done,
-            thread: Some(thread),
-        })
+        let run = |client_tx, rx| worker(sink, rx, client_tx);
+        Worker::start("notchi-audio", "audio", Msg::Shutdown, STOP_TIMEOUT, run).map(Self)
     }
 
     /// Pone el volumen maestro (0..=1); nunca bloquea.
     pub fn set_volume(&self, level: f32) {
-        let _ = self.tx.send(Msg::Set(level));
+        self.0.send(Msg::Set(level));
     }
 
     /// Silencia o quita el silencio del volumen maestro; nunca bloquea.
     pub fn set_mute(&self, muted: bool) {
-        let _ = self.tx.send(Msg::Mute(muted));
-    }
-}
-
-impl Drop for AudioService {
-    fn drop(&mut self) {
-        let _ = self.tx.send(Msg::Shutdown);
-        let Some(thread) = self.thread.take() else { return };
-        match self.done.recv_timeout(STOP_TIMEOUT) {
-            // Terminó (o murió): el join es inmediato.
-            Ok(()) | Err(RecvTimeoutError::Disconnected) => {
-                let _ = thread.join();
-            }
-            Err(RecvTimeoutError::Timeout) => crate::pwarn!("audio: worker did not stop in time; detaching it"),
-        }
+        self.0.send(Msg::Mute(muted));
     }
 }
 
@@ -89,6 +60,34 @@ enum Msg {
     /// Silenciar (true) o quitar el silencio.
     Mute(bool),
     Shutdown,
+}
+
+/// Lo que había en la cola al despertar el hilo, junto (D196).
+#[derive(Debug, Default, PartialEq)]
+struct Batch {
+    ask: VolumeAsk,
+    device_changed: bool,
+    shutdown: bool,
+}
+
+impl Batch {
+    fn collect(first: Msg, mut more: impl FnMut() -> Option<Msg>) -> Self {
+        let mut b = Self::default();
+        b.add(first);
+        while let Some(msg) = more() {
+            b.add(msg);
+        }
+        b
+    }
+
+    fn add(&mut self, msg: Msg) {
+        match msg {
+            Msg::Set(level) => self.ask.set(level),
+            Msg::Mute(muted) => self.ask.mute(muted),
+            Msg::DefaultChanged => self.device_changed = true,
+            Msg::Shutdown => self.shutdown = true,
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -139,7 +138,11 @@ impl Gate {
     fn lock(&self) -> MutexGuard<'_, GateState> {
         // Un cerrojo envenenado solo significa que otro hilo falló a medias;
         // los dos campos planos siguen teniendo sentido.
-        self.state.lock().unwrap_or_else(|e| e.into_inner())
+        lock(&self.state)
+    }
+
+    fn generation(&self) -> u32 {
+        self.lock().generation
     }
 
     /// Empieza una generación nueva (antes de enlazar otro dispositivo).
@@ -216,31 +219,6 @@ impl IMMNotificationClient_Impl for DeviceClient_Impl {
 // ---------------------------------------------------------------------------
 // Hilo de servicio.
 
-/// Pertenencia del hilo actual a un apartamento COM.
-struct ComApartment {
-    initialized: bool,
-}
-
-impl ComApartment {
-    fn enter_mta() -> Self {
-        // S_OK y S_FALSE necesitan su CoUninitialize; un fallo
-        // (p. ej. RPC_E_CHANGED_MODE) no debe equilibrarse.
-        let hr = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-        if hr.is_err() {
-            crate::pwarn!("audio: CoInitializeEx failed ({hr:?})");
-        }
-        Self { initialized: hr.is_ok() }
-    }
-}
-
-impl Drop for ComApartment {
-    fn drop(&mut self) {
-        if self.initialized {
-            unsafe { CoUninitialize() };
-        }
-    }
-}
-
 /// El dispositivo que se escucha. El objeto de devolución vive (y queda
 /// registrado) exactamente lo que dura este enlace.
 struct Binding {
@@ -250,6 +228,20 @@ struct Binding {
 }
 
 impl Binding {
+    /// Aplica lo pedido; el OnNotify que provoca pasa por el [`Gate`].
+    fn apply(&self, ask: VolumeAsk) {
+        if let Some(level) = ask.level {
+            if let Err(e) = unsafe { self.volume.SetMasterVolumeLevelScalar(level, std::ptr::null()) } {
+                crate::pwarn!("audio: setting the volume failed ({e})");
+            }
+        }
+        if let Some(muted) = ask.muted {
+            if let Err(e) = unsafe { self.volume.SetMute(muted, std::ptr::null()) } {
+                crate::pwarn!("audio: setting mute failed ({e})");
+            }
+        }
+    }
+
     fn unbind(self) {
         match unsafe { self.volume.UnregisterControlChangeNotify(&self.callback) } {
             // Un dispositivo desconectado ya no está, ni su registro.
@@ -262,8 +254,9 @@ impl Binding {
 
 fn worker(sink: EventSink, rx: Receiver<Msg>, client_tx: Sender<Msg>) {
     // Declarado primero para que se suelte el último, tras todo objeto COM.
-    let com = ComApartment::enter_mta();
-    if !com.initialized {
+    let com = ComInit::mta();
+    if com.0.is_err() {
+        crate::pwarn!("audio: CoInitializeEx failed ({:?})", com.0);
         return;
     }
 
@@ -296,47 +289,22 @@ fn worker(sink: EventSink, rx: Receiver<Msg>, client_tx: Sender<Msg>) {
     let mut binding = rebind(&enumerator, &gate, None);
 
     while let Ok(msg) = rx.recv() {
-        match msg {
-            Msg::Shutdown => break,
-            Msg::Set(level) => {
-                let level = if level.is_finite() { level.clamp(0.0, 1.0) } else { 0.0 };
-                if let Some(b) = &binding {
-                    // El OnNotify que esto provoca pasa por el mismo Gate.
-                    if let Err(e) = unsafe { b.volume.SetMasterVolumeLevelScalar(level, std::ptr::null()) } {
-                        crate::pwarn!("audio: setting the volume failed ({e})");
-                    }
-                    // Como el deslizador de Windows: mover el volumen por encima
-                    // de cero quita el silencio.
-                    if level > 0.001 {
-                        let _ = unsafe { b.volume.SetMute(false, std::ptr::null()) };
-                    }
-                }
+        let batch = Batch::collect(msg, || rx.try_recv().ok());
+        if batch.shutdown {
+            break;
+        }
+        if batch.device_changed {
+            // Un cambio dispara una vez por rol; se atiende la ráfaga una vez.
+            let before = gate.generation();
+            binding = rebind(&enumerator, &gate, binding);
+            if gate.generation() != before {
+                // Lo pedido era para el dispositivo de antes: en el nuevo
+                // podría sonar mucho más fuerte.
+                continue;
             }
-            Msg::Mute(muted) => {
-                if let Some(b) = &binding {
-                    // Como con el nivel, el OnNotify que provoca pasa por el Gate.
-                    if let Err(e) = unsafe { b.volume.SetMute(muted, std::ptr::null()) } {
-                        crate::pwarn!("audio: setting mute failed ({e})");
-                    }
-                }
-            }
-            Msg::DefaultChanged => {
-                // Un cambio dispara una vez por rol; atender la ráfaga una vez.
-                let mut shutdown = false;
-                while let Ok(m) = rx.try_recv() {
-                    match m {
-                        Msg::Shutdown => {
-                            shutdown = true;
-                            break;
-                        }
-                        Msg::Set(_) | Msg::Mute(_) | Msg::DefaultChanged => {}
-                    }
-                }
-                if shutdown {
-                    break;
-                }
-                binding = rebind(&enumerator, &gate, binding);
-            }
+        }
+        if let Some(b) = &binding {
+            b.apply(batch.ask);
         }
     }
 
@@ -409,21 +377,29 @@ fn bind(device: &IMMDevice, id: String, gate: &Arc<Gate>, generation: u32) -> Re
 
 /// El id del dispositivo ("" si no se puede leer).
 fn device_id(device: &IMMDevice) -> String {
-    match unsafe { device.GetId() } {
-        Ok(p) if !p.is_null() => {
-            // SAFETY: GetId devuelve una cadena terminada en NUL reservada con
-            // CoTaskMemAlloc que es nuestra y se libera exactamente una vez.
-            let id = unsafe { p.to_string() }.unwrap_or_default();
-            unsafe { CoTaskMemFree(Some(p.0 as *const _)) };
-            id
-        }
-        _ => String::new(),
-    }
+    // SAFETY: GetId devuelve una cadena terminada en NUL reservada con
+    // CoTaskMemAlloc que es nuestra y se libera exactamente una vez.
+    let id = unsafe { device.GetId().ok().and_then(|p| take_text(p)) };
+    id.unwrap_or_default()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_queue_of_volume_steps_is_one_order() {
+        // Un arrastre manda una orden por refresco; un dispositivo que tarda
+        // más que eso las acumulaba, y el silencio esperaba detrás (D196).
+        let mut queue = (1..40).map(|i| Msg::Set(i as f32 / 100.0)).chain([Msg::Mute(true)]);
+        let b = Batch::collect(Msg::Set(0.0), || queue.next());
+        assert_eq!((b.ask.level, b.ask.muted), (Some(0.39), Some(true)));
+        assert!(!b.device_changed && !b.shutdown);
+        // Un cambio de dispositivo o el cierre no se pierden por el camino.
+        let mut queue = [Msg::DefaultChanged, Msg::Set(0.2), Msg::Shutdown].into_iter();
+        let b = Batch::collect(Msg::DefaultChanged, || queue.next());
+        assert!(b.device_changed && b.shutdown);
+    }
 
     #[test]
     fn gate_drops_repeats_and_stale_generations() {

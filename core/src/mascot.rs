@@ -5,8 +5,8 @@
 //! una semilla, así que `pose(now)` y `next_change(now)` son funciones puras
 //! y la app solo despierta en los instantes en que algo cambia.
 
-/// Reposo tras este tiempo sin tocar el ratón ni el teclado.
-pub const REST_AFTER_S: f64 = 90.0;
+use crate::settings::MascotCharacter;
+
 /// La mascota se duerme a este tiempo de reposo.
 pub const SLEEP_AFTER_S: f64 = 60.0;
 /// Un parpadeo, de abierto a abierto.
@@ -65,6 +65,7 @@ pub struct Mascot {
     seed: u32,
     sleep_after: f64,
     greet_at: Option<f64>,
+    character: MascotCharacter,
 }
 
 impl Mascot {
@@ -74,7 +75,13 @@ impl Mascot {
             seed,
             sleep_after,
             greet_at: None,
+            character: MascotCharacter::Normal,
         }
+    }
+
+    /// Con el ritmo de su carácter (D181).
+    pub fn with_character(self, character: MascotCharacter) -> Self {
+        Self { character, ..self }
     }
 
     /// Cuándo entró en reposo.
@@ -87,15 +94,17 @@ impl Mascot {
     }
 
     /// Los parpadeos hasta dormirse: cuándo empiezan y, si tras él mira a un
-    /// lado, hacia dónde (más o menos uno de cada tres).
+    /// lado, hacia dónde. El carácter da el ritmo: la Normal parpadea cada 4
+    /// a 6 s y mira uno de cada tres (D181).
     pub(crate) fn blinks(&self) -> impl Iterator<Item = (f64, Option<f32>)> + '_ {
         let mut rng = self.seed | 1;
         let mut t = self.entered;
         let end = self.sleep_at();
+        let (base, spread, every) = self.character.rhythm();
         std::iter::from_fn(move || {
-            t += 4.0 + (xorshift(&mut rng) % 2001) as f64 / 1000.0;
+            t += base + (xorshift(&mut rng) % (spread + 1)) as f64 / 1000.0;
             let r = xorshift(&mut rng);
-            let glance = r.is_multiple_of(3).then_some(if r & 8 == 0 { -1.0 } else { 1.0 });
+            let glance = r.is_multiple_of(every).then_some(if r & 8 == 0 { -1.0 } else { 1.0 });
             (t + BLINK_S <= end).then_some((t, glance))
         })
     }
@@ -282,5 +291,29 @@ mod tests {
     fn rest_wait_counts_down() {
         assert_eq!(rest_wait(30.0, 90.0), 60.0);
         assert_eq!(rest_wait(120.0, 90.0), 0.0);
+    }
+
+    #[test]
+    fn each_character_has_its_rhythm() {
+        use MascotCharacter::*;
+        for (c, gaps, looks) in [
+            (Calm, 7.0..=10.0, 0.08..=0.3),
+            (Normal, 4.0..=6.0, 0.2..=0.5),
+            (Restless, 2.0..=3.5, 0.35..=0.65),
+        ] {
+            let m = Mascot::new(0.0, 11, 2_000.0).with_character(c);
+            let all: Vec<(f64, Option<f32>)> = m.blinks().filter(|b| b.0 < 1_800.0).collect();
+            let mut prev = 0.0;
+            for (t, _) in &all {
+                assert!(gaps.contains(&(t - prev)), "{c:?}: {}", t - prev);
+                prev = *t;
+            }
+            let share = all.iter().filter(|b| b.1.is_some()).count() as f64 / all.len() as f64;
+            assert!(looks.contains(&share), "{c:?}: {share}");
+        }
+        // Sin carácter, la de siempre.
+        let a: Vec<_> = Mascot::new(0.0, 5, 300.0).blinks().collect();
+        let b: Vec<_> = Mascot::new(0.0, 5, 300.0).with_character(Normal).blinks().collect();
+        assert_eq!(a, b);
     }
 }

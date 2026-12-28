@@ -9,16 +9,17 @@ pub mod hidpp;
 pub mod table;
 
 use crate::events::{AppEvent, EventSink};
+use crate::sys::{recv_within, Worker};
 use notchi_core::devices::schedule::next_round;
 use notchi_core::devices::{DeviceId, DeviceReading, Source};
 use std::collections::HashMap;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::thread::JoinHandle;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
+use windows::core::Owned;
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
-    CM_Register_Notification, CM_Unregister_Notification, CM_NOTIFY_ACTION, CM_NOTIFY_ACTION_DEVICEINTERFACEARRIVAL,
-    CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL, CM_NOTIFY_EVENT_DATA, CM_NOTIFY_FILTER, CM_NOTIFY_FILTER_0, CM_NOTIFY_FILTER_0_2,
-    CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE, CR_SUCCESS, HCMNOTIFICATION,
+    CM_Register_Notification, CM_NOTIFY_ACTION, CM_NOTIFY_ACTION_DEVICEINTERFACEARRIVAL, CM_NOTIFY_ACTION_DEVICEINTERFACEREMOVAL,
+    CM_NOTIFY_EVENT_DATA, CM_NOTIFY_FILTER, CM_NOTIFY_FILTER_0, CM_NOTIFY_FILTER_0_2, CM_NOTIFY_FILTER_TYPE_DEVICEINTERFACE, CR_SUCCESS,
+    HCMNOTIFICATION,
 };
 use windows::Win32::Devices::HumanInterfaceDevice::GUID_DEVINTERFACE_HID;
 
@@ -34,10 +35,8 @@ enum Msg {
 }
 
 pub struct HidBatteryService {
-    tx: Sender<Msg>,
-    done: Receiver<()>,
-    thread: Option<JoinHandle<()>>,
-    notify: Option<HCMNOTIFICATION>,
+    worker: Worker<Msg>,
+    notify: Option<Owned<HCMNOTIFICATION>>,
     /// El `Sender` que usa la función de aviso de Windows (se suelta al
     /// quitar el registro).
     notify_ctx: *mut Sender<Msg>,
@@ -70,17 +69,13 @@ unsafe extern "system" fn on_notify(
 
 impl HidBatteryService {
     pub fn start(sink: EventSink) -> windows::core::Result<Self> {
-        let (tx, rx) = mpsc::channel();
-        let (done_tx, done) = mpsc::channel();
-        let thread = std::thread::Builder::new()
-            .name("notchi-hidbat".into())
-            .spawn(move || {
-                super::background_thread();
-                run(sink, rx);
-                let _ = done_tx.send(());
-            })
-            .map_err(|e| windows::core::Error::new(windows::Win32::Foundation::E_FAIL, format!("hid-battery thread: {e}")))?;
-        let notify_ctx = Box::into_raw(Box::new(tx.clone()));
+        let worker = Worker::start("notchi-hidbat", "hid-battery", Msg::Stop, STOP_TIMEOUT, |tx, rx| {
+            // Este hilo no se manda nada: sin quien le hable, acaba.
+            drop(tx);
+            super::background_thread();
+            run(sink, rx);
+        })?;
+        let notify_ctx = Box::into_raw(Box::new(worker.sender()));
         let filter = CM_NOTIFY_FILTER {
             cbSize: std::mem::size_of::<CM_NOTIFY_FILTER>() as u32,
             Flags: 0,
@@ -96,15 +91,14 @@ impl HidBatteryService {
         // SAFETY: el filtro vive durante la llamada; el contexto, hasta `Drop`.
         let r = unsafe { CM_Register_Notification(&filter, Some(notify_ctx as *const _), Some(on_notify), &mut h) };
         let notify = if r == CR_SUCCESS {
-            Some(h)
+            // SAFETY: el registro es nuestro.
+            Some(unsafe { Owned::new(h) })
         } else {
             crate::pwarn!("hid-battery: no arrival notifications ({})", r.0);
             None
         };
         Ok(Self {
-            tx,
-            done,
-            thread: Some(thread),
+            worker,
             notify,
             notify_ctx,
         })
@@ -112,26 +106,16 @@ impl HidBatteryService {
 
     /// Pedir una ronda ya.
     pub fn refresh(&self) {
-        let _ = self.tx.send(Msg::Refresh);
+        self.worker.send(Msg::Refresh);
     }
 }
 
 impl Drop for HidBatteryService {
     fn drop(&mut self) {
-        if let Some(h) = self.notify.take() {
-            // SAFETY: el registro es nuestro; espera a los avisos en curso.
-            let _ = unsafe { CM_Unregister_Notification(h) };
-        }
-        // SAFETY: ya no hay avisos que lo usen.
+        // Quitar el registro espera a los avisos en curso.
+        self.notify = None;
+        // SAFETY: ya no hay avisos que lo usen. Después se para el hilo.
         drop(unsafe { Box::from_raw(self.notify_ctx) });
-        let _ = self.tx.send(Msg::Stop);
-        let Some(thread) = self.thread.take() else { return };
-        match self.done.recv_timeout(STOP_TIMEOUT) {
-            Ok(()) | Err(RecvTimeoutError::Disconnected) => {
-                let _ = thread.join();
-            }
-            Err(RecvTimeoutError::Timeout) => crate::pwarn!("hid-battery: worker did not stop in time; detaching it"),
-        }
     }
 }
 
@@ -139,8 +123,7 @@ fn run(sink: EventSink, rx: Receiver<Msg>) {
     let start = Instant::now();
     let secs = || start.elapsed().as_secs_f64();
     // `Windows.Gaming.Input` necesita el hilo en el apartamento MTA.
-    // SAFETY: se sale de él al acabar el hilo.
-    let com = unsafe { windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED) };
+    let com = crate::sys::ComInit::mta();
     let mut reader = table::Reader::default();
     let mut logitech = hidpp::Logitech::default();
     let mut sent: HashMap<(DeviceId, Source), DeviceReading> = HashMap::new();
@@ -170,21 +153,14 @@ fn run(sink: EventSink, rx: Receiver<Msg>) {
             Some(t) => Some(Duration::from_secs_f64((t + ARRIVAL_SETTLE.as_secs_f64() - now).max(0.0))),
             None => plan_wait(now, last_round, any_polled),
         };
-        let msg = match wait {
-            Some(d) => rx.recv_timeout(d),
-            None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
-        };
-        match msg {
+        match recv_within(&rx, wait) {
             Ok(Msg::Stop) | Err(RecvTimeoutError::Disconnected) => break,
             Ok(Msg::Refresh) => due = true,
             Ok(Msg::Arrival) => arrival = Some(secs()),
             Err(RecvTimeoutError::Timeout) => due = true,
         }
     }
-    if com.is_ok() {
-        // SAFETY: se entró arriba, en este mismo hilo.
-        unsafe { windows::Win32::System::Com::CoUninitialize() };
-    }
+    drop(com);
 }
 
 /// Lo que hay que mandar: lo que cambió y `DeviceGone` de lo que ya no

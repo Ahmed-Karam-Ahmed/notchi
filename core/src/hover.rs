@@ -6,7 +6,7 @@
 
 /// Lo que tiene que pasar antes de abrir, con el puntero dentro (segundos).
 pub const OPEN_DELAY_S: f64 = 0.12;
-/// Lo que tiene que pasar fuera antes de cerrar (segundos).
+/// Lo que tiene que pasar fuera antes de cerrar, de serie (segundos).
 pub const CLOSE_DELAY_S: f64 = 0.35;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,7 +23,8 @@ enum State {
     Arming { since: f64 },
     /// Abierto, puntero dentro.
     Open,
-    /// Abierto, puntero fuera desde `since`: cerrar en `since + CLOSE_DELAY_S`.
+    /// Abierto, puntero fuera desde `since`: cerrar en `since` más el retardo
+    /// de cierre.
     Leaving { since: f64 },
 }
 
@@ -33,6 +34,9 @@ pub struct HoverFsm {
     /// Lo que espera el puntero dentro antes de abrir; `None`: solo con
     /// clic (ajuste "Open the notch", D105).
     open_delay: Option<f64>,
+    /// Lo que espera fuera antes de cerrar; `None`: salir no lo cierra
+    /// (ajuste "Close the notch", D177).
+    close_delay: Option<f64>,
 }
 
 impl Default for HoverFsm {
@@ -46,6 +50,7 @@ impl HoverFsm {
         Self {
             state: State::Idle,
             open_delay: Some(OPEN_DELAY_S),
+            close_delay: Some(CLOSE_DELAY_S),
         }
     }
 
@@ -54,6 +59,15 @@ impl HoverFsm {
         self.open_delay = delay;
         if delay.is_none() && matches!(self.state, State::Arming { .. }) {
             self.state = State::Idle;
+        }
+    }
+
+    /// Cambia el retardo de cierre (`None`: el puntero que sale no lo
+    /// cierra; una salida en marcha se para).
+    pub fn set_close_delay(&mut self, delay: Option<f64>) {
+        self.close_delay = delay;
+        if delay.is_none() && matches!(self.state, State::Leaving { .. }) {
+            self.state = State::Open;
         }
     }
 
@@ -71,11 +85,12 @@ impl HoverFsm {
     pub fn pointer_outside(&mut self, now: f64) {
         self.state = match self.state {
             State::Arming { .. } => State::Idle,
-            State::Open => State::Leaving { since: now },
+            State::Open if self.close_delay.is_some() => State::Leaving { since: now },
             s => s,
         };
     }
 
+    #[cfg(test)]
     pub fn is_open(&self) -> bool {
         matches!(self.state, State::Open | State::Leaving { .. })
     }
@@ -84,7 +99,7 @@ impl HoverFsm {
     pub fn next_deadline(&self) -> Option<f64> {
         match self.state {
             State::Arming { since } => Some(since + self.open_delay.unwrap_or(OPEN_DELAY_S)),
-            State::Leaving { since } => Some(since + CLOSE_DELAY_S),
+            State::Leaving { since } => Some(since + self.close_delay.unwrap_or(CLOSE_DELAY_S)),
             State::Idle | State::Open => None,
         }
     }
@@ -96,7 +111,7 @@ impl HoverFsm {
                 self.state = State::Open;
                 Some(HoverEvent::Open)
             }
-            State::Leaving { since } if now + 1e-9 >= since + CLOSE_DELAY_S => {
+            State::Leaving { since } if now + 1e-9 >= since + self.close_delay.unwrap_or(CLOSE_DELAY_S) => {
                 self.state = State::Idle;
                 Some(HoverEvent::Close)
             }
@@ -206,5 +221,32 @@ mod tests {
         h.pointer_inside(1.0);
         assert_eq!(h.tick(1.2), None);
         assert_eq!(h.tick(1.3), Some(HoverEvent::Open));
+    }
+
+    #[test]
+    fn the_close_delay_is_its_own_and_never_means_never() {
+        let mut h = HoverFsm::new();
+        h.set_close_delay(Some(0.8));
+        h.open_now();
+        h.pointer_outside(1.0);
+        assert_eq!(h.next_deadline(), Some(1.8));
+        assert_eq!(h.tick(1.5), None);
+        assert_eq!(h.tick(1.8), Some(HoverEvent::Close));
+        // Nunca: salir no lo cierra; un cierre a la fuerza sí.
+        h.set_close_delay(None);
+        h.open_now();
+        h.pointer_outside(2.0);
+        assert_eq!(h.next_deadline(), None);
+        assert_eq!(h.tick(60.0), None);
+        assert!(h.is_open());
+        h.force_close();
+        assert!(!h.is_open());
+        // Pasar a Nunca con la salida en marcha la para.
+        h.set_close_delay(Some(0.35));
+        h.open_now();
+        h.pointer_outside(3.0);
+        h.set_close_delay(None);
+        assert_eq!(h.tick(9.0), None);
+        assert!(h.is_open());
     }
 }

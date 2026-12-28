@@ -7,15 +7,16 @@ use crate::pages::PageKind;
 use notchi_core::datetime::LocalDateTime;
 use notchi_core::geom::Color;
 use notchi_core::lrc::Lyrics;
+use notchi_core::music_watch::Heard;
 use notchi_core::nowplaying::{media_kind, MediaKind};
 use notchi_core::pomodoro::Pomodoro;
 use notchi_core::settings::Settings;
 use notchi_core::store::Store;
 use notchi_core::timeline::Timeline;
+use notchi_core::timer::Timer;
 
 /// Lo que el notch muestra ahora mismo.
 #[derive(Clone, Debug, PartialEq)]
-#[allow(dead_code)] // Rest y Hud llegan en planes posteriores
 pub enum Mode {
     /// Reposo: la mascota "Bolitas" en vez del cerrado (D101).
     Rest,
@@ -29,20 +30,33 @@ pub enum Mode {
     Peek(PeekKind),
     /// Un HUD de teclado (plan posterior).
     Hud(HudKind),
-    /// El planificador: el notch crece hasta `AppState::planner_size` y la
+    /// El planificador: el notch crece hasta `View::planner_size` y la
     /// ventana se agranda mientras está abierto (D62).
     Planner,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PeekKind {
-    /// Toca beber (D52): con botón Drink, dura `PEEK_S`.
-    Water,
+    /// El recordatorio de un contador, por su id (0 = el Agua; D52, D194):
+    /// con un botón que apunta; dura lo de `alerts` (20 s de serie).
+    Counter(u32),
     /// "Time's up" de una tarea (spec 6.4, D75): Snooze y Done.
     Task(u64),
     /// "¿Iniciar Notchi con Windows?", una vez, como complemento de Rusty
-    /// Files (D148): No y Sí.
+    /// Files (D510): No y Sí.
     AskAutostart,
+    /// "Bienvenido a Notchi", con Configurar: la bienvenida, cuando no toca
+    /// abrir su ventana (D182).
+    Welcome,
+    /// El aspecto de serie nuevo, una vez, a quien venía de antes: Ahora no y
+    /// Ver (D182).
+    NewLook,
+    /// Algo no se está guardando, una vez por causa; Configuración lo dice
+    /// mientras dure (D390).
+    Unsaved(notchi_core::unsaved::Cause),
+    /// Se tocó "Iniciar con Windows" y Windows o el antivirus no lo dejaron,
+    /// sin Configuración delante para decirlo (D450).
+    AutostartRefused,
     /// El cargador entró (`charging`) o salió, con el porcentaje si se sabe.
     Charger { charging: bool, percent: Option<u8> },
     /// Unos auriculares Bluetooth se conectaron.
@@ -55,6 +69,12 @@ pub enum PeekKind {
         kind: notchi_core::devices::DeviceKind,
         percent: u8,
     },
+    /// Empieza una canción (aviso nuevo, apagado de serie; D179).
+    Song { title: String, artist: String },
+    /// La batería del equipo baja (`low`) o llena (D179).
+    PcBattery { low: bool, percent: u8 },
+    /// El de una regla, con el texto que escribió el usuario (D186).
+    Rule { text: String },
 }
 
 /// Un HUD compacto de 220×36 (spec de avisos y HUDs, 5.2; D92).
@@ -110,6 +130,11 @@ pub struct MediaSession {
     /// Viene detrás de un vídeo de la misma app y aún no se sabe su miniatura:
     /// mientras, se enseña como vídeo, para no cambiar dos veces de disposición.
     pub video_pending: bool,
+    /// Viene detrás de una canción de la misma app que enseñaba su carátula, y
+    /// aún no se sabe la suya: se le guarda el sitio en el notch cerrado (D461).
+    pub cover_pending: bool,
+    /// Ya llegó su carátula, o se sabe que no la tiene.
+    pub art_known: bool,
     /// Identifica la canción: carátulas y letras que lleguen tarde para otra
     /// clave se descartan.
     pub track_key: String,
@@ -130,6 +155,23 @@ impl MediaSession {
 
     /// Si se enseña como un vídeo (D156). La miniatura llega después que el
     /// título, y con ella puede pasar de canción a vídeo.
+    /// Lo que oyen las reglas de música: un vídeo no lo es, y sin carátula aún
+    /// no se sabe si lo es (D156).
+    pub fn heard(&self) -> Heard<'_> {
+        if !self.is_playing() || self.is_video() {
+            Heard::Nothing
+        } else if !self.art_known {
+            Heard::Unsure
+        } else {
+            Heard::Music((!self.untitled && !self.title.is_empty()).then_some(self.track_key.as_str()))
+        }
+    }
+
+    /// Hay carátula o miniatura que enseñar, o se le guarda el sitio.
+    pub fn has_cover(&self) -> bool {
+        self.art.is_some() || self.video_pending || self.cover_pending
+    }
+
     pub fn is_video(&self) -> bool {
         let art = self.art.as_ref().map(|a| (a.width, a.height));
         self.video_pending || media_kind(self.reported_video, art) == MediaKind::Video
@@ -184,13 +226,17 @@ pub fn apply_media(st: &mut AppState, session: Option<MediaSession>) -> bool {
                 new.art = old.art;
                 new.art_color = old.art_color;
                 new.video_pending = old.video_pending;
+                new.cover_pending = old.cover_pending;
+                new.art_known = old.art_known;
             }
             st.media = Some(new);
         }
         (Some(old), Some(mut new)) => {
             // Solo si había una miniatura a la vista (o ya se le guardaba el sitio).
             let held = old.is_video() && (old.art.is_some() || old.video_pending);
-            new.video_pending = new.art.is_none() && old.app_id == new.app_id && held;
+            let waits = new.art.is_none() && old.app_id == new.app_id;
+            new.video_pending = waits && held;
+            new.cover_pending = waits && !old.is_video() && (old.art.is_some() || old.cover_pending);
             st.media = Some(new);
         }
         (_, new) => st.media = new,
@@ -207,6 +253,8 @@ pub fn apply_art(st: &mut AppState, track_key: &str, art: Option<Image>) {
         m.art_color = art.as_ref().map(|a| a.accent_color().for_island_accent());
         m.art = art;
         m.video_pending = false;
+        m.cover_pending = false;
+        m.art_known = true;
     }
 }
 
@@ -240,45 +288,108 @@ pub struct PageUiState {
     pub planner: crate::pages::planner::PlannerUi,
     pub shelf: crate::pages::shelf::ShelfUi,
     pub clipboard: crate::pages::clipboard::ClipUi,
+    pub desktops: crate::pages::desktops::DesktopsUi,
+    /// La primera fila que se ve de la lista de Recursos (la rueda la mueve).
+    pub resources_first: usize,
+}
+
+impl PageUiState {
+    /// Lo que se anima en las páginas sigue desde `t` si su último frame es
+    /// anterior; lo que aún no se ha pintado no tiene desde cuándo.
+    pub fn resume_from(&mut self, t: f64) {
+        for last in [&mut self.header.last_t, &mut self.music.last_t] {
+            if *last != 0.0 {
+                *last = last.max(t);
+            }
+        }
+    }
+}
+
+/// Lo que enseña un notch: es suyo, no de la app (D310).
+pub struct View {
+    /// Su pantalla.
+    pub on: notchi_core::displays::DisplayRef,
+    /// La página encendida que no sale en esta pantalla, si la hay: la de
+    /// escritorios con "Mostrar en" (D362). La decide `App::place_desktops`.
+    pub without: Option<PageKind>,
+    pub page: PageKind,
+    /// El contador que enseña la página de los contadores, por su id (D194);
+    /// uno que ya no va en ella, el primero (`pages::counter_on`).
+    pub counter: u32,
+    /// El ancho que piden las piezas del notch cerrado (D126, D175): lo apunta
+    /// el dibujo y lo usa la geometría del frame siguiente.
+    pub closed_w: f32,
+    /// Las piezas que se ven en el notch cerrado (Nada donde no hay): las de
+    /// segundos y el Pomodoro arman `TIMER_CLOSED`.
+    pub closed_seen: [notchi_core::closed_layout::Piece; 3],
+    /// Tamaño del planificador en dp: 760×460, o menos si no cabe en el área
+    /// de trabajo del monitor (lo calcula `layout_surface`).
+    pub planner_size: (f32, f32),
+    /// Un arrastre de archivos está sobre el notch: lo que pasaría al
+    /// soltarlo (la página Shelf enseña la zona de soltar, D83).
+    pub drop_zone: Option<notchi_core::shelf::DropVerdict>,
+}
+
+impl View {
+    /// El de un notch recién creado en la pantalla `on`, con la página de la
+    /// última vez en cualquiera de ellos.
+    pub fn on(st: &AppState, on: notchi_core::displays::DisplayRef) -> Self {
+        let page = PageKind::from_key(&st.store.last_page).unwrap_or(PageKind::Music);
+        Self {
+            // La página guardada puede estar apagada (D104).
+            page: crate::pages::next_enabled_page(page, &st.settings, None),
+            on,
+            without: None,
+            counter: notchi_core::counter::WATER,
+            closed_w: 0.0,
+            closed_seen: [notchi_core::closed_layout::Piece::Nothing; 3],
+            planner_size: (crate::pages::PLANNER_W, crate::pages::PLANNER_H),
+            drop_zone: None,
+        }
+    }
+
+    /// El de una pantalla cualquiera, para los bancos de pintado.
+    #[cfg(test)]
+    pub fn new(st: &AppState) -> Self {
+        Self::on(st, Default::default())
+    }
 }
 
 pub struct AppState {
     pub settings: Settings,
     pub store: Store,
     pub power: PowerState,
-    pub page: PageKind,
     pub ui: PageUiState,
     pub cmds: Vec<Command>,
     /// Sube con cada cambio de `store` que se guarda: las vistas calculadas
     /// de las tareas se rehacen solo entonces (O25).
     pub store_rev: u64,
-    /// Lo que mide el texto del notch cerrado con la fecha (D126): lo apunta
-    /// el dibujo y lo usa la geometría del frame siguiente.
-    pub closed_text_w: f32,
+    /// El título de la canción del notch cerrado, que se desplaza una vez.
+    pub closed_title: notchi_core::marquee::Pass,
+    /// El movimiento va reducido (D181): lo pone cada frame.
+    pub calm: bool,
     /// Segundos monotónicos del frame actual.
     pub now: f64,
     /// Hora local del frame actual.
     pub local: LocalDateTime,
     /// Reloj de pared del frame actual (segundos Unix), el del Pomodoro.
     pub wall: f64,
-    /// El Pomodoro (no se guarda entre arranques, D43).
+    /// El Pomodoro.
     pub pomodoro: Pomodoro,
+    /// La cuenta atrás, el cronómetro y cuál se ve. Lo que está contando se
+    /// guarda en `store.timer` (`App::keep_timers`) y vuelve al arrancar
+    /// (D189).
+    pub timer: Timer,
     /// Lo que dice la clave Run (None hasta que se lee).
     pub autostart: Option<bool>,
     /// La sesión multimedia activa, si hay.
     pub media: Option<MediaSession>,
     pub lyrics: LyricsState,
     pub volume: VolumeState,
-    /// Tamaño del planificador en dp: 760×460, o menos si no cabe en el área
-    /// de trabajo del monitor (lo calcula `layout_surface`).
-    pub planner_size: (f32, f32),
     /// Lo que se sabe de cada ruta del Shelf (tamaño, carpeta, si falta),
     /// por ruta tal como está guardada; vacío hasta que el trabajador
     /// contesta.
     pub shelf_info: std::collections::HashMap<String, notchi_core::shelf::PathInfo>,
-    /// Un arrastre de archivos está sobre el notch: lo que pasaría al
-    /// soltarlo (la página Shelf enseña la zona de soltar, D83).
-    pub drop_zone: Option<notchi_core::shelf::DropVerdict>,
     /// La mascota, mientras el notch está en reposo (D101).
     pub mascot: Option<notchi_core::mascot::Mascot>,
     /// La batería de los dispositivos, unidas sus fuentes.
@@ -293,6 +404,17 @@ pub struct AppState {
     /// El historial del portapapeles (D142): en memoria; en `clipboard.json`
     /// solo con `keep_clipboard`.
     pub clips: notchi_core::cliphist::ClipHistory,
+    /// La última foto de los escritorios: solo mientras su página se ve (D361).
+    pub desktops: Option<std::sync::Arc<notchi_core::desktops::Board>>,
+    /// Si aquí se puede cambiar de escritorio, por lo que ha pasado al intentarlo.
+    pub desktop_means: notchi_core::desktops::Means,
+    /// Iconos de las apps de esa página, por programa, como `shelf_thumbs`.
+    pub app_icons: std::collections::HashMap<String, Option<Image>>,
+    /// Lo que enseña la página de recursos (`App::show_resources`).
+    pub resources: crate::pages::resources::Board,
+    /// Los recursos del notch cerrado, los que se han pedido alguna vez; `None`,
+    /// este PC no lo da.
+    pub chips: notchi_core::resources::Chips,
 }
 
 impl AppState {
@@ -304,48 +426,54 @@ impl AppState {
         self.devices_round_s = None;
     }
 
+    /// Pasa los límites de los ajustes a lo que los cumple (D187): al
+    /// arrancar y cada vez que cambian los ajustes.
+    pub fn apply_limits(&mut self) {
+        let l = self.settings.limits;
+        self.store.shelf.limits = l;
+        self.store.todo.limits = l;
+        self.clips.limits = l;
+    }
+
     pub fn new(settings: Settings, store: Store) -> Self {
-        let page = PageKind::from_key(&store.last_page).unwrap_or(PageKind::Music);
-        // La página guardada puede estar apagada (D104).
-        let page = crate::pages::next_enabled_page(page, &settings.pages);
         let pomodoro = Pomodoro::new(settings.pomodoro.clone());
-        Self {
+        let mut st = Self {
             settings,
             store,
             power: PowerState::default(),
-            page,
             ui: PageUiState::default(),
             cmds: Vec::new(),
             store_rev: 0,
-            closed_text_w: 0.0,
+            closed_title: Default::default(),
+            calm: false,
             now: 0.0,
             local: LocalDateTime::default(),
             wall: 0.0,
             pomodoro,
+            timer: Timer::default(),
             autostart: None,
             media: None,
             lyrics: LyricsState::default(),
             volume: VolumeState::default(),
-            planner_size: (crate::pages::PLANNER_W, crate::pages::PLANNER_H),
             shelf_info: std::collections::HashMap::new(),
-            drop_zone: None,
             mascot: None,
             devices: Default::default(),
             low_battery: Default::default(),
             devices_round_s: None,
             shelf_thumbs: std::collections::HashMap::new(),
             clips: Default::default(),
-        }
+            desktops: None,
+            desktop_means: Default::default(),
+            app_icons: std::collections::HashMap::new(),
+            resources: Default::default(),
+            chips: Vec::new(),
+        };
+        st.apply_limits();
+        st
     }
 
     pub fn cmd(&mut self, c: Command) {
         self.cmds.push(c);
-    }
-
-    /// Guardar los datos pronto (con debounce).
-    #[allow(dead_code)] // usado por To-do, Agua y Shelf
-    pub fn save(&mut self) {
-        self.cmds.push(Command::SaveStore);
     }
 }
 
@@ -364,7 +492,7 @@ mod tests {
             last_page: "water".into(),
             ..Store::default()
         };
-        assert_eq!(AppState::new(settings, store).page, PageKind::Shelf);
+        assert_eq!(View::new(&AppState::new(settings, store)).page, PageKind::Shelf);
     }
 
     fn session(title: &str, artist: &str) -> MediaSession {
@@ -384,6 +512,8 @@ mod tests {
             reported_video: false,
             untitled: false,
             video_pending: false,
+            cover_pending: false,
+            art_known: false,
             track_key: MediaSession::make_track_key(title, artist, ""),
         }
     }
@@ -407,6 +537,32 @@ mod tests {
     }
 
     #[test]
+    fn a_session_is_music_only_once_its_art_is_known() {
+        let mut st = AppState::new(Settings::default(), Store::default());
+        let mut a = session("A", "X");
+        apply_media(&mut st, Some(a.clone()));
+        let heard = |st: &AppState| format!("{:?}", st.media.as_ref().unwrap().heard());
+        assert_eq!(heard(&st), "Nothing", "en pausa");
+        a.timeline.playing = true;
+        apply_media(&mut st, Some(a.clone()));
+        assert_eq!(heard(&st), "Unsure");
+        // La miniatura de un vídeo.
+        apply_art(&mut st, &a.track_key, art(110, 62));
+        assert_eq!(heard(&st), "Nothing");
+        // Otro informe de la misma con carátula cuadrada, o sin ella.
+        apply_art(&mut st, &a.track_key, None);
+        apply_media(&mut st, Some(a.clone()));
+        assert_eq!(heard(&st), format!("Music(Some({:?}))", a.track_key));
+        // La siguiente vuelve a empezar; una sin título no dice cuál es.
+        let mut b = session("B", "X");
+        (b.timeline.playing, b.untitled) = (true, true);
+        apply_media(&mut st, Some(b.clone()));
+        assert_eq!(heard(&st), "Unsure");
+        apply_art(&mut st, &b.track_key, art(62, 62));
+        assert_eq!(heard(&st), "Music(None)");
+    }
+
+    #[test]
     fn the_next_video_does_not_flash_as_a_song() {
         let mut st = AppState::new(Settings::default(), Store::default());
         apply_media(&mut st, Some(session("A", "X")));
@@ -420,6 +576,23 @@ mod tests {
         // ...y con su carátula cuadrada es una canción.
         apply_art(&mut st, &b.track_key, art(62, 62));
         assert!(!st.media.as_ref().unwrap().is_video());
+    }
+
+    #[test]
+    fn the_next_song_keeps_the_place_of_the_cover() {
+        let mut st = AppState::new(Settings::default(), Store::default());
+        apply_media(&mut st, Some(session("A", "X")));
+        assert!(!st.media.as_ref().unwrap().has_cover(), "la primera, cuando llega");
+        apply_art(&mut st, &session("A", "X").track_key, art(62, 62));
+        let b = session("B", "X");
+        apply_media(&mut st, Some(b.clone()));
+        apply_media(&mut st, Some(b.clone()));
+        let m = st.media.as_ref().unwrap();
+        assert!(m.has_cover() && m.art.is_none() && !m.is_video());
+        apply_art(&mut st, &b.track_key, None);
+        assert!(!st.media.as_ref().unwrap().has_cover(), "no tiene: se suelta el sitio");
+        apply_media(&mut st, Some(session("C", "X")));
+        assert!(!st.media.as_ref().unwrap().has_cover(), "ni se guarda para la siguiente");
     }
 
     #[test]

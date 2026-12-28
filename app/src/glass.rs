@@ -21,6 +21,7 @@ use notchi_core::geom::{Color, Rect};
 use notchi_core::glass_prefs::BlurQuality;
 use std::ffi::c_void;
 use std::mem::ManuallyDrop;
+use std::rc::Rc;
 use windows::core::{s, w, Interface, Result, HRESULT, PCSTR};
 use windows::Win32::Foundation::{FreeLibrary, E_FAIL, E_NOTIMPL, RECT};
 use windows::Win32::Graphics::Direct2D::Common::*;
@@ -364,11 +365,19 @@ struct Out {
     dpi: f32,
 }
 
-pub struct GlassPass {
+/// Lo del cristal que es del dispositivo y vale para todos los notches: los
+/// sombreadores y sus constantes, que cada pase escribe antes de dibujar.
+pub struct Shader {
     vs: ID3D11VertexShader,
     ps: ID3D11PixelShader,
     cb: ID3D11Buffer,
     sampler: ID3D11SamplerState,
+}
+
+/// El cristal de un notch: sus texturas, del tamaño de su ventana, y su
+/// desenfoque, que es de su contexto de Direct2D.
+pub struct GlassPass {
+    shader: Rc<Shader>,
     blur: ID2D1Effect,
     copy: Option<Copy>,
     out: Option<Out>,
@@ -387,8 +396,8 @@ fn same_glass(last: Option<&Drawn>, p: &GlassParams, area: (i32, i32, i32, i32),
     last.is_some_and(|(lp, la, lr)| lp == p && *la == area && *lr == rev)
 }
 
-impl GlassPass {
-    pub unsafe fn new(d3d: &ID3D11Device, dc: &ID2D1DeviceContext) -> Result<Self> {
+impl Shader {
+    pub unsafe fn new(d3d: &ID3D11Device) -> Result<Self> {
         if d3d.GetFeatureLevel().0 < D3D_FEATURE_LEVEL_10_0.0 {
             return Err(E_NOTIMPL.into());
         }
@@ -421,18 +430,26 @@ impl GlassPass {
         };
         let mut sampler = None;
         d3d.CreateSamplerState(&sdesc, Some(&mut sampler))?;
-        let blur = dc.CreateEffect(&CLSID_D2D1GaussianBlur)?;
-        blur.SetValue(
-            D2D1_GAUSSIANBLUR_PROP_BORDER_MODE.0 as u32,
-            D2D1_PROPERTY_TYPE_ENUM,
-            &(D2D1_BORDER_MODE_HARD.0 as u32).to_le_bytes(),
-        )?;
         let none = || windows::core::Error::from(E_FAIL);
         Ok(Self {
             vs: vs.ok_or_else(none)?,
             ps: ps.ok_or_else(none)?,
             cb: cb.ok_or_else(none)?,
             sampler: sampler.ok_or_else(none)?,
+        })
+    }
+}
+
+impl GlassPass {
+    pub unsafe fn new(shader: Rc<Shader>, dc: &ID2D1DeviceContext) -> Result<Self> {
+        let blur = dc.CreateEffect(&CLSID_D2D1GaussianBlur)?;
+        blur.SetValue(
+            D2D1_GAUSSIANBLUR_PROP_BORDER_MODE.0 as u32,
+            D2D1_PROPERTY_TYPE_ENUM,
+            &(D2D1_BORDER_MODE_HARD.0 as u32).to_le_bytes(),
+        )?;
+        Ok(Self {
+            shader,
             blur,
             copy: None,
             out: None,
@@ -578,7 +595,7 @@ impl GlassPass {
             origin: [p.copy_origin.0, p.copy_origin.1, 0.0, 0.0],
             lite: [p.light_mix.clamp(0.0, 1.0), p.tint_light, 0.0, 0.0],
         };
-        ctx.UpdateSubresource(&self.cb, 0, None, &k as *const Consts as *const c_void, 0, 0);
+        ctx.UpdateSubresource(&self.shader.cb, 0, None, &k as *const Consts as *const c_void, 0, 0);
         let (x0, y0) = (area.left.clamp(0, surf_w), area.top.clamp(0, surf_h));
         let (x1, y1) = (area.right.clamp(x0, surf_w), area.bottom.clamp(y0, surf_h));
         if x1 <= x0 || y1 <= y0 {
@@ -598,15 +615,15 @@ impl GlassPass {
         ctx.OMSetBlendState(None::<&ID3D11BlendState>, None, 0xffff_ffff);
         ctx.IASetInputLayout(None::<&ID3D11InputLayout>);
         ctx.IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        ctx.VSSetShader(&self.vs, None);
-        ctx.PSSetShader(&self.ps, None);
+        ctx.VSSetShader(&self.shader.vs, None);
+        ctx.PSSetShader(&self.shader.ps, None);
         let views = match self.copy.as_ref() {
             Some(c) if use_copy => [Some(c.sharp.srv.clone()), Some(c.lo.srv.clone()), Some(c.hi.srv.clone())],
             _ => [None, None, None],
         };
         ctx.PSSetShaderResources(0, Some(&views));
-        ctx.PSSetSamplers(0, Some(&[Some(self.sampler.clone())]));
-        ctx.PSSetConstantBuffers(0, Some(&[Some(self.cb.clone())]));
+        ctx.PSSetSamplers(0, Some(&[Some(self.shader.sampler.clone())]));
+        ctx.PSSetConstantBuffers(0, Some(&[Some(self.shader.cb.clone())]));
         ctx.Draw(3, 0);
         ctx.PSSetShaderResources(0, Some(&[None, None, None]));
         ctx.OMSetRenderTargets(None, None::<&ID3D11DepthStencilView>);
@@ -617,8 +634,15 @@ impl GlassPass {
     /// Lee de la GPU lo que [`GlassPass::render`] dibujó dentro de `area`
     /// (píxeles de la ventana): BGRA premultiplicado, para seguir enseñando
     /// el cristal por software en el reposo largo (O23).
-    pub unsafe fn read_output(&self, d3d: &ID3D11Device, ctx: &ID3D11DeviceContext, area: RECT) -> Result<(u32, u32, Vec<u8>)> {
-        let Some(out) = self.out.as_ref().filter(|_| self.drawn.is_some()) else {
+    /// Da también el cuerpo del notch que tiene dibujado, su radio y su hombro.
+    #[allow(clippy::type_complexity)]
+    pub unsafe fn read_output(
+        &self,
+        d3d: &ID3D11Device,
+        ctx: &ID3D11DeviceContext,
+        area: RECT,
+    ) -> Result<(u32, u32, Vec<u8>, (Rect, f32, f32))> {
+        let (Some(out), Some((p, ..))) = (self.out.as_ref(), self.drawn.as_ref()) else {
             return Err(E_FAIL.into());
         };
         let (x0, y0) = (area.left.clamp(0, out.w), area.top.clamp(0, out.h));
@@ -660,7 +684,7 @@ impl GlassPass {
             px[y * row..(y + 1) * row].copy_from_slice(std::slice::from_raw_parts(line, row));
         }
         ctx.Unmap(&st, 0);
-        Ok((w, h, px))
+        Ok((w, h, px, (p.body, p.radius, p.shoulder)))
     }
 
     /// Lo que dibujó [`GlassPass::render`], para Direct2D (al DPI del frame).
@@ -675,10 +699,10 @@ use crate::events::EventSink;
 use crate::gfx::Gfx;
 use crate::services::backdrop::{Backdrop, Frame, Status};
 use crate::window;
+use notchi_core::capture::{By, CopyFrom, LeakWatch, Verdict};
 use notchi_core::glass::{shadow_alpha, thickness, tint_for_contrast, Flip, Tuning, LIGHT_DIR, LIGHT_TINT, LIGHT_WHITE};
 use notchi_core::glass_prefs::{pace_ms, shadow_scaled, GlassMode, GlassPrefs};
 use std::sync::Arc;
-use windows::Win32::Foundation::HWND;
 
 /// Lo que dura el fundido entre el cristal oscuro y el claro (segundos).
 const FLIP_TIME: f32 = 0.2;
@@ -745,11 +769,13 @@ pub(crate) const EXCLUDE_FROM_CAPTURE_BUILD: u32 = 19041;
 /// bajo el notch y el cristal de cada frame.
 pub struct Glass {
     copy: Option<Backdrop>,
+    /// De dónde sale, o de dónde saldrá en cuanto se vea el notch.
+    from: Option<CopyFrom>,
+    /// La ventana visual que la captura propia ya deja fuera (0, ninguna).
+    left_out: isize,
     /// El monitor del que es la copia.
     monitor: isize,
     rect: RECT,
-    /// El notch está fuera de las capturas.
-    excluded: bool,
     /// La copia más reciente, para mirar lo que hay bajo el notch y volver a
     /// subirla tras perder la GPU.
     frame: Option<Arc<Frame>>,
@@ -759,6 +785,10 @@ pub struct Glass {
     /// que el cristal se apague y se vuelva a encender).
     stopped: Option<String>,
     probe_hits: u32,
+    /// Lo mismo, con la captura propia: qué hacer si se ve (D420).
+    watch: LeakWatch,
+    /// Se vio la marca: hay que mirar otra vez sin ella.
+    recheck: bool,
     /// Dónde dibuja la sonda esta ventana (se pone en cada frame).
     probe_px: i32,
     /// Solo pruebas (`STABAR_SIMULATE=1` con `STABAR_GLASS_CAPTURE=1`): tras
@@ -784,14 +814,17 @@ impl Glass {
     pub fn new(capture_test: bool) -> Self {
         Self {
             copy: None,
+            from: None,
+            left_out: 0,
             monitor: 0,
             rect: RECT::default(),
-            excluded: false,
             frame: None,
             under: None,
             under_px: RECT::default(),
             stopped: None,
             probe_hits: 0,
+            watch: LeakWatch::default(),
+            recheck: false,
             probe_px: 0,
             capture_test,
             frozen: false,
@@ -804,6 +837,20 @@ impl Glass {
         }
     }
 
+    /// Con esta copia puesta y nada en marcha.
+    #[cfg(test)]
+    pub fn with_copy(f: Frame) -> Self {
+        Self {
+            frame: Some(Arc::new(f)),
+            ..Self::new(false)
+        }
+    }
+
+    #[cfg(test)]
+    pub fn copying(&self) -> bool {
+        self.copy.is_some()
+    }
+
     /// El ritmo de la copia de la pantalla (O2, D134): según la fluidez
     /// elegida, rápido abierto o moviéndose.
     pub fn set_pace(&self, prefs: &GlassPrefs, open: bool, moving: bool) {
@@ -812,13 +859,23 @@ impl Glass {
         }
     }
 
-    /// Arranca o para la copia de la pantalla: `on` con un estilo de cristal,
-    /// el notch a la vista y el renderer GPU dibujando (el ahumado no
+    /// Arranca o para la copia de la pantalla: `from` con un estilo de
+    /// cristal, el notch a la vista y el renderer GPU dibujando (el ahumado no
     /// necesita copia). `rect` es la ventana en píxeles de pantalla.
-    pub fn sync(&mut self, on: bool, hwnd: HWND, sink: &EventSink, monitor: isize, rect: RECT, gfx: &mut Gfx) {
-        if !on {
-            self.stop(hwnd, gfx);
+    pub fn sync(&mut self, from: Option<CopyFrom>, sink: &EventSink, monitor: isize, rect: RECT, gfx: &mut Gfx) {
+        if from.is_none() {
+            self.stop(gfx);
             return;
+        }
+        if from != self.from {
+            // Cambió "Ocultar en capturas": la otra copia. Hasta que llegue se
+            // ve la última, y lo que falló con una no dice nada de la otra.
+            self.copy = None;
+            self.stopped = None;
+            self.probe_hits = 0;
+            self.watch = LeakWatch::default();
+            self.recheck = false;
+            self.from = from;
         }
         if self.frozen {
             if monitor == self.monitor && rect == self.rect {
@@ -844,25 +901,57 @@ impl Glass {
         if self.copy.is_some() || self.stopped.is_some() {
             return;
         }
+        if from == Some(CopyFrom::OwnList) {
+            // La arranca `follow`, con el notch ya en pantalla. Este sale en
+            // las capturas de los demás.
+            gfx.leave_out(By::Glass, false);
+            self.monitor = monitor;
+            self.rect = rect;
+            return;
+        }
         match window::windows_build() {
             Some(b) if b >= EXCLUDE_FROM_CAPTURE_BUILD => {}
             b => {
                 let b = b.map_or("unknown".into(), |b| b.to_string());
-                self.stop_for(hwnd, gfx, format!("Windows build {b} can't leave a window out of capture"));
+                self.stop_for(gfx, format!("Windows build {b} can't leave a window out of capture"));
                 return;
             }
         }
-        if !self.excluded {
-            if !window::exclude_from_capture(hwnd, true) {
-                self.stop_for(hwnd, gfx, "Windows didn't leave the notch out of capture".into());
-                return;
-            }
-            self.excluded = true;
+        if !gfx.leave_out(By::Glass, true) {
+            self.stop_for(gfx, "Windows didn't leave the notch out of capture".into());
+            return;
         }
         self.monitor = monitor;
         self.rect = rect;
         pinfo!("glass: screen copy starting");
-        self.copy = Some(Backdrop::start(sink.clone(), monitor, rect));
+        self.copy = Some(Backdrop::start(sink.clone(), monitor, rect, Vec::new()));
+    }
+
+    /// Tras cada frame, con lo pintado ya en pantalla: la captura propia deja
+    /// fuera las ventanas que ya se han enseñado, así que arranca aquí, y si
+    /// la visual se hizo de nuevo se lo dice (D420).
+    pub fn follow(&mut self, sink: &EventSink, gfx: &Gfx) {
+        if self.from != Some(CopyFrom::OwnList) || self.stopped.is_some() || self.frozen {
+            return;
+        }
+        let Some(visual) = gfx.visual_in_sight() else { return };
+        let visual = visual.0 as isize;
+        let windows = || gfx.windows().iter().map(|w| w.0 as isize).collect();
+        match &self.copy {
+            None => {
+                pinfo!("glass: screen copy starting, with the notch in captures");
+                self.copy = Some(Backdrop::start(sink.clone(), self.monitor, self.rect, windows()));
+            }
+            Some(c) => {
+                if visual != self.left_out {
+                    c.set_windows(windows());
+                }
+                if std::mem::take(&mut self.recheck) {
+                    c.look_again();
+                }
+            }
+        }
+        self.left_out = visual;
     }
 
     fn drop_frame(&mut self, gfx: &mut Gfx) {
@@ -878,36 +967,48 @@ impl Glass {
         self.stopped.is_none()
     }
 
-    fn include_in_capture(&mut self, hwnd: HWND) {
-        if self.excluded {
-            window::exclude_from_capture(hwnd, false);
-            self.excluded = false;
-        }
-    }
-
-    fn stop_for(&mut self, hwnd: HWND, gfx: &mut Gfx, why: String) {
+    fn stop_for(&mut self, gfx: &mut Gfx, why: String) {
         pinfo!("glass: smoke instead ({why})");
         self.stopped = Some(why);
         self.copy = None;
-        self.include_in_capture(hwnd);
+        gfx.leave_out(By::Glass, false);
         self.drop_frame(gfx);
     }
 
     /// Un aviso del hilo de la copia: toma la copia más nueva. True si el
     /// notch tiene que redibujarse.
-    pub fn on_backdrop(&mut self, hwnd: HWND, gfx: &mut Gfx) -> bool {
+    pub fn on_backdrop(&mut self, gfx: &mut Gfx) -> bool {
         let probe_x = self.probe_px;
         let Some(c) = self.copy.as_mut() else { return false };
         if let Status::Failed(why) = c.status() {
-            self.stop_for(hwnd, gfx, why);
+            self.stop_for(gfx, why);
+            return true;
+        }
+        if self.recheck {
+            // Falta pintar sin la marca: lo que llegue antes no dice nada.
             return true;
         }
         let Some(f) = c.take_new() else { return false };
-        if probe_in(&f.px, f.w, probe_x) {
+        let marked = probe_in(&f.px, f.w, probe_x);
+        if self.from == Some(CopyFrom::OwnList) {
+            match self.watch.saw(marked) {
+                Verdict::Use => {}
+                Verdict::Check => {
+                    pinfo!("glass: the mark of the glass is in the copy; looking again without it");
+                    self.recheck = true;
+                    return true;
+                }
+                Verdict::Leak => {
+                    notchi_core::capture::refuse_list();
+                    self.stop_for(gfx, "Windows put the notch into its own screen copy".into());
+                    return true;
+                }
+            }
+        } else if marked {
             // Vista dos veces seguidas: Windows sí mete el notch en la copia.
             self.probe_hits += 1;
             if self.probe_hits >= 2 {
-                self.stop_for(hwnd, gfx, "Windows put the notch into its own screen copy".into());
+                self.stop_for(gfx, "Windows put the notch into its own screen copy".into());
                 return true;
             }
             return false;
@@ -917,10 +1018,12 @@ impl Glass {
         self.under = None;
         if self.capture_test {
             // Pruebas de capturas: la copia se congela y el notch vuelve a
-            // las capturas (la copia ya no lo verá).
+            // las capturas (la copia ya no lo verá), también si lo dejaba
+            // fuera "Ocultar en capturas".
             self.copy = None;
             self.frozen = true;
-            self.include_in_capture(hwnd);
+            gfx.leave_out(By::Glass, false);
+            gfx.leave_out(By::User, false);
             pinfo!("glass: screen copy frozen for capture tests");
         }
         true
@@ -1059,7 +1162,7 @@ impl Glass {
             lens: tuning.lens,
             rim_sharp: tuning.rim_sharp,
             use_copy: true,
-            probe: self.copy.is_some(),
+            probe: self.copy.is_some() && self.watch.marked(),
             copy_origin: (origin.0 as f32, origin.1 as f32),
             probe_x: self.probe_px,
             light_mix: self.light_mix,
@@ -1077,10 +1180,13 @@ impl Glass {
     /// Todo parado: otro estilo, el notch escondido o la app que se cierra.
     /// La copia suelta su hilo, la memoria de la copia se libera y el notch
     /// vuelve a las capturas. Sin nada en marcha no hace nada.
-    pub fn stop(&mut self, hwnd: HWND, gfx: &mut Gfx) {
+    pub fn stop(&mut self, gfx: &mut Gfx) {
         if self.copy.take().is_some() {
             pinfo!("glass: screen copy off");
         }
+        self.from = None;
+        self.watch = LeakWatch::default();
+        self.recheck = false;
         // La próxima vez empieza de cero, aunque se hubiera rendido; y toma
         // el lado de lo de detrás de golpe (también al volver del reposo).
         self.stopped = None;
@@ -1088,7 +1194,7 @@ impl Glass {
         self.frozen = false;
         self.flip_seeded = false;
         self.snap = true;
-        self.include_in_capture(hwnd);
+        gfx.leave_out(By::Glass, false);
         if self.frame.is_some() {
             self.drop_frame(gfx);
         }

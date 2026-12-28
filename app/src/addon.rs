@@ -9,12 +9,9 @@ use notchi_core::addon::{pack_version, Layout, Remote, LAUNCHER_NAME};
 use windows::core::{PCWSTR, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, LPARAM, WAIT_ABANDONED, WAIT_OBJECT_0, WPARAM};
 use windows::Win32::System::Threading::{CreateProcessW, WaitForSingleObject, PROCESS_CREATION_FLAGS, PROCESS_INFORMATION, STARTUPINFOW};
-use windows::Win32::UI::WindowsAndMessaging::{
-    AllowSetForegroundWindow, FindWindowW, GetWindowThreadProcessId, SendMessageTimeoutW, SMTO_ABORTIFHUNG,
-};
+use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, GetWindowThreadProcessId, SendMessageTimeoutW, SMTO_ABORTIFHUNG};
 
 use crate::events::WM_APP_REMOTE;
-use crate::window::HELPER_CLASS;
 
 /// Los argumentos con que se abrió Notchi, para `--theme` y `--lang` (D149).
 static LAUNCH: OnceLock<Vec<String>> = OnceLock::new();
@@ -24,25 +21,32 @@ pub fn remember_launch(args: &[String]) {
     let _ = LAUNCH.set(args.to_vec());
 }
 
-/// Un ajuste de Rusty Files (`language`, `theme`; D149): de su
-/// `settings.toml`, que está siempre al día, y si no se puede leer (copia
+/// El `--lang` con que se abrió Notchi: de Rusty Files si es su complemento;
+/// suelto, del instalador (D255).
+pub fn launch_lang() -> Option<&'static str> {
+    notchi_core::addon::launch_value(LAUNCH.get()?, "--lang")
+}
+
+/// Un ajuste de Rusty Files (`language`, `theme`; D149) cuando no hay
+/// `look.json` (`rusty`): de su `settings.toml`, que está siempre al día, y si no se puede leer (copia
 /// portátil, edición de la Store), de los argumentos con que Rusty Files abrió
 /// Notchi. `None` si sigue al sistema o no hay Rusty Files. Solo se lee.
-pub fn rusty_files_setting(key: &str) -> Option<String> {
-    let from_file = rusty_files_dir().and_then(|d| std::fs::read_to_string(d.join("settings.toml")).ok());
+/// `follows`, si se sigue su aspecto: entonces, con un `look.json` que no se
+/// entiende, solo los argumentos (D383).
+pub fn rusty_files_setting(key: &str, follows: bool) -> Option<String> {
+    let from_file = if follows && crate::rusty::unknown() {
+        None
+    } else {
+        rusty_files_toml()
+    };
     let value = match &from_file {
         Some(toml) => notchi_core::addon::rusty_files_value(toml, key).map(str::to_string),
-        None => {
-            let flag = if key == "language" {
-                "--lang".to_string()
-            } else {
-                format!("--{key}")
-            };
-            LAUNCH
-                .get()
-                .and_then(|a| notchi_core::addon::launch_value(a, &flag))
-                .map(str::to_string)
-        }
+        // Suelto, `--lang` no lo pone Rusty Files.
+        None if key == "language" => launch_lang().filter(|_| layout().is_addon()).map(str::to_string),
+        None => LAUNCH
+            .get()
+            .and_then(|a| notchi_core::addon::launch_value(a, &format!("--{key}")))
+            .map(str::to_string),
     };
     notchi_core::addon::fixed(value.as_deref()).map(str::to_string)
 }
@@ -56,6 +60,12 @@ fn rusty_files_dir() -> Option<PathBuf> {
         .or_else(|| std::env::var_os("APPDATA").map(|a| Path::new(&a).join("rustyfiles")))
 }
 
+/// El `settings.toml` de Rusty Files, si se puede leer.
+fn rusty_files_toml() -> Option<String> {
+    let file = std::fs::File::open(rusty_files_dir()?.join("settings.toml")).ok()?;
+    notchi_core::addon::settings_text(file)
+}
+
 /// La skin de Rusty Files (D157): su lado (claro u oscuro, también cuando
 /// sigue a Windows) y su énfasis, del tema de la tienda que tenga puesto, de
 /// su color propio o de la paleta de Windows. Solo se lee: unos pocos KB del
@@ -67,9 +77,7 @@ pub fn rusty_skin() -> notchi_core::rusty_skin::Skin {
     let dark = crate::settings_window::windows_dark(false);
     // El fondo y los deslizadores de su cristal, de una sola lectura; sin
     // archivo (copia portátil, Store), Mica y los de serie.
-    let toml = rusty_files_dir()
-        .and_then(|d| std::fs::read_to_string(d.join("settings.toml")).ok())
-        .unwrap_or_default();
+    let toml = rusty_files_toml().unwrap_or_default();
     let num = |key: &str| rusty_files_value(&toml, key).and_then(|v| v.parse::<u8>().ok());
     let hg = HyperGlass {
         frost: num("hg_frost"),
@@ -78,19 +86,84 @@ pub fn rusty_skin() -> notchi_core::rusty_skin::Skin {
         saturation: num("hg_saturation"),
     };
     let backdrop = rusty_files_value(&toml, "backdrop").unwrap_or("mica");
-    let from_theme = rusty_files_setting("theme_folder")
+    let from_theme = rusty_files_setting("theme_folder", true)
         .filter(|n| theme_folder_ok(n))
         .and_then(|n| rusty_files_dir().map(|d| d.join("themes").join(n).join("theme.toml")))
         .and_then(|p| std::fs::read(p).ok())
         .and_then(|b| toml_text(&b))
         .and_then(|t| theme_accent(&t, dark));
-    let own = rusty_files_setting("accent_color").and_then(|c| parse_hex(&c));
+    let own = rusty_files_setting("accent_color", true).and_then(|c| parse_hex(&c));
     let accents = Accents {
         from_theme,
         own,
         windows: windows_accent_palette(),
     };
     Skin::new(dark, backdrop, hg, accents)
+}
+
+/// El énfasis de Windows para "El de Windows" de una skin propia (D180): el
+/// tono base de su paleta, el que se lee con blanco encima (como
+/// `notch_accent` en oscuro).
+pub fn windows_accent() -> Option<u32> {
+    windows_accent_palette().map(|p| p[3])
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Lo de [`see_through`] en un test: no depende de este PC.
+    static SEE_THROUGH: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+}
+
+/// Lo que dirá [`see_through`] en este hilo.
+#[cfg(test)]
+pub fn pin_see_through(on: bool) {
+    SEE_THROUGH.set(on);
+}
+
+/// Si las ventanas pueden dejar ver el material de Windows (D485): no con un
+/// tema de alto contraste ni con los "Efectos de transparencia" apagados. Se
+/// pregunta al repasar el aspecto, que también pasa al cambiar cualquiera de
+/// los dos (`WM_SETTINGCHANGE`).
+#[cfg(not(test))]
+pub fn see_through() -> bool {
+    use windows::core::w;
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+    use windows::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
+    use windows::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETHIGHCONTRAST, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS};
+    let size = std::mem::size_of::<HIGHCONTRASTW>() as u32;
+    let mut contrast = HIGHCONTRASTW {
+        cbSize: size,
+        ..Default::default()
+    };
+    let (mut effects, mut four) = (1u32, 4u32);
+    // SAFETY: los punteros son de variables de esta función, con su tamaño.
+    unsafe {
+        let asked = SystemParametersInfoW(
+            SPI_GETHIGHCONTRAST,
+            size,
+            Some(&mut contrast as *mut HIGHCONTRASTW as *mut core::ffi::c_void),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        );
+        if asked.is_ok() && contrast.dwFlags.contains(HCF_HIGHCONTRASTON) {
+            return false;
+        }
+        // Sin el valor, encendidos: es lo de serie.
+        let _ = RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
+            w!("EnableTransparency"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some(&mut effects as *mut u32 as *mut core::ffi::c_void),
+            Some(&mut four),
+        );
+    }
+    effects != 0
+}
+
+#[cfg(test)]
+pub fn see_through() -> bool {
+    SEE_THROUGH.get()
 }
 
 /// Los tonos del énfasis de Windows (`Explorer\Accent\AccentPalette`).
@@ -189,9 +262,22 @@ fn spawn(exe: &Path, args: &[String]) -> windows::core::Result<()> {
 /// relevo o `--quit`), `Some(false)` si atendió la orden, `None` si no se la
 /// encontró o no contestó.
 pub fn signal_running(remote: Remote) -> Option<bool> {
+    send_remote(remote as usize).map(|result| result == 1)
+}
+
+/// `--settings=<sección>` con Notchi abierto: tras `Remote::Settings`, la
+/// orden de ir a la sección (D166). Una versión anterior no la conoce y no
+/// hace nada; ya abrió Ajustes con la primera.
+pub fn signal_section(code: usize) {
+    let _ = send_remote(code);
+}
+
+/// Manda `code` (en `wParam`, con la versión en `lParam`) a la instancia que
+/// corre; su respuesta, o `None` si no hay o no contesta.
+pub fn send_remote(code: usize) -> Option<usize> {
     // SAFETY: llamadas Win32 sin punteros que vivan más que la llamada.
     unsafe {
-        let hwnd = FindWindowW(HELPER_CLASS, PCWSTR::null()).ok()?;
+        let hwnd = crate::paths::find_helper().ok()?;
         let mut pid = 0u32;
         GetWindowThreadProcessId(hwnd, Some(&mut pid));
         if pid != 0 {
@@ -203,20 +289,21 @@ pub fn signal_running(remote: Remote) -> Option<bool> {
         let ok = SendMessageTimeoutW(
             hwnd,
             WM_APP_REMOTE,
-            WPARAM(remote as usize),
+            WPARAM(code),
             LPARAM(my_version() as isize),
             SMTO_ABORTIFHUNG,
             2000,
             Some(&mut result),
         );
-        (ok.0 != 0).then_some(result == 1)
+        (ok.0 != 0).then_some(result)
     }
 }
 
 /// `--uninstall` (D151), antes de cualquier ventana: como complemento, quita
 /// el valor de la clave Run que apunta a su carpeta y cierra la instancia que
 /// corre (que guarda al salir), esperando como mucho 3 s a que se vaya. Suelto
-/// no toca nada. Devuelve el código de salida.
+/// no toca nada. Lo último, la caché y el log (D402); los ajustes y los datos
+/// se quedan. Devuelve el código de salida.
 pub fn uninstall() -> i32 {
     let root = match layout() {
         Layout::Addon { root, .. } | Layout::Launcher { root, .. } => root.clone(),
@@ -230,12 +317,12 @@ pub fn uninstall() -> i32 {
     }
     if signal_running(Remote::Uninstall).is_some() {
         let until = std::time::Instant::now() + std::time::Duration::from_secs(3);
-        // SAFETY: solo busca una ventana por su clase.
-        while unsafe { FindWindowW(HELPER_CLASS, PCWSTR::null()) }.is_ok() && std::time::Instant::now() < until {
+        while crate::paths::find_helper().is_ok() && std::time::Instant::now() < until {
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
         crate::pinfo!("uninstall: running instance closed");
     }
+    crate::paths::forget_cache(&crate::paths::cache_dir());
     0
 }
 

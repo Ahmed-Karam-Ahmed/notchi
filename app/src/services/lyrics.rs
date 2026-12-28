@@ -1,9 +1,12 @@
 //! Letras sincronizadas de LRCLIB, con caché en disco y cortesía hacia el
 //! servidor.
 //!
-//! Un hilo `notch-lyrics` duerme en una variable de condición hasta que la
-//! app pide la letra de una canción ([`LyricsService::request`]); la petición
-//! más nueva gana y una búsqueda en curso para otra canción se abandona en
+//! El hilo `notchi-lyrics` nace con la primera petición de la app
+//! ([`LyricsService::request`]) y acaba solo cuando no le queda nada: ni
+//! trabajo, ni reintento, ni cliente HTTP que soltar. Entre canciones duerme en
+//! una variable de condición. Lo que debe a LRCLIB ([`Manners`]) le sobrevive,
+//! y decide acabar con la cola bloqueada: ninguna petición se queda sin hilo.
+//! La petición más nueva gana y una búsqueda en curso para otra canción se abandona en
 //! su siguiente paso. Cada paso ([`lookup_plan`]) se detiene en la primera
 //! respuesta usable: caché fresca, `/api/get` con y sin álbum, `/api/search`
 //! y, en navegadores, las lecturas alternativas del título del vídeo. Una
@@ -54,16 +57,50 @@ const MSG_BUSY: &str = "LRCLIB is busy";
 
 pub struct LyricsService {
     shared: Arc<Shared>,
+    sink: EventSink,
+}
+
+/// Quien hace las peticiones: [`Client`], o uno de mentira en los tests.
+trait Net {
+    fn get(&self, url: &str) -> Result<http::Response, FetchError>;
+}
+
+impl Net for Client {
+    fn get(&self, url: &str) -> Result<http::Response, FetchError> {
+        Client::get(self, url, http::DEFAULT_TIMEOUT)
+    }
+}
+
+/// Lo que los tests cambian: la carpeta, la red y los plazos.
+struct Setup {
+    cache_dir: PathBuf,
+    connect: Box<dyn Fn() -> Result<Box<dyn Net>, FetchError> + Send + Sync>,
+    min_gap: Duration,
+    client_idle: Duration,
 }
 
 impl LyricsService {
-    pub fn start(sink: EventSink) -> io::Result<Self> {
-        let shared = Arc::new(Shared::default());
-        let worker = Arc::clone(&shared);
-        std::thread::Builder::new()
-            .name("notchi-lyrics".into())
-            .spawn(move || worker_main(worker, sink))?;
-        Ok(Self { shared })
+    /// No arranca nada: el hilo nace con la primera petición.
+    pub fn new(sink: EventSink) -> Self {
+        Self::with(
+            sink,
+            Setup {
+                cache_dir: crate::paths::lyrics_cache_dir(),
+                connect: Box::new(|| Ok(Box::new(Client::new(USER_AGENT)?))),
+                min_gap: MIN_GAP,
+                client_idle: CLIENT_IDLE,
+            },
+        )
+    }
+
+    fn with(sink: EventSink, setup: Setup) -> Self {
+        let shared = Arc::new(Shared {
+            q: Mutex::default(),
+            cv: Condvar::new(),
+            offline: Default::default(),
+            setup,
+        });
+        Self { shared, sink }
     }
 
     /// Encender o apagar las peticiones a LRCLIB (la caché sigue sirviendo).
@@ -73,8 +110,9 @@ impl LyricsService {
 
     /// Buscar la letra de `session`. La petición más nueva gana; una
     /// búsqueda en curso de otra canción se abandona en su siguiente paso.
-    pub fn request(&self, session: &MediaSession) {
-        let job = Job {
+    /// `false` si no hay hilo ni se pudo crear.
+    pub fn request(&self, session: &MediaSession) -> bool {
+        self.ask(Job {
             track_key: session.track_key.clone(),
             query: TrackQuery {
                 title: session.title.clone(),
@@ -84,13 +122,30 @@ impl LyricsService {
             },
             browser: nowplaying::is_browser(&session.app_id),
             attempt: 0,
-        };
+        })
+    }
+
+    fn ask(&self, job: Job) -> bool {
         let mut q = self.shared.lock();
         q.newest_key = job.track_key.clone();
         q.retry = None;
         q.pending = Some(job);
+        if !q.running {
+            // Con la cola bloqueada: el hilo solo acaba con ella en la mano.
+            let (worker, sink) = (Arc::clone(&self.shared), self.sink.clone());
+            let spawned = std::thread::Builder::new()
+                .name("notchi-lyrics".into())
+                .spawn(move || worker_main(worker, sink));
+            if let Err(e) = spawned {
+                crate::pwarn!("lyrics: no thread to look them up on ({e})");
+                q.pending = None;
+                return false;
+            }
+            q.running = true;
+        }
         drop(q);
         self.shared.cv.notify_all();
+        true
     }
 }
 
@@ -120,22 +175,53 @@ struct Queue {
     /// Clave de la petición más nueva; lo demás está caducado.
     newest_key: String,
     shutdown: bool,
+    /// Hay un hilo que atiende la cola.
+    running: bool,
+    /// Lo que dejó dicho el último hilo que acabó.
+    manners: Manners,
 }
 
-#[derive(Default)]
+/// La cortesía con LRCLIB y la cuenta de la poda: sobreviven al hilo.
+#[derive(Clone)]
+struct Manners {
+    /// Cuándo terminó la última petición a LRCLIB.
+    last_request: Option<Instant>,
+    /// Sin peticiones antes de esto (el servidor pidió esperar o falla).
+    blocked_until: Option<Instant>,
+    /// Fallos seguidos del servidor o de la red, sin una respuesta buena en
+    /// medio: abren el disyuntor (`breaker_wait`, O4).
+    server_fails: u32,
+    /// Escrituras en la caché desde la última poda.
+    writes: u32,
+}
+
+impl Default for Manners {
+    fn default() -> Self {
+        Self {
+            last_request: None,
+            blocked_until: None,
+            server_fails: 0,
+            // La poda va con la primera escritura, no al arrancar (O33): una
+            // sesión que solo lee de la caché no recorre la carpeta.
+            writes: PRUNE_EVERY_WRITES - 1,
+        }
+    }
+}
+
 struct Shared {
     q: Mutex<Queue>,
     cv: Condvar,
     /// Con las letras apagadas en los ajustes: solo la caché, sin pedir
     /// nada a LRCLIB (D105).
     offline: std::sync::atomic::AtomicBool,
+    setup: Setup,
 }
 
 impl Shared {
     /// La cola son datos planos: un fallo en otro hilo no la deja
     /// inconsistente, así que se recupera del envenenamiento.
     fn lock(&self) -> MutexGuard<'_, Queue> {
-        self.q.lock().unwrap_or_else(|p| p.into_inner())
+        crate::sys::lock(&self.q)
     }
 
     fn wait_for<'a>(&self, g: MutexGuard<'a, Queue>, timeout: Option<Duration>) -> MutexGuard<'a, Queue> {
@@ -167,27 +253,23 @@ enum Fetched {
 fn worker_main(shared: Arc<Shared>, sink: EventSink) {
     crate::services::background_thread();
     // Declarado primero para soltarse el último, tras el cliente HTTP.
-    let _com = http::MtaGuard::new();
-    let cache_dir = crate::paths::lyrics_cache_dir();
+    let _com = http::enter_mta();
+    let cache_dir = shared.setup.cache_dir.clone();
     if let Err(e) = fs::create_dir_all(&cache_dir) {
         crate::pwarn!("lyrics cache: cannot create {}: {e}", cache_dir.display());
     }
-    // La poda va con la primera escritura, no al arrancar (O33): una sesión
-    // que solo lee de la caché no recorre la carpeta.
     let api_base = std::env::var("STABAR_LYRICS_API")
         .ok()
         .filter(|v| !v.trim().is_empty())
         .unwrap_or_else(|| API_BASE.to_string());
+    let manners = shared.lock().manners.clone();
     let mut w = Worker {
         shared,
         sink,
         cache_dir,
         api_base,
         client: None,
-        last_request: None,
-        blocked_until: None,
-        server_fails: 0,
-        writes: PRUNE_EVERY_WRITES - 1,
+        manners,
     };
     while let Some(job) = w.next_job() {
         w.process(job);
@@ -200,22 +282,15 @@ struct Worker {
     cache_dir: PathBuf,
     api_base: String,
     /// Se crea al primer uso y se reutiliza (pool de conexiones).
-    client: Option<Client>,
-    /// Cuándo terminó la última petición a LRCLIB.
-    last_request: Option<Instant>,
-    /// Sin peticiones antes de esto (el servidor pidió esperar o falla).
-    blocked_until: Option<Instant>,
-    /// Fallos seguidos del servidor o de la red, sin una respuesta buena en
-    /// medio: abren el disyuntor (`breaker_wait`, O4).
-    server_fails: u32,
-    /// Escrituras en la caché desde la última poda.
-    writes: u32,
+    client: Option<Box<dyn Net>>,
+    manners: Manners,
 }
 
 impl Worker {
     /// Duerme hasta que hay trabajo: una petición encolada o un reintento
-    /// que ya toca; `None` al apagar. Con un minuto sin peticiones suelta el
-    /// cliente HTTP (O34).
+    /// que ya toca. Con un minuto sin peticiones suelta el cliente HTTP (O34)
+    /// y, sin cliente ni reintento, no hay a qué esperar: `None`, como al
+    /// apagar, y el hilo acaba.
     fn next_job(&mut self) -> Option<Job> {
         let shared = Arc::clone(&self.shared);
         let mut q = shared.lock();
@@ -236,15 +311,21 @@ impl Worker {
                 }
                 None => None,
             };
-            let timeout = match self.client.as_ref().map(|_| client_left(self.last_request.map(|t| t.elapsed()))) {
-                Some(None) => {
-                    self.client = None;
+            let idle = self.manners.last_request.map(|t| t.elapsed());
+            let left = self.client.as_ref().and_then(|_| client_left(shared.setup.client_idle, idle));
+            if left.is_none() {
+                if self.client.take().is_some() {
                     crate::pdebug!("lyrics: HTTP client released");
-                    timeout
                 }
-                Some(Some(left)) => Some(timeout.map_or(left, |t| t.min(left))),
-                None => timeout,
-            };
+                if q.retry.is_none() {
+                    // Desde aquí una petición crea otro hilo, que sigue con
+                    // la misma cortesía; este ya no toca nada.
+                    q.running = false;
+                    q.manners = self.manners.clone();
+                    return None;
+                }
+            }
+            let timeout = [timeout, left].into_iter().flatten().min();
             q = shared.wait_for(q, timeout);
         }
     }
@@ -351,9 +432,9 @@ impl Worker {
 
     fn store(&mut self, path: &Path, entry: &CacheEntry) {
         write_cache(path, entry);
-        self.writes += 1;
-        if self.writes >= PRUNE_EVERY_WRITES {
-            self.writes = 0;
+        self.manners.writes += 1;
+        if self.manners.writes >= PRUNE_EVERY_WRITES {
+            self.manners.writes = 0;
             prune_cache(&self.cache_dir);
         }
     }
@@ -479,7 +560,7 @@ impl Worker {
             self.pace(job)?;
             let client = match self.client.take() {
                 Some(c) => c,
-                None => Client::new(USER_AGENT).map_err(|e| {
+                None => (self.shared.setup.connect)().map_err(|e| {
                     crate::pwarn!("lyrics: {e}");
                     Halt::Failed {
                         msg: "Lyrics are unavailable".into(),
@@ -487,21 +568,21 @@ impl Worker {
                     }
                 })?,
             };
-            let res = client.get(&url, http::DEFAULT_TIMEOUT);
+            let res = client.get(&url);
             self.client = Some(client);
-            self.last_request = Some(Instant::now());
+            self.manners.last_request = Some(Instant::now());
             match res {
                 Ok(r) if r.status == 429 => {
                     let wait = r.retry_after_s.map(Duration::from_secs).unwrap_or(DEFAULT_BACKOFF).min(MAX_BACKOFF);
                     crate::pwarn!("lyrics: LRCLIB rate limit, backing off {} s", wait.as_secs());
-                    self.blocked_until = Some(Instant::now() + wait);
+                    self.manners.blocked_until = Some(Instant::now() + wait);
                     // `pace` aguanta una espera corta o falla con reintento.
                 }
                 Ok(r) => {
                     if r.status >= 500 {
                         self.server_failed(r.retry_after_s);
                     } else {
-                        self.server_fails = 0;
+                        self.manners.server_fails = 0;
                     }
                     return Ok(r);
                 }
@@ -527,8 +608,8 @@ impl Worker {
     /// si la canción cambia o el servicio se apaga; falla (con reintento) si
     /// la espera sería larga.
     fn pace(&self, job: &Job) -> Result<(), Halt> {
-        let mut until = self.last_request.map(|t| t + MIN_GAP);
-        if let Some(b) = self.blocked_until {
+        let mut until = self.manners.last_request.map(|t| t + self.shared.setup.min_gap);
+        if let Some(b) = self.manners.blocked_until {
             until = Some(until.map_or(b, |u| u.max(b)));
         }
         let Some(until) = until else {
@@ -554,16 +635,20 @@ impl Worker {
     /// petición (de esta canción ni de las siguientes) hasta que pase el
     /// respiro (O4); los reintentos caen al final de él con `busy`.
     fn server_failed(&mut self, retry_after_s: Option<u64>) {
-        self.server_fails += 1;
-        if let Some(wait) = breaker_wait(self.server_fails, retry_after_s) {
+        self.manners.server_fails += 1;
+        if let Some(wait) = breaker_wait(self.manners.server_fails, retry_after_s) {
             let until = Instant::now() + wait;
-            self.blocked_until = Some(self.blocked_until.map_or(until, |b| b.max(until)));
+            self.manners.blocked_until = Some(self.manners.blocked_until.map_or(until, |b| b.max(until)));
             crate::pwarn!("lyrics: LRCLIB keeps failing; no requests for {} s", wait.as_secs());
         }
     }
 
     fn busy(&self) -> Halt {
-        let at = self.blocked_until.unwrap_or_else(Instant::now).max(Instant::now() + MIN_GAP);
+        let at = self
+            .manners
+            .blocked_until
+            .unwrap_or_else(Instant::now)
+            .max(Instant::now() + MIN_GAP);
         Halt::Failed {
             msg: MSG_BUSY.into(),
             retry_at: Some(at),
@@ -643,8 +728,8 @@ fn read_cache(path: &Path) -> Option<CacheEntry> {
 
 /// Cuánto le queda al cliente HTTP sin peticiones antes de soltarse, o
 /// `None` si ya toca (también si nunca hizo ninguna).
-fn client_left(idle: Option<Duration>) -> Option<Duration> {
-    CLIENT_IDLE.checked_sub(idle?).filter(|d| !d.is_zero())
+fn client_left(keep: Duration, idle: Option<Duration>) -> Option<Duration> {
+    keep.checked_sub(idle?).filter(|d| !d.is_zero())
 }
 
 fn write_cache(path: &Path, entry: &CacheEntry) {
@@ -686,10 +771,13 @@ mod tests {
 
     #[test]
     fn the_http_client_goes_after_a_quiet_minute() {
-        assert_eq!(client_left(Some(Duration::from_secs(10))), Some(Duration::from_secs(50)));
-        assert_eq!(client_left(Some(CLIENT_IDLE)), None);
-        assert_eq!(client_left(Some(Duration::from_secs(600))), None);
-        assert_eq!(client_left(None), None, "sin peticiones no hay por qué tenerlo");
+        assert_eq!(
+            client_left(CLIENT_IDLE, Some(Duration::from_secs(10))),
+            Some(Duration::from_secs(50))
+        );
+        assert_eq!(client_left(CLIENT_IDLE, Some(CLIENT_IDLE)), None);
+        assert_eq!(client_left(CLIENT_IDLE, Some(Duration::from_secs(600))), None);
+        assert_eq!(client_left(CLIENT_IDLE, None), None, "sin peticiones no hay por qué tenerlo");
     }
 
     #[test]
@@ -699,5 +787,322 @@ mod tests {
             "{USER_AGENT}"
         );
         assert!(USER_AGENT.is_ascii());
+    }
+
+    // ------------------------------------------------------- vida del hilo
+
+    use crate::events::SendHwnd;
+    use std::sync::atomic::{AtomicU32, Ordering::SeqCst};
+    use std::sync::mpsc::{channel, Receiver};
+
+    /// Más de lo que tarda nada aquí: si se agota, es un fallo.
+    const LONG: Duration = Duration::from_secs(20);
+
+    type Answer = Arc<dyn Fn(u32) -> Result<http::Response, FetchError> + Send + Sync>;
+
+    /// Un LRCLIB de mentira: a la petición n (desde 0) contesta `answer(n)`.
+    struct FakeNet {
+        asked: Arc<Mutex<Vec<Instant>>>,
+        answer: Answer,
+    }
+
+    impl Net for FakeNet {
+        fn get(&self, _url: &str) -> Result<http::Response, FetchError> {
+            let n = {
+                let mut asked = self.asked.lock().unwrap();
+                asked.push(Instant::now());
+                asked.len() as u32 - 1
+            };
+            (self.answer)(n)
+        }
+    }
+
+    struct Bench {
+        s: LyricsService,
+        rx: Receiver<AppEvent>,
+        asked: Arc<Mutex<Vec<Instant>>>,
+        connected: Arc<AtomicU32>,
+        dir: PathBuf,
+    }
+
+    impl Drop for Bench {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    impl Bench {
+        fn new(
+            min_gap: Duration,
+            client_idle: Duration,
+            answer: impl Fn(u32) -> Result<http::Response, FetchError> + Send + Sync + 'static,
+        ) -> Self {
+            static N: AtomicU32 = AtomicU32::new(0);
+            let dir = std::env::temp_dir().join(format!("notchi-lyrics-{}-{}", std::process::id(), N.fetch_add(1, SeqCst)));
+            let _ = fs::remove_dir_all(&dir);
+            let (tx, rx) = channel();
+            let (asked, connected) = (Arc::new(Mutex::new(Vec::new())), Arc::new(AtomicU32::new(0)));
+            let (a, c, answer) = (asked.clone(), connected.clone(), Arc::new(answer) as Answer);
+            let s = LyricsService::with(
+                EventSink::new(tx, SendHwnd(0)),
+                Setup {
+                    cache_dir: dir.clone(),
+                    connect: Box::new(move || {
+                        c.fetch_add(1, SeqCst);
+                        Ok(Box::new(FakeNet {
+                            asked: a.clone(),
+                            answer: answer.clone(),
+                        }))
+                    }),
+                    min_gap,
+                    client_idle,
+                },
+            );
+            Self {
+                s,
+                rx,
+                asked,
+                connected,
+                dir,
+            }
+        }
+
+        fn ask(&self, title: &str) {
+            assert!(self.s.ask(job(title)));
+        }
+
+        fn result(&self) -> (String, LyricsResult) {
+            match self.rx.recv_timeout(LONG).expect("la petición se perdió") {
+                AppEvent::Lyrics { track_key, result } => (track_key, result),
+                e => panic!("{e:?}"),
+            }
+        }
+
+        fn requests(&self) -> usize {
+            self.asked.lock().unwrap().len()
+        }
+
+        /// El hilo guarda una copia de `shared`: con una sola, ya no hay hilo.
+        fn alone(&self) -> bool {
+            Arc::strong_count(&self.s.shared) == 1
+        }
+
+        fn until_alone(&self) {
+            let t = Instant::now();
+            while !self.alone() {
+                assert!(t.elapsed() < LONG, "el hilo no acaba");
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+
+        /// Una petición sin nada que buscar: quita el reintento de la canción
+        /// anterior, así que el hilo puede acabar.
+        fn let_it_end(&self) {
+            self.ask("");
+            assert!(matches!(self.result().1, LyricsResult::NotFound));
+            self.until_alone();
+        }
+    }
+
+    fn job(title: &str) -> Job {
+        Job {
+            track_key: format!("key {title}"),
+            query: TrackQuery {
+                title: title.into(),
+                artist: "Artist".into(),
+                album: String::new(),
+                duration_s: 0,
+            },
+            browser: false,
+            attempt: 0,
+        }
+    }
+
+    fn reply(status: u16, body: &str) -> Result<http::Response, FetchError> {
+        Ok(http::Response {
+            status,
+            body: body.into(),
+            retry_after_s: None,
+        })
+    }
+
+    fn instrumental() -> Result<http::Response, FetchError> {
+        reply(200, r#"{"id":1,"trackName":"a","artistName":"b","instrumental":true}"#)
+    }
+
+    const QUICK: Duration = Duration::from_millis(20);
+
+    #[test]
+    fn there_is_no_thread_until_the_first_request_and_none_after_the_quiet_time() {
+        let b = Bench::new(Duration::ZERO, QUICK, |_| instrumental());
+        b.s.set_online(false);
+        b.s.set_online(true);
+        assert!(b.alone(), "sin peticiones no hay hilo");
+        for n in 1..=3 {
+            b.ask(&format!("song {n}"));
+            assert!(matches!(b.result().1, LyricsResult::Instrumental));
+            b.until_alone();
+            assert_eq!(b.connected.load(SeqCst), n, "cada hilo, su cliente");
+        }
+        assert_eq!(b.requests(), 3);
+    }
+
+    #[test]
+    fn it_stays_while_the_client_is_warm() {
+        let b = Bench::new(Duration::ZERO, LONG, |_| instrumental());
+        for t in ["one", "two"] {
+            b.ask(t);
+            b.result();
+        }
+        assert!(!b.alone());
+        assert_eq!(b.connected.load(SeqCst), 1, "el mismo cliente");
+    }
+
+    #[test]
+    fn it_waits_for_a_pending_retry_without_the_client() {
+        let b = Bench::new(Duration::ZERO, QUICK, |_| Err(FetchError::Timeout));
+        b.ask("song");
+        assert!(matches!(b.result().1, LyricsResult::Error(_)));
+        std::thread::sleep(QUICK * 5);
+        assert!(!b.alone(), "queda un reintento a los 30 s");
+        assert!(b.s.shared.lock().retry.is_some());
+        b.let_it_end();
+    }
+
+    #[test]
+    fn letting_the_service_go_stops_the_thread() {
+        let b = Bench::new(Duration::ZERO, LONG, |_| instrumental());
+        b.ask("song");
+        b.result();
+        let shared = Arc::downgrade(&b.s.shared);
+        drop(b);
+        let t = Instant::now();
+        while shared.strong_count() > 0 {
+            assert!(t.elapsed() < LONG, "el hilo sigue");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    #[test]
+    fn a_rate_limit_outlives_the_thread() {
+        let b = Bench::new(Duration::ZERO, QUICK, |_| reply(429, ""));
+        b.ask("one");
+        assert!(matches!(b.result().1, LyricsResult::Error(m) if m == MSG_BUSY));
+        b.let_it_end();
+        // Otro hilo, otra canción, el mismo respiro: ni una petición más.
+        b.ask("two");
+        assert!(matches!(b.result().1, LyricsResult::Error(m) if m == MSG_BUSY));
+        assert_eq!(b.requests(), 1);
+        // Se apunta justo después de contestar: se reintenta al acabar el respiro.
+        let t = Instant::now();
+        let at = loop {
+            if let Some((at, _)) = &b.s.shared.lock().retry {
+                break *at;
+            }
+            assert!(t.elapsed() < LONG, "sin reintento");
+            std::thread::sleep(Duration::from_millis(1));
+        };
+        assert!(at > Instant::now() + DEFAULT_BACKOFF / 2);
+    }
+
+    #[test]
+    fn the_failure_count_outlives_the_thread() {
+        let b = Bench::new(Duration::ZERO, QUICK, |_| Err(FetchError::Timeout));
+        for t in ["one", "two"] {
+            b.ask(t);
+            assert!(matches!(b.result().1, LyricsResult::Error(m) if m != MSG_BUSY));
+            b.let_it_end();
+        }
+        // El segundo fallo seguido, en otro hilo, abrió el disyuntor (O4).
+        b.ask("three");
+        assert!(matches!(b.result().1, LyricsResult::Error(m) if m == MSG_BUSY));
+        assert_eq!(b.requests(), 2);
+    }
+
+    #[test]
+    fn the_gap_between_requests_outlives_the_thread() {
+        let gap = Duration::from_millis(300);
+        let b = Bench::new(gap, Duration::ZERO, |_| instrumental());
+        b.ask("one");
+        b.result();
+        b.until_alone();
+        b.ask("two");
+        b.result();
+        let asked = b.asked.lock().unwrap();
+        assert_eq!(asked.len(), 2);
+        assert!(asked[1] - asked[0] >= gap, "{:?}", asked[1] - asked[0]);
+    }
+
+    #[test]
+    fn the_pruning_count_outlives_the_thread() {
+        let b = Bench::new(Duration::ZERO, QUICK, |_| instrumental());
+        for (title, writes) in [("one", 0), ("two", 1), ("three", 2)] {
+            b.ask(title);
+            b.result();
+            b.until_alone();
+            assert_eq!(b.s.shared.lock().manners.writes, writes);
+        }
+    }
+
+    #[test]
+    fn offline_serves_the_cache_without_the_network_and_ends() {
+        let b = Bench::new(Duration::ZERO, LONG, |_| instrumental());
+        b.ask("song");
+        b.result();
+        // Otro servicio con la misma carpeta y las letras apagadas (D105).
+        let mut off = Bench::new(Duration::ZERO, LONG, |_| panic!("pidió algo"));
+        let _ = fs::remove_dir_all(&off.dir);
+        Arc::get_mut(&mut off.s.shared).unwrap().setup.cache_dir = b.dir.clone();
+        off.s.set_online(false);
+        off.ask("song");
+        assert!(matches!(off.result().1, LyricsResult::Instrumental));
+        off.until_alone();
+        off.ask("unknown");
+        assert!(matches!(off.result().1, LyricsResult::NotFound));
+        off.until_alone();
+        assert_eq!(off.connected.load(SeqCst), 0);
+    }
+
+    #[test]
+    fn a_burst_of_requests_makes_one_thread_and_the_newest_wins() {
+        let (go, gate) = channel::<()>();
+        let gate = Mutex::new(gate);
+        let b = Bench::new(Duration::ZERO, LONG, move |n| {
+            if n == 0 {
+                let _ = gate.lock().unwrap().recv();
+            }
+            instrumental()
+        });
+        b.ask("first");
+        let t = Instant::now();
+        while b.requests() == 0 {
+            assert!(t.elapsed() < LONG);
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        for n in 0..50 {
+            b.ask(&format!("song {n}"));
+        }
+        assert_eq!(Arc::strong_count(&b.s.shared), 2, "un hilo");
+        go.send(()).unwrap();
+        assert_eq!(b.result().0, "key song 49");
+        assert_eq!(b.requests(), 2);
+    }
+
+    #[test]
+    fn a_request_that_meets_the_end_of_the_thread_is_never_lost() {
+        // Sin cliente que guardar, el hilo acaba tras cada respuesta: la
+        // siguiente petición cae justo encima, con un retraso distinto.
+        let b = Bench::new(Duration::ZERO, Duration::ZERO, |_| instrumental());
+        for n in 0..3000u32 {
+            let title = if n % 8 == 0 { format!("song {n}") } else { String::new() };
+            let mut j = job(&title);
+            j.track_key = n.to_string();
+            assert!(b.s.ask(j));
+            assert_eq!(b.result().0, n.to_string());
+            for _ in 0..(n % 64) * 40 {
+                std::hint::spin_loop();
+            }
+        }
+        b.until_alone();
     }
 }

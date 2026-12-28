@@ -17,21 +17,21 @@
 
 use crate::events::{AppEvent, EventSink};
 use crate::gfx::{Image, ImageData};
-use crate::services::imaging::{fit_within, source_size, to_pbgra, wic_factory, ComInit};
+use crate::services::imaging::{fit_within, source_size, to_pbgra, wic_factory};
+use crate::sys::{lock, ComInit};
 use notchi_core::shelf::PathInfo;
 use std::collections::{HashMap, HashSet};
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::sync::{LazyLock, Mutex, MutexGuard};
+use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime};
-use windows::core::{Interface, Result as WinResult, HRESULT, HSTRING};
+use windows::core::{Interface, Owned, Result as WinResult, HRESULT, HSTRING};
 use windows::Win32::Foundation::{
     ERROR_BAD_NETPATH, ERROR_BAD_NET_NAME, ERROR_CONNECTION_REFUSED, ERROR_DEV_NOT_EXIST, ERROR_HOST_UNREACHABLE, ERROR_NETNAME_DELETED,
     ERROR_NETWORK_BUSY, ERROR_NETWORK_UNREACHABLE, ERROR_NOT_CONNECTED, ERROR_NO_LOGON_SERVERS, ERROR_NO_NETWORK, ERROR_NO_NET_OR_BAD_PATH,
     ERROR_REM_NOT_LIST, ERROR_SEM_TIMEOUT, ERROR_UNEXP_NET_ERR, SIZE, WIN32_ERROR,
 };
-use windows::Win32::Graphics::Gdi::{DeleteObject, HBITMAP, HPALETTE};
+use windows::Win32::Graphics::Gdi::HPALETTE;
 use windows::Win32::Graphics::Imaging::{IWICBitmapSource, IWICImagingFactory, WICBitmapUsePremultipliedAlpha};
-use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE};
 use windows::Win32::UI::Shell::{
     IShellItemImageFactory, PathIsNetworkPathW, SHCreateItemFromParsingName, SIIGBF, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY,
     SIIGBF_THUMBNAILONLY,
@@ -40,7 +40,7 @@ use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, PeekMessageW, Tr
 
 /// Los iconos (archivos sin miniatura) van dentro de la tarjeta con aire
 /// alrededor, no de borde a borde.
-const ICON_FRACTION: f32 = 0.72;
+pub(crate) const ICON_FRACTION: f32 = 0.72;
 /// Miniaturas que el trabajador recuerda, para no volver a sacar las de un
 /// archivo que no cambió.
 const THUMB_CACHE: usize = 64;
@@ -53,10 +53,6 @@ const NET_SLOW: Duration = Duration::from_millis(1500);
 /// Respiros que se guardan antes de podar los caducados.
 const BACKOFF_CAP: usize = 256;
 
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(|e| e.into_inner())
-}
-
 // ---------------------------------------------------------------- peticiones
 
 /// Una miniatura pedida. Se contesta una vez: con [`ThumbJob::reply`] o, si
@@ -66,6 +62,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 struct ThumbJob {
     path: String,
     px: u32,
+    icon: bool,
     sink: Option<EventSink>,
 }
 
@@ -76,9 +73,9 @@ impl ThumbJob {
 
     fn finish(&mut self, image: Option<Image>) {
         let Some(sink) = self.sink.take() else { return };
-        let path = std::mem::take(&mut self.path);
-        lock(&PENDING).remove(&path);
-        sink.send(AppEvent::ShelfThumb { path, image });
+        let (path, icon) = (std::mem::take(&mut self.path), self.icon);
+        lock(&PENDING).remove(&asked(&path, icon));
+        sink.send(AppEvent::ShelfThumb { path, icon, image });
     }
 }
 
@@ -95,7 +92,13 @@ enum Job {
     Forget,
 }
 
-/// Miniaturas pedidas que aún no tienen respuesta (rutas exactas).
+/// Con qué se apunta en [`PENDING`]: la ruta exacta y para quién. En un texto,
+/// porque otra tabla para `(String, bool)` ocupa 2 KB del exe.
+fn asked(path: &str, icon: bool) -> String {
+    [if icon { "*" } else { "" }, path].concat()
+}
+
+/// Miniaturas pedidas que aún no tienen respuesta ([`asked`]).
 static PENDING: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
 static QUEUE: Mutex<Option<Sender<Job>>> = Mutex::new(None);
 
@@ -108,14 +111,17 @@ pub fn request_stat(paths: Vec<String>, sink: EventSink) {
 }
 
 /// Saca la miniatura de `path` a `px` píxeles en el trabajador; contesta
-/// `AppEvent::ShelfThumb`. Una ruta ya pedida no se vuelve a pedir.
-pub fn request_thumb(path: String, px: u32, sink: EventSink) {
-    if !lock(&PENDING).insert(path.clone()) {
+/// `AppEvent::ShelfThumb`. Una ruta ya pedida no se vuelve a pedir. `icon`: el
+/// icono de una app abierta, para Escritorios; va aparte de las del Estante, que
+/// son mayores y pueden ser de la misma ruta.
+pub fn request_thumb(path: String, px: u32, icon: bool, sink: EventSink) {
+    if !lock(&PENDING).insert(asked(&path, icon)) {
         return;
     }
     let job = ThumbJob {
         path,
         px,
+        icon,
         sink: Some(sink),
     };
     if net_blocked(&job.path) {
@@ -158,7 +164,7 @@ fn send(mut job: Job) {
 
 fn worker(rx: Receiver<Job>) {
     crate::services::background_thread();
-    let _com = ComInit::new(COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    let _com = ComInit::sta();
     let mut thumbs = Thumbs::default();
     // Bloquea mientras no hay nada que hacer: sin sondeo.
     while let Ok(job) = rx.recv() {
@@ -425,19 +431,6 @@ fn cover(w: u32, h: u32, px: u32) -> (u32, u32) {
     (((w as f64 * s).round() as u32).max(1), ((h as f64 * s).round() as u32).max(1))
 }
 
-/// Un `HBITMAP` del Shell que se borra al soltarse.
-struct OwnedBitmap(HBITMAP);
-
-impl Drop for OwnedBitmap {
-    fn drop(&mut self) {
-        if !self.0.is_invalid() {
-            unsafe {
-                let _ = DeleteObject(self.0);
-            }
-        }
-    }
-}
-
 struct Cached {
     stamp: (Option<SystemTime>, u64),
     image: Image,
@@ -531,8 +524,8 @@ impl Thumbs {
             }
         };
         // Declarado antes que los objetos de WIC, para borrarlo después.
-        let hbmp = OwnedBitmap(hbmp);
-        let bitmap = factory.CreateBitmapFromHBITMAP(hbmp.0, HPALETTE::default(), WICBitmapUsePremultipliedAlpha)?;
+        let hbmp = Owned::new(hbmp);
+        let bitmap = factory.CreateBitmapFromHBITMAP(*hbmp, HPALETTE::default(), WICBitmapUsePremultipliedAlpha)?;
         let source: IWICBitmapSource = bitmap.cast()?;
         let (w, h) = source_size(&source)?;
         let icon_px = ((px as f32 * ICON_FRACTION).round() as u32).max(16);

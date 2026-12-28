@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "theme": "dark",
+  "theme_setting": "system",
+  "language": "es-ES",
+  "accent": "#60CDFF",
+  "font": "Segoe UI Variable",
+  "text_percent": 100,
+  "material": "glass",
+  "glass": { "frost": 80, "tint": 30, "refraction": 67, "saturation": 62, "surface": 45 },
+  "colors": {
+    "window": "#20202073",
+    "sidebar": "#20202040",
+    "content": "#2B2B2B40",
+    "card": "#FFFFFF0D",
+    "text": "#FFFF
