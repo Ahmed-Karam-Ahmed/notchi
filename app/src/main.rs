@@ -22,6 +22,8 @@ mod dragdrop;
 mod events;
 mod file_dialog;
 mod focus;
+#[cfg(test)]
+mod fonts_used;
 mod gfx;
 mod glass;
 mod gpu;

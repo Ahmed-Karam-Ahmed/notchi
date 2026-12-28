@@ -24,7 +24,8 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace -- -D warnings
       - name: Tests
-        run: cargo test --workspace --locked
+        # Sin parar en el primer banco que falla: se ven todos los fallos de una vez.
+        run: cargo test --workspace --locked --no-fail-fast
       - name: Build release (x64)
         run: cargo build -p notchi --release --locked
       # Rusty Files también corre en Windows sobre ARM (D150).

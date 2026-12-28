@@ -88,6 +88,10 @@ thread_local! {
     /// La letra con la que nace cada `Kit` de este hilo, para el banco de los
     /// textos.
     pub static TEST_FONT: Cell<Option<&'static str>> = const { Cell::new(None) };
+    /// En los textos de este hilo, los caracteres del primero al último van con
+    /// esa letra cuando la de la interfaz no los tiene: hace de un Windows con
+    /// otra letra de reserva.
+    pub static TEST_FALLBACK: Cell<Option<(u32, u32, &'static str)>> = const { Cell::new(None) };
 }
 
 impl Kit {
@@ -102,12 +106,6 @@ impl Kit {
             self.font_turn.set(self.font_turn.get() + 1);
         }
         found || name.is_none()
-    }
-
-    /// Si Windows tiene instalada la familia `name`.
-    #[cfg(test)]
-    pub fn has_family(&self, name: &str) -> bool {
-        pick_font_family(&self.dwrite, Some(name)).1
     }
 
     /// Si la letra no es de las de la interfaz de Windows: puede ser más ancha.
@@ -138,7 +136,7 @@ impl Kit {
 
 /// La letra de la interfaz: Windows 11 trae "Segoe UI Variable"; Windows 10,
 /// "Segoe UI".
-const STOCK_FONTS: [&str; 3] = ["Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI"];
+pub(crate) const STOCK_FONTS: [&str; 3] = ["Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI"];
 
 /// Si una letra pedida y encontrada no es de las de la interfaz.
 fn is_foreign(name: Option<&str>, found: bool) -> bool {

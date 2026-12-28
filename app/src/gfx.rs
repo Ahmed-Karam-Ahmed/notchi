@@ -1991,6 +1991,11 @@ impl Gfx {
         }
         let f = unsafe {
             let f = self.kit.text_format(size, weight.dwrite(), lang.locale())?;
+            #[cfg(test)]
+            if let Some(other) = crate::gpu::TEST_FALLBACK.get() {
+                f.cast::<IDWriteTextFormat1>()?
+                    .SetFontFallback(&crate::fonts_used::fallback(&self.kit.dwrite, other)?)?;
+            }
             f.SetWordWrapping(if wrap {
                 DWRITE_WORD_WRAPPING_WRAP
             } else {
@@ -2429,6 +2434,12 @@ impl Gfx {
             let n = name.iter().position(|c| *c == 0).unwrap_or(0);
             (o.top, o.bottom, String::from_utf16_lossy(&name[..n]))
         }
+    }
+
+    /// Las letras con las que Windows pinta `s` (`fonts_used::of`).
+    pub fn fonts_used(&mut self, s: &str, st: &TextStyle) -> crate::fonts_used::Fonts {
+        let layout = self.layout(s, st, 1000.0, 100.0).expect("layout");
+        crate::fonts_used::of(&self.kit.dwrite, &layout).expect("las letras del texto")
     }
 
     /// El último frame por software, `surf_w`×`surf_h` píxeles BGRA

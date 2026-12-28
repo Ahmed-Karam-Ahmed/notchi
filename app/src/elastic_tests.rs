@@ -6,6 +6,7 @@
 
 use super::readme_shots::{devices, speaking, state, video};
 use super::*;
+use crate::fonts_used::{Fonts, NO_GLYPH};
 use crate::gfx::{Drawn, TextStyle};
 use crate::paint_bench::{dump, langs, problems, report, turned_pair, unmirrored, Boxes};
 use crate::state::HudKind;
@@ -1190,37 +1191,89 @@ fn the_menu_of_the_tray_is_translated() {
 
 /// Una frase por escritura del plan, con letras de las que más suben y más
 /// bajan en ella: tildes sobre mayúsculas, signos apilados, vocales debajo.
-/// En medio, la letra de Windows 11 con la que se pinta.
-const SCRIPTS: [(&str, &str, &str); 16] = [
-    ("latín", "Segoe UI", "ÁÑÇ gjpqy"),
-    ("vietnamita", "Segoe UI", "Ặ Ữ ệ ợ"),
-    ("griego", "Segoe UI", "Ά Ϋ ψ"),
-    ("cirílico", "Segoe UI", "Й Ё щ ф"),
-    ("hindi", "Nirmala UI", "सेटिंग्स में पूछें, र्ष पृष्ठ"),
-    ("bengalí", "Nirmala UI", "সেটিংস খুলুন, পৃষ্ঠা র্থ"),
-    ("tamil", "Nirmala UI", "அமைப்புகளைத் திற ஸ்ரீ"),
-    ("telugu", "Nirmala UI", "సెట్టింగ్‌లను తెరువు క్ష"),
-    ("tailandés", "Leelawadee UI", "ตั้งค่าที่นี่ ปู้ ฏุ ญู"),
-    ("jemer", "Leelawadee UI", "បើកការកំណត់ ស្ត្រី"),
-    ("árabe", "Segoe UI", "يُرجى فتح الإعدادات ثمّ"),
-    ("persa", "Segoe UI", "پیچیدگی تنظیمات"),
-    ("hebreo", "Segoe UI", "הגדרות לְךָ ץ"),
-    ("japonés", "Yu Gothic UI", "日本語 ガ"),
-    ("chino", "Microsoft YaHei", "设置 齉"),
-    ("coreano", "Malgun Gothic", "한국어 뷁"),
+/// En medio, las letras de Windows 11 con las que se pinta, además de la de la
+/// interfaz.
+const SCRIPTS: [(&str, &[&str], &str); 16] = [
+    ("latín", &["Segoe UI"], "ÁÑÇ gjpqy"),
+    ("vietnamita", &["Segoe UI"], "Ặ Ữ ệ ợ"),
+    ("griego", &["Segoe UI"], "Ά Ϋ ψ"),
+    ("cirílico", &["Segoe UI"], "Й Ё щ ф"),
+    ("hindi", &["Nirmala UI"], "सेटिंग्स में पूछें, र्ष पृष्ठ"),
+    ("bengalí", &["Nirmala UI"], "সেটিংস খুলুন, পৃষ্ঠা র্থ"),
+    ("tamil", &["Nirmala UI"], "அமைப்புகளைத் திற ஸ்ரீ"),
+    ("telugu", &["Nirmala UI"], "సెట్టింగ్‌లను తెరువు క్ష"),
+    ("tailandés", &["Leelawadee UI"], "ตั้งค่าที่นี่ ปู้ ฏุ ญู"),
+    ("jemer", &["Leelawadee UI"], "បើកការកំណត់ ស្ត្រី"),
+    ("árabe", &["Segoe UI"], "يُرجى فتح الإعدادات ثمّ"),
+    ("persa", &["Segoe UI"], "پیچیدگی تنظیمات"),
+    ("hebreo", &["Segoe UI"], "הגדרות לְךָ ץ"),
+    ("japonés", &["Yu Gothic UI"], "日本語 ガ"),
+    ("chino", &["Microsoft YaHei UI", "Microsoft JhengHei UI", "Yu Gothic UI"], "设置 齉"),
+    ("coreano", &["Malgun Gothic"], "한국어 뷁"),
 ];
 
-/// Las de [`SCRIPTS`] que este PC pinta con la letra de Windows 11. Sin ella,
-/// Windows pone otra de otras medidas (Tahoma en vez de Leelawadee UI, con la
-/// que el tailandés baja 2 dp más) o cuadros vacíos, y lo medido no es lo que
-/// ve quien usa Notchi: les falta a algunas instalaciones, como la de la CI.
-fn scripts(g: &Gfx) -> Vec<(&'static str, &'static str)> {
-    let (here, gone): (Vec<_>, Vec<_>) = SCRIPTS.into_iter().partition(|s| g.kit.has_family(s.1));
-    for (script, font, _) in gone {
-        eprintln!("{script}: falta la letra {font} de Windows 11, no se ha comprobado");
+/// La primera Leelawadee UI con la que el tailandés cabe entre dos líneas. La
+/// 5.05, la de Windows 11 24H2 sin actualizar (26100.1), baja 0,44 em donde
+/// esta baja 0,25: con ella las colas entran 0,8 dp en la línea de abajo
+/// (`docs/ROADMAP.md`, A428).
+const THAI_FONT: (&str, f32) = ("Leelawadee UI", 6.0);
+
+/// Por qué lo medido en `script` no vale para Windows 11 al día, si `used`, las
+/// letras con las que lo pinta este Windows, no son las suyas.
+fn strange(script: &str, fonts: &[&str], base: &[&str], used: &Fonts) -> Option<String> {
+    let other = |f: &&String| !fonts.contains(&f.as_str()) && !base.contains(&f.as_str());
+    if let Some(f) = used.keys().find(other) {
+        return Some(format!("se pinta con {f} y no con {}", fonts.join(", ")));
     }
-    assert!(here.iter().any(|s| s.0 == "latín"), "Segoe UI está en todos los Windows");
-    here.into_iter().map(|(script, _, text)| (script, text)).collect()
+    let (font, least) = THAI_FONT;
+    let old = used.get(font).filter(|v| script == "tailandés" && **v < least)?;
+    Some(format!("{font} es la {old:.2}, anterior a la {least:.2}"))
+}
+
+/// Las de [`SCRIPTS`] que este PC pinta con las letras de Windows 11 al día, y
+/// por qué no las demás. Se mira la letra que Windows usa, no las que tiene, y
+/// su versión: con otra, lo medido es lo de esa letra (D248).
+fn scripts(g: &mut Gfx) -> Vec<(&'static str, &'static str)> {
+    let mut out = Vec::new();
+    for (script, fonts, text) in SCRIPTS {
+        let mut used = g.fonts_used(text, &TextStyle::body().user());
+        used.extend(g.fonts_used(text, &TextStyle::headline().user()));
+        match strange(script, fonts, &crate::gpu::STOCK_FONTS, &used) {
+            Some(why) => eprintln!("{script}: no se ha comprobado, {why}"),
+            None => {
+                // Solo se lee si el test falla: dice con qué se midió.
+                eprintln!("{script}: {used:?}");
+                out.push((script, text));
+            }
+        }
+    }
+    assert!(out.iter().any(|s| s.0 == "latín"), "Segoe UI está en todos los Windows");
+    out
+}
+
+#[test]
+fn a_script_is_measured_only_with_the_font_of_windows_11() {
+    let names = |g: &mut Gfx| scripts(g).into_iter().map(|s| s.0).collect::<Vec<_>>();
+    let _l = speaking(Lang::EN);
+    let mut g = Gfx::software(96.0, HWND::default()).expect("Direct2D por software");
+    let mut usual = names(&mut g);
+    // Con la suya instalada, pero otra de reserva.
+    crate::gpu::TEST_FALLBACK.set(Some((0xe00, 0xe7f, "Tahoma")));
+    let mut g = Gfx::software(96.0, HWND::default()).expect("Direct2D por software");
+    let without = names(&mut g);
+    crate::gpu::TEST_FALLBACK.set(None);
+    usual.retain(|s| *s != "tailandés");
+    assert_eq!(without, usual);
+    // La misma, de antes y de ahora: la de la CI y la de Windows 11 al día.
+    let with = |script: &str, v: f32| {
+        let used = Fonts::from([("Leelawadee UI".into(), v), ("Segoe UI".into(), 5.67)]);
+        strange(script, &["Leelawadee UI"], &["Segoe UI"], &used)
+    };
+    assert!(with("tailandés", 5.05).is_some_and(|why| why.contains("5.05")));
+    assert_eq!(with("tailandés", 6.0), None);
+    assert_eq!(with("jemer", 5.05), None, "el jemer cabe con las dos");
+    let blank = Fonts::from([(NO_GLYPH.into(), 0.0)]);
+    assert!(strange("jemer", &["Leelawadee UI"], &[], &blank).is_some());
 }
 
 #[test]
@@ -1230,7 +1283,7 @@ fn no_script_steps_on_the_line_below() {
     // al borde del notch. Los textos del usuario pueden venir en cualquiera
     // con Notchi en otro idioma.
     let mut g = Gfx::software(96.0, HWND::default()).expect("Direct2D por software");
-    let scripts = scripts(&g);
+    let scripts = scripts(&mut g);
     let _l = speaking(Lang::EN);
     let mut st = state(false, Style::Classic);
     let mut view = View::new(&st);
@@ -1288,7 +1341,7 @@ fn the_title_and_the_artist_keep_their_distance() {
     // De la tinta de uno a la del otro, en la página y en el aviso de canción
     // nueva: 2 dp o más con los dos en la misma escritura (D248).
     let mut g = Gfx::software(96.0, HWND::default()).expect("Direct2D por software");
-    let scripts = scripts(&g);
+    let scripts = scripts(&mut g);
     let mut st = state(true, Style::Classic);
     let mut view = View::new(&st);
     let _l = speaking(Lang::ES);
