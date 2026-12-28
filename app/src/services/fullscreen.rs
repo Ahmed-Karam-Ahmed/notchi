@@ -41,7 +41,7 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowExW, GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetShellWindow, GetWindow, GetWindowLongW, GetWindowRect,
     GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, IsZoomed, CHILDID_SELF, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE,
-    EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND, GWL_STYLE, GW_HWNDPREV, OBJID_WINDOW, WINEVENT_OUTOFCONTEXT, WS_CAPTION,
+    EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_STATECHANGE, EVENT_SYSTEM_FOREGROUND, GWL_STYLE, GW_HWNDPREV, OBJID_WINDOW, WINEVENT_OUTOFCONTEXT, WS_CAPTION,
     WS_THICKFRAME,
 };
 
@@ -112,6 +112,9 @@ struct Tracked {
     spans: bool,
     /// `spans`, and frameless and not maximized: full screen on its own.
     covers: bool,
+    /// A visible foreign app window in the maximized state (Win+Up): treated
+    /// like full screen, so the notch hides for a maximized app too.
+    maximized: bool,
     on_island_monitor: bool,
 }
 
@@ -120,6 +123,7 @@ impl Tracked {
         hwnd: HWND(std::ptr::null_mut()),
         spans: false,
         covers: false,
+        maximized: false,
         on_island_monitor: false,
     };
 }
@@ -127,6 +131,9 @@ impl Tracked {
 pub struct FullscreenWatcher {
     helper: HWND,
     fg_hook: HWINEVENTHOOK,
+    /// Maximizing/restoring the already-foreground window changes no focus
+    /// and sends no AppBar notification, so a state-change hook notices it.
+    state_hook: HWINEVENTHOOK,
     appbar: Cell<bool>,
 }
 
@@ -155,6 +162,20 @@ impl FullscreenWatcher {
             }
             crate::pwarn!("fullscreen: foreground hook failed; relying on AppBar notifications");
         }
+        let state_hook = unsafe {
+            SetWinEventHook(
+                EVENT_OBJECT_STATECHANGE,
+                EVENT_OBJECT_STATECHANGE,
+                HMODULE::default(),
+                Some(on_win_event),
+                0,
+                0,
+                WINEVENT_OUTOFCONTEXT,
+            )
+        };
+        if state_hook.is_invalid() {
+            crate::pwarn!("fullscreen: state hook failed; maximized tracking may lag");
+        }
         let watch = Rc::new(Watch {
             sink,
             pid: unsafe { GetCurrentProcessId() },
@@ -170,6 +191,7 @@ impl FullscreenWatcher {
         let me = Self {
             helper,
             fg_hook,
+            state_hook,
             appbar: Cell::new(appbar),
         };
         let stored = WATCH.try_with(|w| match w.try_borrow_mut() {
@@ -254,6 +276,11 @@ impl Drop for FullscreenWatcher {
                 let _ = UnhookWinEvent(self.fg_hook);
             }
         }
+        if !self.state_hook.is_invalid() {
+            unsafe {
+                let _ = UnhookWinEvent(self.state_hook);
+            }
+        }
         if self.appbar.get() {
             unregister_appbar(self.helper);
         }
@@ -323,11 +350,16 @@ unsafe extern "system" fn on_win_event(
         if track(&w, hwnd, mon, monitor_rect(mon).as_ref()) == last {
             return;
         }
-    } else if event != EVENT_SYSTEM_FOREGROUND {
+    } else if event != EVENT_SYSTEM_FOREGROUND && event != EVENT_OBJECT_STATECHANGE {
         // EVENT_OBJECT_DESTROY ..= EVENT_OBJECT_HIDE: only the kept window matters.
         if hwnd.is_invalid() || hwnd != w.culprit.get().hwnd {
             return;
         }
+    }
+    if event == EVENT_OBJECT_STATECHANGE && hwnd != w.fg.get().hwnd && hwnd != w.culprit.get().hwnd {
+        // A state change of some other window (maximized in the background)
+        // cannot change the island's verdict.
+        return;
     }
     match reevaluate(&w, None) {
         Some(on) => w.sink.send(AppEvent::Fullscreen(on)),
@@ -540,6 +572,8 @@ impl Verdict {
 /// 1. the foreground window covers it on its own: it spans the monitor, is a
 ///    foreign app window (not ours, not the desktop or shell) and is
 ///    frameless and not maximized (see [`is_ordinary_window`]); or
+/// 1b. the foreground window is maximized (Win+Up) on this monitor: a
+///    maximized app window hides the notch just like full screen; or
 /// 2. the shell reports presentation mode; or
 /// 3. the shell reports a full-screen app (`QUNS_BUSY`) or Direct3D full
 ///    screen, and the foreground window spans the island's monitor. Those
@@ -550,6 +584,12 @@ impl Verdict {
 ///    maximized state; or
 /// 4. focus is on another monitor and the window that last made this monitor
 ///    full-screen still covers it.
+/// A maximized foreground window on the island's monitor hides the notch
+/// like full screen does (Win+Up counts as full-windowed too).
+fn maximized_hides(fg: Tracked) -> bool {
+    fg.maximized && fg.on_island_monitor && !fg.covers
+}
+
 fn evaluate(w: &Watch, hint: Option<HMONITOR>) -> Verdict {
     let mon = island_monitor(w, hint);
     let rect = monitor_rect(mon);
@@ -558,6 +598,10 @@ fn evaluate(w: &Watch, hint: Option<HMONITOR>) -> Verdict {
     if fg.covers {
         w.culprit.set(fg);
         return Verdict::on("the foreground window covers the monitor", fg.hwnd);
+    }
+    if maximized_hides(fg) {
+        w.culprit.set(fg);
+        return Verdict::on("the foreground window is maximized", fg.hwnd);
     }
     let quns = unsafe { SHQueryUserNotificationState() }.unwrap_or(QUERY_USER_NOTIFICATION_STATE(0));
     if quns == QUNS_PRESENTATION_MODE {
@@ -574,7 +618,7 @@ fn evaluate(w: &Watch, hint: Option<HMONITOR>) -> Verdict {
     let kept = w.culprit.get();
     if !fg.on_island_monitor && !kept.hwnd.is_invalid() && kept.hwnd != fg.hwnd {
         let now = track(w, kept.hwnd, mon, rect.as_ref());
-        if now.covers {
+        if now.covers || maximized_hides(now) {
             w.culprit.set(now);
             return Verdict::on("a full-screen window stays on this monitor", now.hwnd);
         }
@@ -597,24 +641,20 @@ fn track(w: &Watch, hwnd: HWND, mon: HMONITOR, rect: Option<&RECT>) -> Tracked {
     };
     let spans = rect.is_some_and(|r| spans(w, hwnd, r));
     let covers = spans && !is_ordinary_window(hwnd);
+    let maximized = is_maximized(w, hwnd);
     Tracked {
         hwnd,
         spans,
         covers,
+        maximized,
         on_island_monitor,
     }
 }
 
-/// True when `hwnd` is a visible, foreign, non-shell window whose rect
-/// contains the monitor rect `mon` (physical pixels: the process is
-/// per-monitor-v2 DPI aware, so both come back unscaled).
-fn spans(w: &Watch, hwnd: HWND, mon: &RECT) -> bool {
+/// True when `hwnd` is a visible, foreign, non-shell app window.
+fn eligible(w: &Watch, hwnd: HWND) -> bool {
     unsafe {
         if !IsWindow(hwnd).as_bool() || !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
-            return false;
-        }
-        let mut r = RECT::default();
-        if GetWindowRect(hwnd, &mut r).is_err() || !contains(&r, mon) {
             return false;
         }
         if hwnd == GetDesktopWindow() || hwnd == GetShellWindow() {
@@ -628,6 +668,22 @@ fn spans(w: &Watch, hwnd: HWND, mon: &RECT) -> bool {
     }
     let class = class_name(hwnd);
     !SHELL_CLASSES.contains(&class.as_str())
+}
+
+/// True when `hwnd` is a visible, foreign, non-shell window whose rect
+/// contains the monitor rect `mon` (physical pixels: the process is
+/// per-monitor-v2 DPI aware, so both come back unscaled).
+fn spans(w: &Watch, hwnd: HWND, mon: &RECT) -> bool {
+    if !eligible(w, hwnd) {
+        return false;
+    }
+    let mut r = RECT::default();
+    unsafe { GetWindowRect(hwnd, &mut r) }.is_ok() && contains(&r, mon)
+}
+
+/// True when `hwnd` is an eligible app window in the maximized state.
+fn is_maximized(w: &Watch, hwnd: HWND) -> bool {
+    eligible(w, hwnd) && unsafe { IsZoomed(hwnd) }.as_bool()
 }
 
 /// Maximized or framed (caption / sizing border): an ordinary app window.
@@ -826,6 +882,21 @@ mod tests {
                 life: true
             }]
         );
+    }
+
+    #[test]
+    fn a_maximized_foreground_window_on_this_monitor_hides_the_notch() {
+        let base = Tracked {
+            hwnd: HWND(std::ptr::null_mut()),
+            spans: false,
+            covers: false,
+            maximized: true,
+            on_island_monitor: true,
+        };
+        assert!(maximized_hides(base));
+        assert!(!maximized_hides(Tracked { on_island_monitor: false, ..base }));
+        assert!(!maximized_hides(Tracked { maximized: false, ..base }));
+        assert!(!maximized_hides(Tracked { covers: true, ..base }));
     }
 
     fn r(left: i32, top: i32, right: i32, bottom: i32) -> RECT {
