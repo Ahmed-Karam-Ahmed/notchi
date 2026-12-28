@@ -83,6 +83,7 @@ pub mod shelf_layout;
 pub mod shell_app;
 pub mod shown_as;
 pub mod skin;
+pub mod song_notice;
 pub mod spring;
 pub mod store;
 pub mod svgpath;

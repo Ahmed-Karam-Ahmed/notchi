@@ -952,6 +952,12 @@
       "app/src/pages/planner.rs"
     ]
   },
+  "25879c38": {
+    "en": "Automatic: if several play, you see the one that looks like music, with title, artist and length. If more than one does, it stays with the same one unless Windows moves to another.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
   "25aa69d3": {
     "en": "Not imported: the file is too big to be Notchi settings.",
     "files": [
@@ -1065,12 +1071,6 @@
     "en": "No devices with a battery connected",
     "files": [
       "app/src/pages/devices.rs"
-    ]
-  },
-  "296c02ed": {
-    "en": "While something happens",
-    "files": [
-      "core/src/settings_schema.rs"
     ]
   },
   "2984ee56": {
@@ -1821,6 +1821,12 @@
       "core/src/settings_schema.rs"
     ]
   },
+  "496b4031": {
+    "en": "Automatic mode: the glass turns light or dark depending on what's behind it.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
   "496f950e": {
     "en": "Task order",
     "files": [
@@ -1831,12 +1837,6 @@
     "en": "size narrow wide",
     "files": [
       "core/src/settings_schema.rs"
-    ]
-  },
-  "49dc6960": {
-    "en": "While a song plays, its cover takes the battery's place. Pause it and the battery is back.",
-    "files": [
-      "core/src/news.rs"
     ]
   },
   "49fe4582": {
@@ -2285,6 +2285,12 @@
       "core/src/settings_schema.rs"
     ]
   },
+  "599924ce": {
+    "en": "When paused, on battery power",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
   "59a8c766": {
     "en": "Pomodoro phase end",
     "files": [
@@ -2460,6 +2466,12 @@
       "core/src/settings_schema.rs"
     ]
   },
+  "5fee058f": {
+    "en": "While a song plays, its cover takes the battery's place. Pause it and the battery comes back after a while.",
+    "files": [
+      "core/src/news.rs"
+    ]
+  },
   "5ffe9e08": {
     "en": "outline edge stroke",
     "files": [
@@ -2501,6 +2513,12 @@
     "en": "Mixed",
     "files": [
       "core/src/resources.rs"
+    ]
+  },
+  "61985bc9": {
+    "en": "With the charger plugged in",
+    "files": [
+      "core/src/settings_schema.rs"
     ]
   },
   "61a01989": {
@@ -3922,6 +3940,12 @@
       "core/src/rules.rs"
     ]
   },
+  "8f8615d4": {
+    "en": "While it's quiet, nothing shows or sounds: reminders wait and come out afterwards. HUDs still show, since they answer what you do, unless the notch is open or hidden in full screen.",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
   "8f87833c": {
     "en": "Not imported: the file isn't Notchi settings.",
     "files": [
@@ -3994,6 +4018,12 @@
     "en": "There are already 100 skins: delete one to make room.",
     "files": [
       "app/src/app.rs"
+    ]
+  },
+  "932bcb6b": {
+    "en": "Right away",
+    "files": [
+      "core/src/settings_schema.rs"
     ]
   },
   "93bcfe9e": {
@@ -4294,6 +4324,12 @@
       "core/src/settings_schema.rs"
     ]
   },
+  "9d459910": {
+    "en": "Bring back the battery when paused",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
   "9d52dea4": {
     "en": "{before} → {after}",
     "files": [
@@ -4338,12 +4374,6 @@
       "core/src/settings_schema.rs"
     ]
   },
-  "9eae8778": {
-    "en": "While it's quiet, nothing shows or sounds: reminders wait and come out afterwards. HUDs still show, since they answer what you do.",
-    "files": [
-      "core/src/settings_schema.rs"
-    ]
-  },
   "9ef794b4": {
     "en": "Notchi settings (*.json)",
     "files": [
@@ -4366,6 +4396,12 @@
     "en": "Pomodoro with seconds",
     "files": [
       "core/src/closed_layout.rs"
+    ]
+  },
+  "9f5df089": {
+    "en": "Also with the countdown and the stopwatch.",
+    "files": [
+      "core/src/settings_schema.rs"
     ]
   },
   "9f7b7834": {
@@ -4443,6 +4479,12 @@
       "core/src/settings_schema.rs"
     ]
   },
+  "a129a02b": {
+    "en": "Normally",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
   "a16ee189": {
     "en": "Rename",
     "files": [
@@ -4483,6 +4525,12 @@
     "en": "seen just now",
     "files": [
       "core/src/devices/mod.rs"
+    ]
+  },
+  "a2581d77": {
+    "en": "By default, while a song plays its cover takes the battery's place. When paused it stays for a while, which you choose below. With a video, its thumbnail shows on the left, also when paused. Then the usual piece comes back. If two want the same place, what you chose for the video or the music wins, then the Pomodoro's, and the cover comes last. You can change it all below.",
+    "files": [
+      "core/src/settings_schema.rs"
     ]
   },
   "a2c9920a": {
@@ -4620,6 +4668,12 @@
     "en": "A new page with your Windows virtual desktops: which one you are on and what's open in each. It comes turned off.",
     "files": [
       "core/src/news.rs"
+    ]
+  },
+  "a69b8129": {
+    "en": "Plugging in the charger doesn't change any piece: a notice shows, and a bolt on the battery. By default, system resources are hidden on battery power; change it in Advanced.",
+    "files": [
+      "core/src/settings_schema.rs"
     ]
   },
   "a69efaf2": {
@@ -4970,6 +5024,12 @@
   },
   "b2e5fb25": {
     "en": "open folder explorer reveal",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "b3deca9c": {
+    "en": "Smart: what's playing, Pomodoro, overdue tasks or the last page",
     "files": [
       "core/src/settings_schema.rs"
     ]
@@ -6408,12 +6468,6 @@
       "app/src/file_dialog.rs"
     ]
   },
-  "e71c2e51": {
-    "en": "Smart: what's playing, the running Pomodoro or the overdue tasks",
-    "files": [
-      "core/src/settings_schema.rs"
-    ]
-  },
   "e7448682": {
     "en": "Turn a page or feature on or off",
     "files": [
@@ -6441,6 +6495,12 @@
   },
   "e7cd4b49": {
     "en": "Saturday to Thursday",
+    "files": [
+      "core/src/settings_schema.rs"
+    ]
+  },
+  "e7de3e92": {
+    "en": "“With music” is separate from the cover: it adds another piece.",
     "files": [
       "core/src/settings_schema.rs"
     ]
@@ -6583,6 +6643,12 @@
     "en": "Rings",
     "files": [
       "core/src/resources.rs"
+    ]
+  },
+  "eca2cc7e": {
+    "en": "Default behavior",
+    "files": [
+      "core/src/settings_schema.rs"
     ]
   },
   "ecbcc963": {

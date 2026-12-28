@@ -112,6 +112,21 @@ pub fn tint_for_contrast(material: [f32; 3], ink: [f32; 3], toward: [f32; 3], mi
     hi
 }
 
+/// El contraste que piden los puntos de página: 3:1, el de lo que no es texto.
+pub const PLATE_CONTRAST: f32 = 3.0;
+/// Lo que se le suma a la placa, en proporción: los puntos de las otras páginas
+/// y sus iconos van atenuados, y con lo justo para el de ahora se veían poco.
+/// Sigue saliendo de cero, sin escalón.
+pub const PLATE_MARGIN: f32 = 1.4;
+
+/// Lo opaca que tiene que ser una placa del color `toward`, puesta sobre el
+/// cristal que ya tiñó `tint` hacia ese color, para que `ink` se vea encima
+/// (D613). 0 si ya se ve.
+pub fn plate_alpha(material: [f32; 3], tint: f32, toward: [f32; 3], ink: [f32; 3]) -> f32 {
+    let enough = tint_for_contrast(mix3(material, toward, tint), ink, toward, 0.0, 1.0, PLATE_CONTRAST);
+    (enough * PLATE_MARGIN).min(1.0)
+}
+
 /// Lo que el cristal ve debajo: el color medio (sRGB, de 0 a 1), su
 /// luminancia, lo movido que está (el salto medio de brillo entre vecinos) y
 /// el color mediano (por canal), que unos pocos puntos claros u oscuros no
@@ -345,6 +360,54 @@ impl Flip {
     }
 }
 
+/// Lo que dura el suavizado desde que el notch cambia de forma (segundos): lo
+/// que tarda en asentarse.
+pub const EASE_S: f64 = 0.5;
+/// Lo rápido que va: a los 0,2 s ya hizo nueve décimas partes.
+const EASE_RATE: f32 = 20.0;
+
+/// El tinte y la sombra del cristal mientras el notch cambia de forma (D614):
+/// un muelle crítico los lleva a lo que se pide, sin saltos ni rebote, también
+/// si llega otra copia de la pantalla a medio camino. Pasado `EASE_S` son lo que
+/// se pide, sin más frames.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Ease {
+    /// Lo que enseñó el último frame y cuándo; sin ninguno, el primero va de
+    /// golpe.
+    shown: Option<([f32; 3], f64)>,
+    speed: [f32; 3],
+    until: f64,
+}
+
+impl Ease {
+    /// Lo que se enseña en `now` si se pide `goal`, y si hace falta otro
+    /// frame. `moved`: el notch va a otro sitio desde este frame.
+    pub fn step(&mut self, goal: [f32; 3], moved: bool, now: f64) -> ([f32; 3], bool) {
+        if moved {
+            self.until = now + EASE_S;
+        }
+        let mut out = goal;
+        if let Some((from, at)) = self.shown.filter(|_| now < self.until) {
+            // Tras un rato sin frames, el primer paso es de uno.
+            let dt = (now - at).clamp(0.0, 1.0 / 60.0) as f32;
+            for i in 0..3 {
+                // La solución exacta del muelle crítico en `dt`.
+                let (gap, k) = (from[i] - goal[i], (-EASE_RATE * dt).exp());
+                let pull = self.speed[i] + EASE_RATE * gap;
+                out[i] = goal[i] + (gap + pull * dt) * k;
+                self.speed[i] = (self.speed[i] - EASE_RATE * pull * dt) * k;
+            }
+        }
+        let still = self.speed.iter().all(|v| v.abs() < 0.02);
+        let near = still && out.iter().zip(goal).all(|(a, b)| (a - b).abs() < 0.002);
+        if near || now >= self.until {
+            (out, self.speed) = (goal, [0.0; 3]);
+        }
+        self.shown = Some((out, now));
+        (out, out != goal)
+    }
+}
+
 /// De dónde viene la luz que brilla en el filo (arriba a la izquierda).
 pub const LIGHT_DIR: (f32, f32) = (-0.5, -0.866);
 
@@ -508,6 +571,55 @@ mod tests {
         assert!(mid.bevel > closed.bevel && mid.bevel < page.bevel);
         // La sombra cabe en el margen de clics (12 DIPs), que se redibuja.
         assert!(page.shadow_reach + page.shadow_drop < 12.0);
+    }
+
+    #[test]
+    fn the_plate_covers_only_what_the_tint_left_unseen() {
+        let (white, black, grey) = ([1.0; 3], [0.0; 3], [0.2; 3]);
+        // Sin tinte sobre blanco: hasta el 3:1, y su margen.
+        let a = plate_alpha(white, 0.0, black, white);
+        let enough = mix3(white, black, a / PLATE_MARGIN);
+        assert!((contrast(enough, white) - PLATE_CONTRAST).abs() < 0.01, "{a}");
+        // Lo que ya oscureció el tinte cuenta.
+        assert_eq!(plate_alpha(white, 0.55, black, white), 0.0);
+        assert!(plate_alpha(white, 0.2, black, white) < a);
+        assert_eq!(plate_alpha(grey, 0.0, black, white), 0.0, "sobre lo oscuro, nada");
+        // Con la tinta oscura, al revés.
+        assert!(plate_alpha(black, 0.0, white, grey) > 0.0);
+        assert_eq!(plate_alpha(white, 0.0, white, grey), 0.0);
+    }
+
+    #[test]
+    fn the_tint_eases_only_when_the_notch_changes_shape() {
+        let (a, b) = ([0.0, 0.4, 0.1], [0.6, 0.4, 0.2]);
+        let mut e = Ease::default();
+        assert_eq!(e.step(a, true, 1.0), (a, false), "el primero, de golpe");
+        // Quieto, lo que cambia detrás va como siempre y no pide frames.
+        assert_eq!(e.step(b, false, 5.0), (b, false));
+        assert_eq!(e.step(a, false, 5.1), (a, false));
+        // Al mismo tinte no hay nada que animar.
+        assert_eq!(e.step(a, true, 9.0), (a, false));
+        // Al cambiar de forma, sin saltos y con final.
+        let run = |e: &mut Ease, t0: f64, goal: &dyn Fn(usize) -> [f32; 3]| {
+            let (mut last, mut frames, mut path) = (e.shown.unwrap().0, 0, Vec::new());
+            for i in 0..40 {
+                let (got, more) = e.step(goal(i), i == 0, t0 + i as f64 / 60.0);
+                assert!((got[0] - last[0]).abs() < 0.08, "{i}: {last:?} {got:?}");
+                (last, frames) = (got, frames + usize::from(more));
+                path.push(got[0]);
+            }
+            (last, frames, path)
+        };
+        let (end, frames, path) = run(&mut e, 10.0, &|_| b);
+        assert!(end == b && frames < 30, "{end:?}, {frames}");
+        assert!(path.windows(2).all(|w| w[0] <= w[1]), "sin rebote");
+        // Otra copia a medio camino, llegue cuando llegue: tampoco salta.
+        for late in 1..12 {
+            let t0 = 10.0 + late as f64;
+            e.step(b, false, t0 - 0.1);
+            let (end, ..) = run(&mut e, t0, &|i| if i < late { b } else { a });
+            assert_eq!(end, a, "{late}");
+        }
     }
 
     #[test]

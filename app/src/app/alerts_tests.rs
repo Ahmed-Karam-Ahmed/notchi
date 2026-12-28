@@ -467,4 +467,13 @@ fn a_refused_autostart_is_told_on_the_notch_when_no_window_says_it() {
     assert_eq!(app.peek, Some(PeekKind::AutostartRefused));
     done(&mut app, true, false);
     assert!(app.peek.is_none() && shown(&mut app, &w).is_empty());
+    // Con Windows en silencio espera, y sale cuando deja de estarlo (D182).
+    let quiet = |on| services::fullscreen::fake::QUIET.set(Some(on));
+    quiet(true);
+    done(&mut app, false, true);
+    assert!(app.peek.is_none() && app.autostart_refused && app.notice_waits());
+    quiet(false);
+    app.show_next_alert();
+    assert_eq!(app.peek, Some(PeekKind::AutostartRefused));
+    assert!(!app.autostart_refused);
 }

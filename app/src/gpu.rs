@@ -104,6 +104,12 @@ impl Kit {
         found || name.is_none()
     }
 
+    /// Si Windows tiene instalada la familia `name`.
+    #[cfg(test)]
+    pub fn has_family(&self, name: &str) -> bool {
+        pick_font_family(&self.dwrite, Some(name)).1
+    }
+
     /// Si la letra no es de las de la interfaz de Windows: puede ser más ancha.
     pub fn foreign_font(&self) -> bool {
         self.foreign.get()

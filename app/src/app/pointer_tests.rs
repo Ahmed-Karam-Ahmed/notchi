@@ -273,7 +273,7 @@ fn what_expires_by_itself_is_still_seen_by_moving() {
 }
 
 /// Pinta los frames que pide el notch hasta que nada se mueve.
-fn settle(app: &mut App) {
+pub(super) fn settle(app: &mut App) {
     let period = 1.0 / 60.0;
     let from = app.n.last_frame_t.max(clock::mono());
     for i in 0..400 {
@@ -474,4 +474,54 @@ fn a_held_button_or_an_unknown_frame_asks_with_every_move() {
     app.pointer_left();
     settle(&mut app);
     assert!(moved(&mut app, (x, y)));
+}
+
+/// La fila de páginas sigue ahí pasado el rebote de abrir, en cada página, con
+/// el Pomodoro en marcha y una canción en pausa: se pinta, se despliega con el
+/// puntero encima y cambia de página (D613).
+#[test]
+fn the_page_row_is_still_there_and_works_after_opening() {
+    let (mut app, w) = app(1);
+    let style = WS_EX_TOOLWINDOW | WS_EX_LAYERED;
+    unsafe { SetWindowLongPtrW(w[0].0, GWL_EXSTYLE, style.0 as isize) };
+    app.st.settings.pages.resources = true;
+    app.st.pomodoro.start(clock::wall());
+    for playing in [true, false] {
+        let json = format!(r#"{{"media":{{"title":"T","artist":"A","app":"Prueba","duration":200,"playing":{playing},"art":"square"}}}}"#);
+        app.on_event(sim::parse(&json).expect("la canción"));
+        settle(&mut app);
+    }
+    let pages = pages::enabled_pages(&app.st.settings, None);
+    let s = app.n.gfx.scale();
+    let has = |app: &App, id: u64| app.n.hits.iter().find(|h| h.id == id).copied();
+    for (i, page) in pages.iter().enumerate() {
+        app.collapse();
+        settle(&mut app);
+        app.n.input.mouse.set(None);
+        app.n.view.page = *page;
+        open(&mut app, &w[0]);
+        settle(&mut app);
+        // Un par de segundos más, con lo que venza mientras.
+        for _ in 0..120 {
+            app.frame(None);
+        }
+        app.on_timer(TIMER_CLOSED);
+        settle(&mut app);
+        assert!(app.n.mode == Mode::Open(*page));
+        let dots = has(&app, wid("hdr.dots")).unwrap_or_else(|| panic!("{}: sin puntos", page.key()));
+        let c = dots.rect.center();
+        moved(&mut app, ((c.x * s) as i32, (c.y * s) as i32));
+        for k in 0..pages.len() {
+            assert!(has(&app, wid_n("hdr.icon", k as u64)).is_some(), "{}: icono {k}", page.key());
+        }
+        let next = (i + 1) % pages.len();
+        let to = has(&app, wid_n("hdr.icon", next as u64)).unwrap().rect.center();
+        let lp = LPARAM((((to.y * s) as isize) << 16) | (to.x * s) as isize);
+        moved(&mut app, ((to.x * s) as i32, (to.y * s) as i32));
+        for msg in [WM_LBUTTONDOWN, WM_LBUTTONUP] {
+            app.handle_island(msg, WPARAM(0), lp, &mut Vec::new());
+            settle(&mut app);
+        }
+        assert!(app.n.view.page == pages[next], "de {} a {}", page.key(), pages[next].key());
+    }
 }

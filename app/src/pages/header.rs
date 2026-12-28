@@ -26,6 +26,9 @@ const DOT: f32 = 3.6;
 const DOT_ACTIVE: f32 = 15.0;
 pub const DOT_GAP: f32 = 4.5;
 const DOT_H: f32 = 3.6;
+/// La placa de los puntos: su alto y lo que sobra a cada lado.
+const PLATE_H: f32 = 11.0;
+const PLATE_PAD: f32 = 6.0;
 /// Barra de iconos (al pasar sobre los puntos): botón y hueco.
 pub const ICON_BTN: f32 = 22.0;
 pub const ICON_GAP: f32 = 8.0;
@@ -239,6 +242,14 @@ fn dots_hover_zone(body: Rect, pages: usize) -> Rect {
     Rect::new(body.x + dots_x(body.w) - hw, body.y + DOTS_Y - hh, hw * 2.0, hh * 2.0)
 }
 
+/// Donde van los puntos y los iconos de su barra: lo que hay debajo decide si
+/// llevan placa (D613).
+pub fn foot(body: Rect, pages: usize) -> Rect {
+    let r = icon_bar_rects(body.x + dots_x(body.w), body.y + DOTS_Y, pages);
+    let (x, right) = (r[0].x, r[r.len() - 1].right());
+    Rect::new(x, body.y + DOTS_Y - ICON_SIZE / 2.0, right - x, ICON_SIZE)
+}
+
 /// Los botones de la barra de iconos (uno por página encendida y el
 /// engranaje), centrados en `cx`. Con muchos se juntan, y si aun así no
 /// caben entre los bordes de la página, se estrechan (D194).
@@ -350,6 +361,21 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, view: &View, body: Rect) {
     }
     let dots_y = body.y + DOTS_Y;
     let cx = body.x + dots_x(body.w);
+    // Sobre una franja del color de la tinta no se verían: una placa del
+    // contrario, que crece con la barra de iconos (D613).
+    if view.plate > 0.0 {
+        let r = icon_bar_rects(cx, dots_y, pages.len());
+        let dots = widths.iter().sum::<f32>() + DOT_GAP * widths.len().saturating_sub(1) as f32 + 2.0 * PLATE_PAD;
+        let w = dots + (r[r.len() - 1].right() - r[0].x + 12.0 - dots) * k;
+        let h = PLATE_H + (ICON_BTN + 4.0 - PLATE_H) * k;
+        let under = if ui.c.light_ground() {
+            Color::white(view.plate)
+        } else {
+            Color::black(view.plate)
+        };
+        let plate = Rect::from_center(Point::new(cx, dots_y), w, h);
+        ui.c.unthemed(|c| c.fill_rrect(plate, h / 2.0, under));
+    }
     // Puntos (se desvanecen cuando aparece la barra de iconos).
     if k < 0.999 {
         let lefts = dot_lefts(cx, &widths);
@@ -377,7 +403,8 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, view: &View, body: Rect) {
                     ICON_BTN + 4.0,
                 ),
                 (ICON_BTN + 4.0) / 2.0,
-                Color::white(0.08),
+                // Con la placa ya se ve el fondo, y aclararla le quitaría contraste.
+                Color::white(0.08 * (1.0 - 3.0 * view.plate).max(0.0)),
             )
         });
         let mut go: Option<PageKind> = None;

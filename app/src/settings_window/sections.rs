@@ -5,7 +5,7 @@
 //! `draw` devuelve la copia si algo cambió. Las filas de una tarjeta se
 //! pintan según su control; las especiales, con su código de `sections/`.
 
-use super::controls::{card, card_box, dropdown_in, dropdown_w, link_button, link_row, slider, Ctl, Notice, PIC_W, SWITCH_LABEL_W};
+use super::controls::{card, card_box, dropdown_in, dropdown_w, link_button, link_row, Ctl, Notice, PIC_W, SWITCH_LABEL_W};
 use super::Section;
 pub use guide::{draw_footer, draw_guide, FOOTER_H};
 
@@ -374,7 +374,7 @@ fn paint_card(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings, env: 
         if ctl.reveal == Some(e.id) {
             ctl.reveal_rect = Some(r);
         }
-        paint_entry(ui, ctl, if e.part { under(r) } else { r }, e, s, env, None);
+        paint_entry(ui, ctl, if e.part { under(r) } else { r }, e, s, env, own_sub);
     }
 }
 
@@ -400,14 +400,23 @@ fn piece_note(e: &Entry, s: &mut Settings, env: &Env) -> Option<&'static str> {
     }
 }
 
-/// Una fila de la tabla, con su texto a la izquierda (`sub` sustituye a la
+/// La explicación de una fila con estos ajustes. Es una función y no un texto
+/// ya hecho porque la cifra de un deslizador cambia mientras se arrastra.
+type SubText = fn(&Entry, &Settings) -> Option<String>;
+
+/// La suya, la de la tabla.
+fn own_sub(e: &Entry, s: &Settings) -> Option<String> {
+    e.subtitle.map(|l| l.text(s))
+}
+
+/// Una fila de la tabla, con su texto a la izquierda (`sub` da la
 /// explicación) y su control a la derecha. Si su dependencia está apagada
 /// (plan, 5): a la vista, con el texto atenuado, el motivo debajo y el control
 /// tapado, sin responder ni coger el foco.
-fn paint_entry(ui: &mut Ui, ctl: &mut Ctl, r: Rect, e: &Entry, s: &mut Settings, env: &Env, sub: Option<&str>) {
+fn paint_entry(ui: &mut Ui, ctl: &mut Ctl, r: Rect, e: &Entry, s: &mut Settings, env: &Env, sub: SubText) {
     let c = ctl.c();
     if e.enabled(s) {
-        paint_control(ui, ctl, r, e, s, env, sub, c);
+        paint_control(ui, ctl, r, e, s, env, sub, None, c);
         return;
     }
     let why = e.needs.map(|n| n.why.text(s)).unwrap_or_default();
@@ -416,7 +425,7 @@ fn paint_entry(ui: &mut Ui, ctl: &mut Ctl, r: Rect, e: &Entry, s: &mut Settings,
     ui.inert = true;
     ctl.disabled = true;
     let before = s.clone();
-    let slot = paint_control(ui, ctl, r, e, s, env, Some(&why), &dim);
+    let slot = paint_control(ui, ctl, r, e, s, env, sub, Some(&why), &dim);
     // Lo que no responde no cambia nada.
     *s = before;
     // Sin tapar el borde de arriba y de abajo de la tarjeta.
@@ -425,7 +434,7 @@ fn paint_entry(ui: &mut Ui, ctl: &mut Ctl, r: Rect, e: &Entry, s: &mut Settings,
     ctl.disabled = was_disabled;
 }
 
-/// El texto y el control de una fila; `why` sustituye a la explicación y
+/// El texto y el control de una fila; `why` sustituye a la explicación (`sub`) y
 /// `c` da el color del texto. Devuelve el hueco del control.
 #[allow(clippy::too_many_arguments)]
 fn paint_control(
@@ -435,11 +444,12 @@ fn paint_control(
     e: &Entry,
     s: &mut Settings,
     env: &Env,
+    sub: SubText,
     why: Option<&str>,
     c: &SettingsColors,
 ) -> Rect {
     let title = e.title.text(s);
-    let subtitle = why.map(str::to_string).or_else(|| e.subtitle.map(|l| l.text(s)));
+    let subtitle = why.map(str::to_string).or_else(|| sub(e, s));
     let mut line = Line {
         icon: e.icon.map(icon_of),
         ..Line::new(r, wid(e.id), &title, subtitle.as_deref(), c)
@@ -483,8 +493,12 @@ fn paint_control(
             }
         }
         Control::Slider { range, get, set } => {
-            let slot = line.place(ui, SLIDER_W);
-            if let Some(v) = slider(ui, ctl, line.id, slot, get(s), range) {
+            let with = |v: f32| {
+                let mut live = s.clone();
+                set(&mut live, v);
+                sub(e, &live)
+            };
+            if let Some(v) = line.slider(ui, ctl, get(s), range, &with).done {
                 set(s, v);
             }
         }

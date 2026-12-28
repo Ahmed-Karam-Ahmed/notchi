@@ -700,12 +700,23 @@ use crate::gfx::Gfx;
 use crate::services::backdrop::{Backdrop, Frame, Status};
 use crate::window;
 use notchi_core::capture::{By, CopyFrom, LeakWatch, Verdict};
-use notchi_core::glass::{shadow_alpha, thickness, tint_for_contrast, Flip, Tuning, LIGHT_DIR, LIGHT_TINT, LIGHT_WHITE};
+use notchi_core::glass::{plate_alpha, shadow_alpha, thickness, tint_for_contrast, Ease, Flip, Tuning, LIGHT_DIR, LIGHT_TINT, LIGHT_WHITE};
 use notchi_core::glass_prefs::{pace_ms, shadow_scaled, GlassMode, GlassPrefs};
 use std::sync::Arc;
 
 /// Lo que dura el fundido entre el cristal oscuro y el claro (segundos).
 const FLIP_TIME: f32 = 0.2;
+
+/// Cómo queda el notch cuando deje de moverse (DIPs): lo de detrás se mide
+/// ahí, no en el contorno que crece y rebota (D614).
+#[derive(Clone, Copy, Debug)]
+pub struct Settled {
+    pub body: Rect,
+    /// Abierto: no cambia de lado (D133).
+    pub open: bool,
+    /// Dónde van los puntos de página, si los hay (D613).
+    pub foot: Option<Rect>,
+}
 
 /// El cristal de un frame y lo que la app tiene que hacer con él.
 pub struct GlassFrame {
@@ -713,6 +724,8 @@ pub struct GlassFrame {
     /// Tinta oscura (`light_mix` >= 0,5): el frame usa `look::GLASS_LIGHT`.
     /// Cambia a mitad del fundido, sin pasar por un gris ilegible.
     pub dark_ink: bool,
+    /// Cuánto tapa la placa de los puntos de página (0: no hace falta, D613).
+    pub plate: f32,
     /// El fundido sigue: hace falta otro frame.
     pub fading: bool,
     /// Cuándo vence la espera de un cambio de lado, si la hay: hace falta un
@@ -781,6 +794,12 @@ pub struct Glass {
     frame: Option<Arc<Frame>>,
     under: Option<notchi_core::glass::Backdrop>,
     under_px: RECT,
+    /// Lo mismo, solo bajo los puntos de página (D613).
+    under_foot: Option<notchi_core::glass::Backdrop>,
+    foot_px: Option<RECT>,
+    /// Hacia dónde iba el notch en el último frame, y el paso del tinte (D614).
+    settled: Rect,
+    ease: Ease,
     /// Por qué se dejó de copiar para siempre (ahumado desde entonces, hasta
     /// que el cristal se apague y se vuelva a encender).
     stopped: Option<String>,
@@ -821,6 +840,10 @@ impl Glass {
             frame: None,
             under: None,
             under_px: RECT::default(),
+            under_foot: None,
+            foot_px: None,
+            settled: Rect::default(),
+            ease: Ease::default(),
             stopped: None,
             probe_hits: 0,
             watch: LeakWatch::default(),
@@ -844,6 +867,13 @@ impl Glass {
             frame: Some(Arc::new(f)),
             ..Self::new(false)
         }
+    }
+
+    /// Llega otra copia de la pantalla.
+    #[cfg(test)]
+    pub fn new_copy(&mut self, f: Frame) {
+        self.frame = Some(Arc::new(f));
+        self.under = None;
     }
 
     #[cfg(test)]
@@ -1031,8 +1061,8 @@ impl Glass {
 
     /// El cristal de este frame para un notch `body` (DIPs) con radio
     /// `radius`, dibujado con los ajustes `prefs` sobre el cristal de serie
-    /// `base`. `open`: el notch abierto (no cambia de lado). None si no hay
-    /// copia en la GPU (la app pinta el ahumado).
+    /// `base`. `to`: cómo queda el notch al asentarse. None si no hay copia
+    /// en la GPU (la app pinta el ahumado).
     #[allow(clippy::too_many_arguments)]
     pub fn frame(
         &mut self,
@@ -1042,7 +1072,7 @@ impl Glass {
         scale: f32,
         prefs: &GlassPrefs,
         base: &'static Tuning,
-        open: bool,
+        to: &Settled,
         now: f64,
         dt: f32,
         gfx: &mut Gfx,
@@ -1068,19 +1098,26 @@ impl Glass {
             Some(f) => (f.left - self.rect.left, f.top - self.rect.top),
             None => (0, 0),
         };
-        let px = RECT {
-            left: (body.x * scale).floor() as i32 - origin.0,
-            top: (body.y * scale).floor() as i32 - origin.1,
-            right: ((body.x + body.w) * scale).ceil() as i32 - origin.0,
-            bottom: ((body.y + body.h) * scale).ceil() as i32 - origin.1,
+        let in_copy = |r: Rect| RECT {
+            left: (r.x * scale).floor() as i32 - origin.0,
+            top: (r.y * scale).floor() as i32 - origin.1,
+            right: (r.right() * scale).ceil() as i32 - origin.0,
+            bottom: (r.bottom() * scale).ceil() as i32 - origin.1,
         };
-        if self.under.is_none() || px != self.under_px {
+        let copy = self.frame.as_ref();
+        let sample = |px: RECT| {
             let step = (2.0 * scale).max(2.0) as usize;
-            self.under = self
-                .frame
-                .as_ref()
-                .and_then(|f| notchi_core::glass::sample_backdrop(&f.px, f.w as usize * 4, (px.left, px.top, px.right, px.bottom), step));
-            self.under_px = px;
+            copy.and_then(|f| notchi_core::glass::sample_backdrop(&f.px, f.w as usize * 4, (px.left, px.top, px.right, px.bottom), step))
+        };
+        let px = in_copy(to.body);
+        let foot_px = to.foot.map(in_copy);
+        // Va a otro sitio: el tinte llega al suyo poco a poco (D614).
+        let moved = to.body != self.settled;
+        self.settled = to.body;
+        if self.under.is_none() || px != self.under_px || foot_px != self.foot_px {
+            self.under = sample(px);
+            self.under_foot = foot_px.and_then(sample);
+            (self.under_px, self.foot_px) = (px, foot_px);
         }
         let th = thickness(body.h);
         self.probe_px = probe_x(body, scale);
@@ -1097,10 +1134,11 @@ impl Glass {
             &mut self.flip,
             &mut self.flip_seeded,
             self.under.map(|u| u.lum),
-            open,
+            to.open,
             now,
         );
-        self.light_mix = step_mix(self.light_mix, light, dt, std::mem::take(&mut self.snap));
+        let snap = std::mem::take(&mut self.snap);
+        self.light_mix = step_mix(self.light_mix, light, dt, snap);
         // El material como lo hace el sombreador, esmerilado y avivado.
         let saturated = |c: [f32; 3]| {
             let l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
@@ -1134,9 +1172,24 @@ impl Glass {
             ),
             None => (tuning.tint.0, prefs.light_tint_min(), 0.0),
         };
+        let shadow = shadow_alpha(busy, thickness(to.body.h).t);
+        if snap {
+            self.ease = Ease::default();
+        }
+        let ([tint, tint_light, shadow], easing) = self.ease.step([tint, tint_light, shadow], moved, now);
+        // Una franja que no llega al percentil no cuenta para el tinte; bajo
+        // los puntos de página, lo que falte lo pone su propia placa (D613).
+        let dark_ink = self.light_mix >= 0.5;
+        let plate = self.under_foot.map_or(0.0, |u| {
+            if dark_ink {
+                plate_alpha(saturated(u.dark), tint_light, [LIGHT_WHITE; 3], ink_dark)
+            } else {
+                plate_alpha(saturated(u.bright), tint, [0.0; 3], [1.0; 3])
+            }
+        });
         let smoke = &notchi_core::look::SMOKE;
-        let fading = self.light_mix != if light { 1.0 } else { 0.0 };
-        let flip_due = if prefs.mode == GlassMode::Auto && !open {
+        let fading = easing || self.light_mix != if light { 1.0 } else { 0.0 };
+        let flip_due = if prefs.mode == GlassMode::Auto && !to.open {
             self.flip.pending_until()
         } else {
             None
@@ -1154,7 +1207,7 @@ impl Glass {
             rim: tuning.rim,
             glow: tuning.glow,
             light_dir: LIGHT_DIR,
-            shadow_alpha: shadow_scaled(shadow_alpha(busy, th.t), prefs.shadow),
+            shadow_alpha: shadow_scaled(shadow, prefs.shadow),
             shadow_reach: th.shadow_reach,
             shadow_drop: th.shadow_drop,
             saturation: tuning.saturation,
@@ -1171,7 +1224,8 @@ impl Glass {
         };
         Some(GlassFrame {
             params,
-            dark_ink: self.light_mix >= 0.5,
+            dark_ink,
+            plate,
             fading,
             flip_due,
         })

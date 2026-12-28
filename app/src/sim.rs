@@ -135,7 +135,8 @@ fn desktops(d: &Value) -> Option<Board> {
 }
 
 /// `{"title","artist","album","app","duration","position","playing","video","art"}`;
-/// `art` es `"wide"` (miniatura de vídeo) o `"square"` (carátula).
+/// `art` es `"wide"` (miniatura de vídeo), `"square"` (carátula) o `"pending"`
+/// (aún no se sabe).
 fn media(m: &Value) -> Option<AppEvent> {
     let text = |k: &str| m.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
     let secs = |k: &str| m.get(k).and_then(Value::as_f64).unwrap_or(0.0).max(0.0);
@@ -165,9 +166,8 @@ fn media(m: &Value) -> Option<AppEvent> {
         reported_video: on("video"),
         untitled: false,
         video_pending: false,
-        cover_pending: false,
         // Detrás no viene ningún servicio que lo diga.
-        art_known: true,
+        art_known: m.get("art").and_then(Value::as_str) != Some("pending"),
     })))
 }
 

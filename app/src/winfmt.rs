@@ -401,7 +401,8 @@ mod tests {
 
     /// Con lo de serie se escribe lo mismo que escribe Windows en la región del
     /// usuario, hable Notchi lo que hable (D195, D247); la fecha con nombres,
-    /// si además los dos hablan el mismo idioma.
+    /// si además los dos hablan el mismo idioma. La de este PC y unas cuantas
+    /// elegidas: lo que se prueba no depende de dónde corra.
     #[test]
     fn the_clock_says_what_windows_says() {
         use windows::Win32::Foundation::SYSTEMTIME;
@@ -410,10 +411,17 @@ mod tests {
             TIME_FORMAT_FLAGS,
         };
         let japanese = Lang::from_tag("ja-JP").expect("el japonés va en el exe");
-        for lang in [Lang::EN, Lang::ES, japanese] {
+        let user = user_locale_name().unwrap_or_default();
+        let both = [Lang::EN, Lang::ES, japanese]
+            .into_iter()
+            .flat_map(|l| ["", "en-US", "en-GB", "es-ES", "ja-JP"].map(|r| (l, r)));
+        for (lang, region) in both {
             let _l = i18n::scoped(lang);
-            let _f = notchi_core::locale::scoped(Formats::from_system(system_nls(""), lang));
-            let loc = USER_LOCALE;
+            let _f = notchi_core::locale::scoped(Formats::from_system(system_nls(region), lang));
+            let tag = HSTRING::from(region);
+            let loc = if region.is_empty() { USER_LOCALE } else { PCWSTR(tag.as_ptr()) };
+            let names = if locale().is_null() { user.as_str() } else { lang.nls() };
+            let same_names = names == if region.is_empty() { user.as_str() } else { region };
             for (month, day, hour, minute) in [(1u8, 1u8, 0u8, 0u8), (12, 22, 18, 5), (6, 30, 12, 59), (11, 3, 9, 5)] {
                 let t = LocalDateTime {
                     year: 2026,
@@ -448,11 +456,19 @@ mod tests {
                 let month_day = locale_text(loc, LOCALE_SMONTHDAY);
                 assert_eq!(*date_short(&t), *date(None));
                 assert_eq!(*date_long(&t, DateFormat::Numeric), *date(None));
-                if !locale().is_null() {
+                if !same_names {
                     continue;
                 }
                 assert_eq!(*date_long(&t, DateFormat::Full), *date(Some(&format!("dddd, {month_day}"))));
-                assert_eq!(*date_long(&t, DateFormat::Short), *date(Some("ddd d MMM")));
+                // Windows no tiene un patrón para la corta: va en el orden del
+                // suyo de día y mes, "Thu Jan 1" en EE. UU. y "Thu 1 Jan" en
+                // el Reino Unido.
+                let short = if month_day.find('M') < month_day.find('d') {
+                    "ddd MMM d"
+                } else {
+                    "ddd d MMM"
+                };
+                assert_eq!(*date_long(&t, DateFormat::Short), *date(Some(short)), "{region}");
                 assert_eq!(*date_long(&t, DateFormat::DayMonth), *date(Some(&month_day)));
             }
         }

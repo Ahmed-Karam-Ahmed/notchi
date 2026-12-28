@@ -59,7 +59,7 @@ set.open_page
   keys: ["open_close.page"]
   section: notch layer: Shown
   title: "Page when opening"
-  subtitle: "Smart: what's playing, the running Pomodoro or the overdue tasks"
+  subtitle: "Smart: what's playing, Pomodoro, overdue tasks or the last page"
   json open_close.page="last"
   default: Index(0) shown "The last one"
   set 0:
@@ -259,7 +259,7 @@ set.version
   keys: ["settings_version"]
   section: about layer: Internal
   title: "Settings file version"
-  json settings_version=32
+  json settings_version=33
   control: special
 set.monitor
   keys: ["displays.show", "displays.chosen"]
@@ -1645,6 +1645,37 @@ set.closed.cover
   default: Bool(true) shown "On"
   set false: closed.cover=false
   control: switch
+set.closed.cover.pause
+  keys: ["closed.cover_pause"]
+  section: closed layer: Shown
+  title: "Bring back the battery when paused"
+  subtitle: "With the charger plugged in"
+  needs: true why "Turn on: Song cover with music"
+  json closed.cover_pause="10"
+  default: Index(4) shown "10 min"
+  set 0: closed.cover_pause="at_once"
+  set 1: closed.cover_pause="1"
+  set 2: closed.cover_pause="3"
+  set 3: closed.cover_pause="5"
+  set 4:
+  set 5: closed.cover_pause="30"
+  set 6: closed.cover_pause="never"
+  control: choice ["Right away", "1 min", "3 min", "5 min", "10 min", "30 min", "Never"]
+set.closed.cover.pause_battery
+  keys: ["closed.cover_pause_battery"]
+  section: closed layer: Shown
+  title: "When paused, on battery power"
+  needs: true why "Turn on: Song cover with music"
+  json closed.cover_pause_battery="3"
+  default: Index(2) shown "3 min"
+  set 0: closed.cover_pause_battery="at_once"
+  set 1: closed.cover_pause_battery="1"
+  set 2:
+  set 3: closed.cover_pause_battery="5"
+  set 4: closed.cover_pause_battery="10"
+  set 5: closed.cover_pause_battery="30"
+  set 6: closed.cover_pause_battery="never"
+  control: choice ["Right away", "1 min", "3 min", "5 min", "10 min", "30 min", "Never"]
 set.closed.music
   keys: ["closed.while_music.piece"]
   section: closed layer: Shown

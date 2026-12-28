@@ -344,11 +344,15 @@ pub fn covers(display: isize) -> bool {
 /// Para los tests de la app, que no tienen ventanas a pantalla completa.
 #[cfg(test)]
 pub mod fake {
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
 
     thread_local! {
         /// Las que [`super::covers`] da por tapadas.
         pub static COVERED: RefCell<Vec<isize>> = const { RefCell::new(Vec::new()) };
+        /// Lo que dice [`super::windows_quiet`]; `None`, lo que diga Windows. De
+        /// serie, que no: lo de verdad depende de la sesión donde corren los
+        /// tests (una app a pantalla completa, o nadie delante, como en la CI).
+        pub static QUIET: Cell<Option<bool>> = const { Cell::new(Some(false)) };
     }
 
     /// Lo que dirá [`super::steps`].
@@ -837,6 +841,10 @@ mod tests {
 /// tranquilas, una presentación, una app o un juego a pantalla completa, o
 /// la sesión bloqueada. Se pregunta solo al ir a avisar, nunca en bucle.
 pub fn windows_quiet() -> bool {
+    #[cfg(test)]
+    if let Some(quiet) = fake::QUIET.get() {
+        return quiet;
+    }
     let quns = unsafe { SHQueryUserNotificationState() }.unwrap_or(QUERY_USER_NOTIFICATION_STATE(0));
     notchi_core::notify::windows_quiet(quns.0)
 }

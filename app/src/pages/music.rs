@@ -93,7 +93,10 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, body: Rect, lyrics_mode: bool) {
         Some(img) => ui.c.image(img, art_r, ART_RADIUS),
         None => {
             ui.c.fill_rrect(art_r, ART_RADIUS, palette::SURFACE);
-            ui.c.icon(Icon::Music, Rect::from_center(art_r.center(), 26.0, 26.0), palette::TEXT_DIM);
+            // Hasta saberse que no tiene, el hueco vacío (D615).
+            if m.art_known {
+                ui.c.icon(Icon::Music, Rect::from_center(art_r.center(), 26.0, 26.0), palette::TEXT_DIM);
+            }
         }
     }
 

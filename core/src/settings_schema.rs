@@ -11,7 +11,7 @@
 
 use crate::actions::{click_labels, open_page_labels, wheel_labels, OpenPage, Wheel, CLICK_CHOICES};
 use crate::closed_formats;
-use crate::closed_layout::{Piece, Slot, Width, NO_CHANGE, SLOT_LABELS, WIDTH_LABELS};
+use crate::closed_layout::{CoverPause, Piece, Slot, Width, NO_CHANGE, SLOT_LABELS, WIDTH_LABELS};
 use crate::displays::Show;
 use crate::format_prefs::{self, Pick};
 use crate::glass_prefs::{
@@ -694,7 +694,7 @@ const WARN_STEPS: (u32, u32, u32) = (WARN_RANGE.0 as u32, WARN_RANGE.1 as u32, 5
 const TURN_ON_WARNING: Text = Text::new("Turn on the warning to choose it");
 
 /// Las piezas del notch cerrado y los contadores (`Piece::labels`), con "Nada"
-/// (ranuras) o "Nada cambia" (reglas de "Mientras pasa algo", `swap`) delante.
+/// (ranuras) o "Nada cambia" (reglas de "Comportamiento predeterminado", `swap`) delante.
 pub fn piece_labels(s: &Settings, swap: bool) -> Vec<&str> {
     let mut l = Piece::labels(&s.counters);
     if swap {
@@ -881,7 +881,7 @@ macro_rules! choice {
     };
 }
 
-/// La ranura donde va la pieza de una regla de "Mientras pasa algo".
+/// La ranura donde va la pieza de una regla de "Comportamiento predeterminado".
 macro_rules! slot {
     ($id:literal, $rule:ident) => {
         choice!(
@@ -1139,6 +1139,31 @@ macro_rules! switch {
 /// Si el notch sabe lo que suena, para las imágenes del cerrado (D161).
 fn watches_media(s: &Settings) -> bool {
     s.pages.music || s.closed.watches_media()
+}
+
+/// Si la carátula de una canción sale sola en el notch cerrado: lo que se elige
+/// para la pausa es una parte de eso (D612).
+fn shows_cover(s: &Settings) -> bool {
+    s.closed.cover && s.closed.cover_fits() && watches_media(s)
+}
+
+/// Por qué no: lo que diga su fila o, si solo está apagada, encenderla.
+fn cover_first(s: &Settings) -> String {
+    let Some(cover) = entry("set.closed.cover") else {
+        return String::new();
+    };
+    match cover.needs.filter(|_| !cover.enabled(s)) {
+        Some(n) => n.why.text(s),
+        None => crate::tf!("Turn on: {name}", name = cover.title.text(s)),
+    }
+}
+
+fn cover_pause_label(wait: CoverPause) -> &'static str {
+    match wait.minutes() {
+        Some(0) => crate::t!("Right away"),
+        Some(n) => crate::i18n::kept(minutes(n)),
+        None => crate::t!("Never"),
+    }
 }
 
 /// Una hora en punto con el formato de la región: "9:00 AM" (D247).
@@ -1414,7 +1439,7 @@ const ROWS: &[Entry] = &[
             set: |s, i| s.open_close.page = OpenPage::from_index(i),
         },
     )
-    .sub(Text::new("Smart: what's playing, the running Pomodoro or the overdue tasks")),
+    .sub(Text::new("Smart: what's playing, Pomodoro, overdue tasks or the last page")),
     switch!("set.lift", ClosedNotch, "Lift on hover", lift_on_hover).sub(Text::new("The closed notch grows a little under the pointer")),
     // La acción de cada gesto (6.2 del plan, D177; el clic derecho, D135).
     click!("set.right_click", "Right-click on the notch", right_click),
@@ -1933,6 +1958,31 @@ const ROWS: &[Entry] = &[
             |s| watches_media(s) && s.closed.cover_fits(),
             |s| if watches_media(s) { COVER_PLACE.get() } else { NO_MEDIA.get() }.to_string(),
         ),
+    // En pausa se queda un rato, distinto según de dónde tome la corriente
+    // (D612).
+    choice!(
+        "set.closed.cover.pause",
+        ClosedNotch,
+        "Bring back the battery when paused",
+        closed.cover_pause,
+        CoverPause::ALL,
+        by(cover_pause_label),
+        or(4)
+    )
+    .sub(Text::new("With the charger plugged in"))
+    .needs_with(shows_cover, cover_first)
+    .part(),
+    choice!(
+        "set.closed.cover.pause_battery",
+        ClosedNotch,
+        "When paused, on battery power",
+        closed.cover_pause_battery,
+        CoverPause::ALL,
+        by(cover_pause_label),
+        or(2)
+    )
+    .needs_with(shows_cover, cover_first)
+    .part(),
     piece!("set.closed.music", Text::new("With music"), closed.while_music.piece, true),
     piece_format!("set.closed.music.format", closed.while_music.piece),
     slot!("set.closed.music.slot", while_music),
@@ -2630,7 +2680,8 @@ static NOTCH: &[Block] = &[
 
 static CLOSED_NOTCH: &[Block] = &[
     Block::Special(Special::ClosedPreview, &["set.closed.formats"]),
-    Block::Header(Text::new("What it shows")),
+    // Lo de cuando no pasa nada; lo que cambia solo va debajo (D611).
+    Block::Header(Text::new("Normally")),
     Block::Card(&[
         "set.closed.left",
         "set.closed.left.format",
@@ -2640,15 +2691,32 @@ static CLOSED_NOTCH: &[Block] = &[
         "set.closed.right.format",
         "set.closed.width",
     ]),
-    Block::Header(Text::new("While something happens")),
+    Block::Header(Text::new("Default behavior")),
+    Block::Note(
+        Text::new("By default, while a song plays its cover takes the battery's place. When paused it stays for a while, which you choose below. With a video, its thumbnail shows on the left, also when paused. Then the usual piece comes back. If two want the same place, what you chose for the video or the music wins, then the Pomodoro's, and the cover comes last. You can change it all below."),
+        None,
+    ),
     Block::Card(&["set.closed.pomodoro", "set.closed.pomodoro.format", "set.closed.pomodoro.slot"]),
+    Block::Note(Text::new("Also with the countdown and the stopwatch."), None),
     Block::Card(&[
         "set.closed.cover",
+        "set.closed.cover.pause",
+        "set.closed.cover.pause_battery",
         "set.closed.music",
         "set.closed.music.format",
         "set.closed.music.slot",
     ]),
+    // Una nota y no la explicación de la fila: esa taparía "Oculto sin
+    // cargador" (`piece_note`).
+    Block::Note(
+        Text::new("“With music” is separate from the cover: it adds another piece."),
+        Some(|s| s.closed.cover),
+    ),
     Block::Card(&["set.closed.video", "set.closed.video.format", "set.closed.video.slot"]),
+    Block::Note(
+        Text::new("Plugging in the charger doesn't change any piece: a notice shows, and a bolt on the battery. By default, system resources are hidden on battery power; change it in Advanced."),
+        None,
+    ),
     Block::Header(Text::new("Shape")),
     Block::Card(&["set.minimal", "set.lift"]),
     Block::Header(Text::new("Mascot")),
@@ -2705,6 +2773,11 @@ static APPEARANCE: &[Block] = &[
     Block::Card(&["set.skin.corners", "set.skin.shoulders"]),
     Block::Special(Special::MySkins, &["set.skin.mine"]),
     Block::Special(Special::Glass, &["set.glass"]),
+    // Con los controles del cristal a la vista, y solo entonces.
+    Block::Note(
+        Text::new("Automatic mode: the glass turns light or dark depending on what's behind it."),
+        Some(|s| s.style.is_glass() && !s.follows_rusty_material()),
+    ),
 ];
 
 static PAGES: &[Block] = &[
@@ -2747,6 +2820,10 @@ static MUSIC: &[Block] = &[
     Block::Card(&["set.lyrics"]),
     Block::Header(Text::new("Players")),
     Block::Special(Special::PlayerList, &["set.music.players"]),
+    Block::Note(
+        Text::new("Automatic: if several play, you see the one that looks like music, with title, artist and length. If more than one does, it stays with the same one unless Windows moves to another."),
+        None,
+    ),
     Block::Note(
         Text::new("Preferred is the one you see whenever it plays. Never keeps an app out of the notch, such as a browser."),
         None,
@@ -2879,7 +2956,7 @@ static NOTICES: &[Block] = &[
     Block::Card(&["set.al.quiet", "set.al.from", "set.al.to"]),
     Block::Card(&["set.al.windows", "set.al.focus"]),
     Block::Note(
-        Text::new("While it's quiet, nothing shows or sounds: reminders wait and come out afterwards. HUDs still show, since they answer what you do."),
+        Text::new("While it's quiet, nothing shows or sounds: reminders wait and come out afterwards. HUDs still show, since they answer what you do, unless the notch is open or hidden in full screen."),
         None,
     ),
     Block::Header(Text::new("Sound and length")),
@@ -3298,6 +3375,8 @@ mod tests {
                 "set.as.water_amount",
                 "set.close.ms",
                 "set.closed.cover",
+                "set.closed.cover.pause",
+                "set.closed.cover.pause_battery",
                 "set.closed.music.slot",
                 "set.closed.pomodoro.slot",
                 "set.closed.video",
@@ -3393,7 +3472,18 @@ mod tests {
         s.closed.left = Piece::Date;
         assert!(!on("set.closed.cover", &s));
         assert_eq!(why("set.closed.cover", &s), COVER_PLACE.get());
+        // Lo que se queda en pausa es una parte de ella (D612): dice lo mismo
+        // o, si solo está apagada, que se encienda.
+        let waits = ["set.closed.cover.pause", "set.closed.cover.pause_battery"];
+        assert!(waits.iter().all(|id| !on(id, &s) && why(id, &s) == COVER_PLACE.get()));
         s.closed.left = Piece::Battery;
+        assert!(waits.iter().all(|id| on(id, &s) && entry(id).unwrap().part));
+        s.closed.cover = false;
+        for id in waits {
+            assert!(!on(id, &s));
+            assert_eq!(why(id, &s), "Encender: Carátula de la canción con música");
+        }
+        s.closed.cover = true;
         // "Dónde va" sin pieza no se elige.
         s.closed.while_music.piece = Piece::Nothing;
         assert!(!on("set.closed.music.slot", &s));

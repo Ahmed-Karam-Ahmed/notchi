@@ -24,7 +24,7 @@ use crate::todo::TaskOrder;
 use crate::todo::{lenient, lenient_list};
 use serde::{Deserialize, Serialize};
 
-pub const SETTINGS_VERSION: u32 = 32;
+pub const SETTINGS_VERSION: u32 = 33;
 
 /// Los ajustes de un cristal, campo a campo: lo que no se lee toma el de
 /// serie del Esmerilado (`LIQUID = false`) o del Líquido (D133).
@@ -1013,7 +1013,7 @@ pub struct Settings {
     #[serde(deserialize_with = "or_bool::<_, true>")]
     pub lyrics_online: bool,
     /// El notch cerrado a medida (v9, D175): las tres ranuras, el ancho y
-    /// "Mientras pasa algo".
+    /// "Comportamiento predeterminado".
     #[serde(deserialize_with = "or_closed")]
     pub closed: ClosedSettings,
     /// Hasta la v8, el ecualizador, la miniatura del vídeo (D161) y la fecha
@@ -1574,7 +1574,8 @@ impl Settings {
         // nada, todos en automático.
         crate::players::sanitize(&mut self.players);
         // La v31, `shown_as` (D540), y la v32, `closed.formats` (D535): sin
-        // ellos, todo como siempre.
+        // ellos, todo como siempre. La v33 añade cuánto se queda la carátula en
+        // pausa (D612): sin nada que migrar.
         self.settings_version = SETTINGS_VERSION;
         self.frost_glass = self.frost_glass.clamped(Style::Frost);
         self.liquid_glass = self.liquid_glass.clamped(Style::Liquid);
@@ -3094,6 +3095,10 @@ b	c"
         now["settings_version"] = 25.into();
         // Ni lo de la v27: la carátula de una canción (D461).
         assert_eq!(now["closed"].as_object_mut().unwrap().remove("cover"), Some(true.into()));
+        // Ni lo de la v33: cuánto se queda en pausa (D612).
+        for (key, wait) in [("cover_pause", "10"), ("cover_pause_battery", "3")] {
+            assert_eq!(now["closed"].as_object_mut().unwrap().remove(key), Some(wait.into()));
+        }
         // Ni lo de la v28: ir a lo que suena (D526, D527).
         for key in ["song_opens_app", "song_opens_tab"] {
             assert_eq!(now.as_object_mut().unwrap().remove(key), Some(true.into()));
@@ -3163,6 +3168,27 @@ b	c"
         assert!(!v26("battery", "nothing", "nothing").closed.cover, "sin miniatura del vídeo");
         assert!(!v26("battery", "song", "video_thumb").closed.cover, "algo con música");
         assert!(!v26("date", "nothing", "video_thumb").closed.cover, "otra pieza ahí");
+    }
+
+    #[test]
+    fn an_older_file_keeps_the_paused_cover_for_the_usual_time() {
+        use crate::closed_layout::CoverPause::{AtOnce, Never, Ten, Three};
+        let read = |t: &str| serde_json::from_str::<Settings>(t).unwrap().sanitized();
+        let waits = |s: &Settings| (s.closed.cover_pause, s.closed.cover_pause_battery);
+        // Quien la había apagado la sigue teniendo apagada.
+        let s = read(r#"{"settings_version":32,"closed":{"cover":false}}"#);
+        assert_eq!(
+            (s.settings_version, s.closed.cover, waits(&s)),
+            (SETTINGS_VERSION, false, (Ten, Three))
+        );
+        // Lo que no se conoce vale el de serie, cada uno el suyo (D103).
+        let s = read(r#"{"settings_version":33,"closed":{"cover_pause":"soon","cover_pause_battery":7}}"#);
+        assert_eq!(waits(&s), (Ten, Three));
+        let mut s = read(r#"{"settings_version":33,"closed":{"cover_pause":"never","cover_pause_battery":"at_once"}}"#);
+        assert_eq!(waits(&s), (Never, AtOnce));
+        assert_eq!(read(&serde_json::to_string(&s).unwrap()), s);
+        crate::settings_edit::reset_section(&mut s, crate::settings_schema::Section::ClosedNotch);
+        assert_eq!(waits(&s), (Ten, Three));
     }
 
     #[test]

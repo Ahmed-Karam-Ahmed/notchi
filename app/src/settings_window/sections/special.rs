@@ -688,7 +688,7 @@ fn pages(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings, env: &Env)
         let Some(slot) = slot else {
             // Metida bajo el nombre de su página.
             let r = super::under(r);
-            super::paint_entry(ui, ctl, r, e, s, env, None);
+            super::paint_entry(ui, ctl, r, e, s, env, super::own_sub);
             continue;
         };
         let Control::Switch { get, set } = e.control else { continue };

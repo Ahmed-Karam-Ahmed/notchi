@@ -124,7 +124,8 @@ const TIMER_SERVICES: usize = 20;
 /// Vence la espera de un cambio de lado del cristal (D133): un frame.
 const TIMER_GLASS_FLIP: usize = 21;
 /// El segundo (o el minuto de Pomodoro) siguiente de una pieza del notch
-/// cerrado que cuenta (D175): un frame. Solo con esas piezas a la vista.
+/// cerrado que cuenta (D175), o la batería que vuelve al sitio de una carátula
+/// en pausa (D612): un frame. Solo con eso a la vista.
 const TIMER_CLOSED: usize = 22;
 /// Con un doble clic elegido, el clic sobre el notch cerrado espera a saber
 /// si llega el segundo (`GetDoubleClickTime`, D177).
@@ -751,6 +752,8 @@ pub struct App {
     /// Ya llegó la primera sesión de medios: la que sonaba al arrancar no
     /// cuenta como canción nueva (D179).
     media_seen: bool,
+    /// De qué canción ya se avisó (D615).
+    song_notice: notchi_core::song_notice::SongNotice,
     /// Internet, con su espera de 3 s (D89, D95).
     net: NetWatch,
     /// La última Wi-Fi conocida, para "Back online" (D95).
@@ -868,6 +871,7 @@ impl App {
             charger: ChargerWatch::default(),
             pc_battery: PcBatteryWatch::default(),
             media_seen: false,
+            song_notice: Default::default(),
             net: NetWatch::default(),
             last_wifi: None,
             brightness: None,
@@ -2407,8 +2411,14 @@ impl App {
             AppEvent::Power(p) => {
                 let was = self.on_battery();
                 self.st.power = p;
-                if was != self.on_battery() && self.st.settings.saver_matters() {
-                    self.power_source_changed(was);
+                if was != self.on_battery() {
+                    // La batería que ya volvió se queda, aunque el plazo de la
+                    // carátula sea ahora más largo (D612).
+                    let wait = self.st.settings.closed.cover_wait(was);
+                    self.st.cover_hold.power_changed(clock::mono(), wait);
+                    if self.st.settings.saver_matters() {
+                        self.power_source_changed(was);
+                    }
                 }
                 if let Some(charging) = self.charger.update(p.has_battery, p.ac_online) {
                     self.charger_changed_at = Some(clock::mono());
@@ -2451,10 +2461,9 @@ impl App {
             }
             AppEvent::Media(session) => {
                 let changed = state::apply_media(&mut self.st, session);
+                self.st.hear_cover(clock::mono());
                 let first = !std::mem::replace(&mut self.media_seen, true);
-                if changed && !first {
-                    self.offer_song();
-                }
+                self.hear_song(first);
                 self.check_rest();
                 // El GPU no se despierta aquí: el ecualizador se dibuja igual en
                 // software y abrir el notch ya lo despierta (D25).
@@ -2469,6 +2478,8 @@ impl App {
                     duration_arrived = !m.timeline.has_duration() && timeline.has_duration();
                     m.timeline = timeline;
                 }
+                self.st.hear_cover(clock::mono());
+                self.hear_song(false);
                 // Los navegadores a veces dan la duración un momento después:
                 // con ella LRCLIB encuentra la letra exacta (y sincronizada).
                 let synced = self.st.lyrics.lyrics.as_ref().is_some_and(|l| l.synced);
@@ -2480,6 +2491,8 @@ impl App {
             }
             AppEvent::MediaArt { track_key, art } => {
                 state::apply_art(&mut self.st, &track_key, art);
+                self.st.hear_cover(clock::mono());
+                self.hear_song(false);
                 // Con la carátula se sabe si es un vídeo (D156).
                 self.rule_music();
             }
@@ -3315,17 +3328,37 @@ impl App {
         let mut glass_fading = false;
         let mut glass_flip_due = None;
         let mut glass_marked = false;
+        // La placa de los puntos de página, solo sobre un cristal vivo (D613).
+        self.n.view.plate = 0.0;
+        // Al cerrar, la página que se funde la conserva hasta irse.
+        let paged = |m: &Mode| matches!(m, Mode::Open(_) | Mode::Lyrics);
+        let page = if paged(&mode) {
+            Some(lay)
+        } else {
+            let old = self.n.outgoing.as_ref().filter(|o| paged(&o.0)).map(|o| o.2);
+            old.map(|g| Rect::new(body.center().x - g.w / 2.0, body.y, g.w, g.h))
+        };
+        let foot = page.map(|page| {
+            let pages = pages::enabled_pages(&self.st.settings, self.n.view.without);
+            pages::header::foot(page, pages.len())
+        });
+        let settled = crate::glass::Settled {
+            body: self.n.island.target_rect_at(self.n.cx),
+            open: self.n.expanded,
+            foot,
+        };
         let glass_ready = match tuning.filter(|_| copy_on) {
             Some(t) => match self
                 .n
                 .glass
-                .frame(body, geom.r, shoulder, scale, &prefs, t, self.n.expanded, now, dt, &mut self.n.gfx)
+                .frame(body, geom.r, shoulder, scale, &prefs, t, &settled, now, dt, &mut self.n.gfx)
             {
                 Some(g) => {
                     glass_fading = g.fading;
                     glass_flip_due = g.flip_due;
                     glass_marked = g.params.probe;
                     self.n.glass_dark_ink = g.dark_ink;
+                    self.n.view.plate = g.plate;
                     self.n.gfx.prepare_glass(&g.params, canvas_px)
                 }
                 None => false,
@@ -3972,20 +4005,30 @@ impl App {
         }
     }
 
-    /// El aviso de canción nueva (D179): solo música que suena, con título;
-    /// nunca un vídeo.
-    fn offer_song(&mut self) {
-        let Some(m) = self.st.media.as_ref() else {
+    /// Lo que suena cambió: el aviso de canción nueva (D179) sale a la vez que
+    /// su carátula, o al saberse que no tiene (D615). Solo música que suena, con
+    /// título; nunca un vídeo, ni lo que ya sonaba al arrancar (`first`) o al
+    /// encender el aviso.
+    fn hear_song(&mut self, first: bool) {
+        use notchi_core::song_notice::News;
+        let Some(m) = self.st.media.as_ref().filter(|m| !m.untitled && !m.title.is_empty()) else {
             return;
         };
-        if m.untitled || m.is_video() || !m.is_playing() || m.title.is_empty() {
+        if first || !self.st.settings.alerts.song {
+            return self.song_notice.skip(&m.title, &m.artist);
+        }
+        let ready = m.is_playing() && m.art_known && !m.is_video();
+        let news = self.song_notice.hear(&m.title, &m.artist, ready);
+        if news == News::Nothing {
             return;
         }
-        let kind = PeekKind::Song {
-            title: m.title.clone(),
-            artist: m.artist.clone(),
-        };
-        self.offer_system(kind);
+        let (title, artist) = (m.title.clone(), m.artist.clone());
+        if news == News::Announce {
+            self.offer_system(PeekKind::Song { title, artist });
+        } else if matches!(&self.peek, Some(PeekKind::Song { title: t, .. }) if *t == title) {
+            // Mismo aviso, con su artista: no vuelve a entrar ni dura más.
+            self.peek = Some(PeekKind::Song { title, artist });
+        }
     }
 
     /// Si esperan la bienvenida, el aspecto nuevo, lo que no se guarda o un
@@ -4075,7 +4118,7 @@ impl App {
 
     /// Si el portátil va con batería (el ahorro con batería, D181).
     fn on_battery(&self) -> bool {
-        notchi_core::settings::on_battery(self.st.power.has_battery, self.st.power.ac_online)
+        self.st.on_battery()
     }
 
     /// Si el movimiento va reducido (D181).
@@ -5234,8 +5277,9 @@ impl App {
     }
 
     /// Arma `TIMER_CLOSED` para el próximo cambio de una pieza del notch
-    /// cerrado que cuenta segundos o minutos de Pomodoro (D175); sin ellas a la
-    /// vista, nada. Como `schedule_pomodoro`, solo toca el temporizador si
+    /// cerrado que cuenta segundos o minutos de Pomodoro (D175), o para cuando
+    /// la carátula en pausa deje su sitio a la batería (D612); sin nada de eso a
+    /// la vista, nada. Como `schedule_pomodoro`, solo toca el temporizador si
     /// cambia el momento.
     fn schedule_closed_tick(&mut self) {
         let now = clock::wall();
@@ -5243,7 +5287,15 @@ impl App {
         // Escondido en pantalla completa o con la sesión bloqueada no se pinta:
         // al volver, `set_fullscreen` y el desbloqueo piden el frame que lo
         // rearma.
-        let next = |n: &Notch| closed_layout::next_tick(!n.hidden() && !self.locked, &n.view.closed_seen, now, left);
+        // La carátula no va en `next_tick`: no es una cuenta, y con ella cada
+        // movimiento del ratón pintaría (`counts_in_view`, D606).
+        let cover = self.st.cover_wake(clock::mono());
+        let next = |n: &Notch| {
+            let seen = !n.hidden() && !self.locked;
+            let cover = cover.filter(|_| seen && n.view.closed_seen.contains(&closed_layout::Piece::Cover));
+            let count = closed_layout::next_tick(seen, &n.view.closed_seen, now, left);
+            [cover, count].into_iter().flatten().reduce(f64::min)
+        };
         // El plazo más cercano de todos los que se ven.
         let wake = self.notches().filter_map(next).reduce(f64::min);
         let due = wake.map(|w| now + w);
@@ -6510,6 +6562,14 @@ mod elastic;
 // Seguir el aspecto de Rusty Files (D383).
 #[cfg(test)]
 mod look_tests;
+
+// La carátula de una canción en pausa (D612).
+#[cfg(test)]
+mod cover_tests;
+
+// El aviso de canción nueva espera a saber qué suena (D615).
+#[cfg(test)]
+mod song_tests;
 
 // Qué movimientos del puntero pintan, y que no se note.
 #[cfg(test)]

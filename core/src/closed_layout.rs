@@ -39,7 +39,7 @@ pub enum Piece {
 /// El prefijo del nombre de un contador en el archivo.
 const COUNTER: &str = "counter=";
 
-/// La primera opción de una regla de "Mientras pasa algo".
+/// La primera opción de una regla de "Comportamiento predeterminado".
 pub const NO_CHANGE: Text = Text::new("No change");
 
 impl Piece {
@@ -172,13 +172,111 @@ names! {
 
 pub const WIDTH_LABELS: [Text; 4] = Width::LABELS;
 
+names! {
+    /// Cuánto se queda la carátula de una canción en pausa antes de que vuelva
+    /// la batería que tapa (D612).
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum CoverPause {
+        AtOnce = "at_once",
+        One = "1",
+        Three = "3",
+        Five = "5",
+        Ten = "10",
+        Thirty = "30",
+        Never = "never",
+    }
+}
+
+impl CoverPause {
+    /// En minutos; sin ellos, no vuelve hasta que se cierre el reproductor.
+    pub fn minutes(self) -> Option<u32> {
+        match self {
+            CoverPause::AtOnce => Some(0),
+            CoverPause::Never => None,
+            n => n.name().parse().ok(),
+        }
+    }
+}
+
+/// La canción que Notchi oyó sonar y ahora está en pausa: su carátula se queda
+/// un rato en el sitio de la batería (D612). El reloj, en segundos monótonos,
+/// lo pone quien llama.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CoverHold {
+    /// La app que sonó.
+    app: String,
+    state: Hold,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Hold {
+    /// Nada que sonara: ni una canción ya en pausa al llegar, ni un vídeo.
+    #[default]
+    Nothing,
+    Playing,
+    /// En pausa desde `since`; `back`: la batería volvió y ya no se va aunque
+    /// cambie el plazo.
+    Paused {
+        since: f64,
+        back: bool,
+    },
+}
+
+impl CoverHold {
+    /// Lo que hay ahora: la app, si suena y si es un vídeo. La pausa cuenta
+    /// desde la primera vez que se ve; otra canción de la misma app, sin sonar,
+    /// no la empieza de nuevo.
+    pub fn hear(&mut self, now: f64, session: Option<(&str, bool, bool)>) {
+        let same = session.is_some_and(|(app, ..)| app == self.app);
+        self.state = match (session, self.state) {
+            (Some((_, true, false)), _) => Hold::Playing,
+            (Some((_, false, false)), Hold::Playing) if same => Hold::Paused { since: now, back: false },
+            (Some((_, false, false)), paused) if same => paused,
+            _ => Hold::Nothing,
+        };
+        if let Some((app, ..)) = session.filter(|_| !same) {
+            self.app = app.to_string();
+        }
+    }
+
+    /// Si hay una canción en pausa que sonó.
+    pub fn held(&self) -> bool {
+        matches!(self.state, Hold::Paused { .. })
+    }
+
+    /// Si ya le toca volver a la batería, con el plazo de ahora.
+    pub fn battery_due(&self, now: f64, wait: CoverPause) -> bool {
+        match self.state {
+            Hold::Paused { since, back } => back || wait.minutes().is_some_and(|m| now - since >= m as f64 * 60.0),
+            _ => false,
+        }
+    }
+
+    /// Dentro de cuántos segundos vuelve la batería, si va a volver.
+    pub fn wake(&self, now: f64, wait: CoverPause) -> Option<f64> {
+        match self.state {
+            Hold::Paused { since, .. } if !self.battery_due(now, wait) => wait.minutes().map(|m| since + m as f64 * 60.0 - now),
+            _ => None,
+        }
+    }
+
+    /// Cambió el cargador, y con él el plazo, que hasta ahora era `was`. Si la
+    /// batería ya había vuelto se queda, aunque el nuevo sea más largo.
+    pub fn power_changed(&mut self, now: f64, was: CoverPause) {
+        let due = self.battery_due(now, was);
+        if let Hold::Paused { back, .. } = &mut self.state {
+            *back = due;
+        }
+    }
+}
+
 impl Serialize for Piece {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         s.serialize_str(&self.name())
     }
 }
 
-/// Una regla de "Mientras pasa algo": qué pieza toma qué ranura mientras dura.
+/// Una regla de "Comportamiento predeterminado": qué pieza toma qué ranura mientras dura.
 /// Con `piece` en Nada, nada cambia.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Swap {
@@ -206,6 +304,10 @@ pub struct ClosedSettings {
     /// La carátula de la canción que suena, en el sitio de la batería (v27,
     /// D461).
     pub cover: bool,
+    /// Cuánto se queda en pausa, con el cargador puesto y con batería (v33,
+    /// D612).
+    pub cover_pause: CoverPause,
+    pub cover_pause_battery: CoverPause,
     pub while_pomodoro: Swap,
     pub while_music: Swap,
     pub while_video: Swap,
@@ -221,7 +323,7 @@ impl Default for ClosedSettings {
     }
 }
 
-/// Lo que está pasando, para las reglas de "Mientras pasa algo".
+/// Lo que está pasando, para las reglas de "Comportamiento predeterminado".
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Happening {
     pub pomodoro: bool,
@@ -229,6 +331,10 @@ pub struct Happening {
     pub video: bool,
     /// Hay carátula de la canción, o se le guarda el sitio.
     pub cover: bool,
+    /// En pausa una canción que sonó ([`CoverHold::held`]).
+    pub held: bool,
+    /// Lleva en pausa lo suyo: donde haya una batería, vuelve ella.
+    pub battery_back: bool,
 }
 
 impl ClosedSettings {
@@ -243,6 +349,8 @@ impl ClosedSettings {
             right: if equalizer { Piece::Equalizer } else { Piece::Nothing },
             width: Width::Auto,
             cover: video_thumb,
+            cover_pause: CoverPause::Ten,
+            cover_pause_battery: CoverPause::Three,
             while_pomodoro: none,
             while_music: none,
             while_video: if video_thumb {
@@ -272,6 +380,8 @@ impl ClosedSettings {
             right: piece("right", d.right),
             width: Width::read(v.get("width")).unwrap_or(d.width),
             cover: v.get("cover").and_then(Value::as_bool).unwrap_or(d.cover),
+            cover_pause: CoverPause::read(v.get("cover_pause")).unwrap_or(d.cover_pause),
+            cover_pause_battery: CoverPause::read(v.get("cover_pause_battery")).unwrap_or(d.cover_pause_battery),
             while_pomodoro: Swap::from_value(v.get("while_pomodoro"), d.while_pomodoro),
             while_music: Swap::from_value(v.get("while_music"), d.while_music),
             while_video: Swap::from_value(v.get("while_video"), d.while_video),
@@ -281,10 +391,12 @@ impl ClosedSettings {
 
     /// La pieza de cada ranura con lo que pasa ahora: las reglas se aplican en
     /// orden (la carátula, Pomodoro, música, vídeo) y la última gana en su
-    /// ranura. Una que pide una imagen que no hay no se aplica.
+    /// ranura. Una que pide una imagen que no hay no se aplica. En pausa la
+    /// carátula se queda, hasta que le toque volver a la batería que tape.
     pub fn effective(&self, now: Happening) -> [Piece; 3] {
         let mut out = [self.left, self.center, self.right];
-        if let Some(at) = self.cover_slot().filter(|_| self.cover && now.music && now.cover) {
+        let stays = now.held && !(now.battery_back && self.cover_hides_battery());
+        if let Some(at) = self.cover_slot().filter(|_| self.cover && now.cover && (now.music || stays)) {
             out[at as usize] = Piece::Cover;
         }
         for (on, swap) in [
@@ -315,6 +427,21 @@ impl ClosedSettings {
         let slots = [self.left, self.center, self.right];
         let battery = slots.iter().position(|p| *p == Piece::Battery);
         battery.or((self.left == Piece::Nothing).then_some(0)).map(Slot::from_index)
+    }
+
+    /// Si la carátula de `cover` sale encima de una batería, y no en la
+    /// izquierda vacía: solo entonces hay algo que devolver.
+    pub fn cover_hides_battery(&self) -> bool {
+        self.cover && self.cover_slot().is_some() && [self.left, self.center, self.right].contains(&Piece::Battery)
+    }
+
+    /// Cuánto se queda la carátula en pausa según de dónde tome la corriente.
+    pub fn cover_wait(&self, on_battery: bool) -> CoverPause {
+        if on_battery {
+            self.cover_pause_battery
+        } else {
+            self.cover_pause
+        }
     }
 
     /// Si con `cover` la carátula tiene sitio, o ya se eligió como pieza.
@@ -690,6 +817,8 @@ mod tests {
             right: Piece::DeviceBattery,
             width: Width::Wide,
             cover: false,
+            cover_pause: CoverPause::Never,
+            cover_pause_battery: CoverPause::AtOnce,
             while_pomodoro: Swap {
                 piece: Piece::Pomodoro,
                 slot: Slot::Right,
@@ -794,6 +923,7 @@ mod tests {
                 music: true,
                 pomodoro: true,
                 cover: false,
+                ..Happening::default()
             };
             let left = if thumb { Piece::VideoThumb } else { Piece::Battery };
             assert_eq!(c.effective(video)[0], left, "{bits:03b}");
@@ -820,6 +950,7 @@ mod tests {
             music: true,
             video: false,
             cover: true,
+            ..Happening::default()
         };
         assert_eq!(c.effective(all)[1], Piece::Song, "la música va después del Pomodoro");
         let pomo = Happening {
@@ -1038,7 +1169,11 @@ mod tests {
             [c.left, c.center, c.right],
             "sin carátula"
         );
-        assert_eq!(c.effective(Happening { music: false, ..song })[0], Piece::Battery, "en pausa");
+        assert_eq!(
+            c.effective(Happening { music: false, ..song })[0],
+            Piece::Battery,
+            "en pausa sin haberla oído"
+        );
         let off = ClosedSettings { cover: false, ..c };
         assert_eq!(off.effective(song)[0], Piece::Battery, "apagada, la batería");
         // Con la hora el notch no cambia de ancho.
@@ -1050,6 +1185,186 @@ mod tests {
         assert_eq!(wanted_width(Width::Auto, &n), NORMAL_W);
         assert_eq!(place(NORMAL_W, &n)[0], Some((10.0, 20.0)));
         assert_eq!(need(Piece::Cover, false, 0.0), Need::default());
+    }
+
+    /// Una canción de `app` que sonó y se pausó en el segundo `at`.
+    fn paused(at: f64) -> CoverHold {
+        let mut h = CoverHold::default();
+        h.hear(at - 5.0, Some(("app", true, false)));
+        h.hear(at, Some(("app", false, false)));
+        h
+    }
+
+    /// Lo que sale a la izquierda con esa canción en pausa.
+    fn left_with(c: &ClosedSettings, h: &CoverHold, now: f64, has_battery: bool, on_battery: bool) -> Piece {
+        c.effective(Happening {
+            cover: true,
+            held: h.held(),
+            battery_back: has_battery && h.battery_due(now, c.cover_wait(on_battery)),
+            ..Happening::default()
+        })[0]
+    }
+
+    #[test]
+    fn a_paused_cover_stays_its_time_and_then_the_battery_is_back() {
+        let c = ClosedSettings::default();
+        assert_eq!((c.cover_pause, c.cover_pause_battery), (CoverPause::Ten, CoverPause::Three));
+        let h = paused(100.0);
+        // Enchufado, 10 minutos; con batería, 3.
+        for (on_battery, wait) in [(false, 600.0), (true, 180.0)] {
+            let left = |t: f64| left_with(&c, &h, 100.0 + t, true, on_battery);
+            assert_eq!(left(0.0), Piece::Cover);
+            assert_eq!(left(wait - 1.0), Piece::Cover, "{on_battery}");
+            assert_eq!(left(wait), Piece::Battery, "{on_battery}");
+            assert_eq!(h.wake(101.0, c.cover_wait(on_battery)), Some(wait - 1.0));
+            assert_eq!(h.wake(100.0 + wait, c.cover_wait(on_battery)), None, "ya volvió");
+        }
+    }
+
+    #[test]
+    fn every_wait_does_what_it_says_plugged_in_or_not() {
+        let minutes = CoverPause::ALL.map(CoverPause::minutes);
+        assert_eq!(minutes, [Some(0), Some(1), Some(3), Some(5), Some(10), Some(30), None]);
+        let h = paused(50.0);
+        for wait in CoverPause::ALL {
+            for on_battery in [false, true] {
+                let mut c = ClosedSettings::default();
+                *(if on_battery {
+                    &mut c.cover_pause_battery
+                } else {
+                    &mut c.cover_pause
+                }) = wait;
+                let left = |t: f64| left_with(&c, &h, 50.0 + t, true, on_battery);
+                match wait.minutes() {
+                    Some(m) => {
+                        let s = m as f64 * 60.0;
+                        assert!(m == 0 || left(s - 1.0) == Piece::Cover, "{wait:?}");
+                        assert_eq!(left(s), Piece::Battery, "{wait:?}");
+                        assert_eq!(h.wake(50.0, wait), (m > 0).then_some(s), "{wait:?}");
+                    }
+                    None => {
+                        assert_eq!(left(1e7), Piece::Cover);
+                        assert_eq!(h.wake(50.0, wait), None);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_charger_changes_the_wait_of_the_same_pause() {
+        let c = ClosedSettings::default();
+        // Cinco minutos enchufado y se desenchufa: ya pasaron los tres.
+        let mut h = paused(0.0);
+        assert_eq!(left_with(&c, &h, 300.0, true, false), Piece::Cover);
+        h.power_changed(300.0, c.cover_wait(false));
+        assert_eq!(left_with(&c, &h, 300.0, true, true), Piece::Battery);
+        // Se vuelve a enchufar: no vuelve la carátula, ni con más plazo.
+        h.power_changed(310.0, c.cover_wait(true));
+        assert_eq!(left_with(&c, &h, 310.0, true, false), Piece::Battery);
+        assert_eq!(h.wake(310.0, c.cover_wait(false)), None);
+        assert!(h.battery_due(310.0, CoverPause::Never));
+        // Hasta que suena.
+        h.hear(320.0, Some(("app", true, false)));
+        h.hear(330.0, Some(("app", false, false)));
+        assert_eq!(left_with(&c, &h, 330.0, true, false), Piece::Cover);
+        assert_eq!(h.wake(330.0, CoverPause::Ten), Some(600.0), "el plazo entero");
+        // Un cambio antes de que vuelva la batería solo cambia el plazo.
+        let mut h = paused(0.0);
+        h.power_changed(60.0, c.cover_wait(false));
+        assert_eq!(h.wake(60.0, c.cover_wait(true)), Some(120.0));
+        h.power_changed(120.0, c.cover_wait(true));
+        assert_eq!(h.wake(120.0, c.cover_wait(false)), Some(480.0));
+    }
+
+    #[test]
+    fn only_a_song_that_played_is_held() {
+        let song = |app, playing| Some((app, playing, false));
+        // Ya estaba en pausa al arrancar.
+        let mut h = CoverHold::default();
+        h.hear(0.0, song("a", false));
+        assert!(!h.held() && !h.battery_due(1e6, CoverPause::Ten) && h.wake(0.0, CoverPause::Ten).is_none());
+        // Sonando no hay nada que contar.
+        h.hear(1.0, song("a", true));
+        assert!(!h.held() && h.wake(1.0, CoverPause::Ten).is_none());
+        // Otra canción de la misma app, o el mismo informe otra vez: la pausa
+        // es la de antes.
+        h.hear(10.0, song("a", false));
+        h.hear(70.0, song("a", false));
+        assert_eq!(h.wake(70.0, CoverPause::Ten), Some(540.0));
+        // Otra app en pausa: esa no la oyó, y volver a la primera no la guarda.
+        h.hear(80.0, song("b", false));
+        assert!(!h.held());
+        h.hear(81.0, song("a", false));
+        assert!(!h.held());
+        // La sesión se fue.
+        let mut h = paused(0.0);
+        h.hear(1.0, None);
+        assert!(!h.held());
+        h.hear(2.0, song("app", false));
+        assert!(!h.held());
+        // Otra app sonando, y su pausa.
+        let mut h = paused(0.0);
+        h.hear(5.0, song("b", true));
+        h.hear(9.0, song("b", false));
+        assert_eq!(h.wake(9.0, CoverPause::One), Some(60.0));
+        // Un vídeo no es una canción, suene o no.
+        for playing in [true, false] {
+            let mut h = paused(0.0);
+            h.hear(1.0, Some(("app", playing, true)));
+            h.hear(2.0, song("app", false));
+            assert!(!h.held());
+        }
+    }
+
+    #[test]
+    fn with_no_battery_under_it_the_cover_does_not_leave() {
+        let h = paused(0.0);
+        let c = ClosedSettings::default();
+        assert!(c.cover_hides_battery());
+        assert_eq!(left_with(&c, &h, 1e6, false, false), Piece::Cover, "un PC sin batería");
+        let empty = ClosedSettings { left: Piece::Nothing, ..c };
+        assert!(!empty.cover_hides_battery());
+        assert_eq!(left_with(&empty, &h, 1e6, true, false), Piece::Cover, "la izquierda vacía");
+        // Apagada, o elegida como pieza: nada que devolver.
+        let off = ClosedSettings { cover: false, ..c };
+        assert!(!off.cover_hides_battery());
+        assert_eq!(left_with(&off, &h, 1.0, true, false), Piece::Battery);
+        let piece = ClosedSettings { right: Piece::Cover, ..c };
+        assert!(!piece.cover_hides_battery());
+        assert_eq!(left_with(&piece, &h, 1.0, true, false), Piece::Battery);
+    }
+
+    #[test]
+    fn what_was_chosen_for_that_place_beats_the_paused_cover() {
+        let mut c = ClosedSettings::default();
+        c.while_pomodoro = Swap {
+            piece: Piece::Pomodoro,
+            slot: Slot::Left,
+        };
+        c.while_music = Swap {
+            piece: Piece::Song,
+            slot: Slot::Center,
+        };
+        let held = Happening {
+            held: true,
+            cover: true,
+            ..Happening::default()
+        };
+        assert_eq!(
+            c.effective(held),
+            [Piece::Cover, Piece::Time, Piece::Equalizer],
+            "lo de «Con música» se va"
+        );
+        let both = Happening { pomodoro: true, ..held };
+        assert_eq!(c.effective(both)[0], Piece::Pomodoro);
+        // Un vídeo en pausa, como siempre.
+        let video = Happening {
+            video: true,
+            ..Happening::default()
+        };
+        assert_eq!(c.effective(video)[0], Piece::VideoThumb);
+        assert_eq!(c.effective(Happening { cover: false, ..held })[0], Piece::Battery, "sin carátula");
     }
 
     #[test]

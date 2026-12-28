@@ -235,7 +235,12 @@ pub fn site_from_window_title(window_title: &str, media_title: &str) -> Option<&
 /// Segundos que el notch sigue enseñando la canción anterior cuando el
 /// reproductor deja de informar una: al pasar de canción muchos dejan el
 /// título vacío (o la sesión desaparece) un momento antes de dar la nueva.
-pub const NOTHING_GRACE_S: f64 = 1.5;
+/// Brave cierra su sesión y la abre otra vez en cada canción: casi siempre
+/// tarda menos de 1,5 s, pero no siempre (D615).
+pub const NOTHING_GRACE_S: f64 = 2.5;
+
+/// Lo que suena sin título ese rato se enseña con el nombre de su app.
+pub const UNTITLED_GRACE_S: f64 = 1.5;
 
 /// La espera antes de decir "No suena nada" (D117).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -281,7 +286,7 @@ pub struct UntitledGrace {
 
 impl UntitledGrace {
     /// La sesión no tiene título en `now`. True cuando toca enseñarla con el
-    /// nombre de la app: tras [`NOTHING_GRACE_S`] sonando así o si ya se
+    /// nombre de la app: tras [`UNTITLED_GRACE_S`] sonando así o si ya se
     /// enseñaba (`shown`), aunque esté en pausa.
     pub fn untitled(&mut self, now: f64, playing: bool, shown: bool) -> bool {
         if shown {
@@ -291,7 +296,7 @@ impl UntitledGrace {
             self.since = None;
             return false;
         }
-        now - *self.since.get_or_insert(now) >= NOTHING_GRACE_S
+        now - *self.since.get_or_insert(now) >= UNTITLED_GRACE_S
     }
 
     /// Hay título, o la sesión es otra: se olvida la espera.
@@ -301,7 +306,7 @@ impl UntitledGrace {
 
     /// Cuándo vence la espera en marcha, si la hay.
     pub fn deadline(&self) -> Option<f64> {
-        self.since.map(|s| s + NOTHING_GRACE_S)
+        self.since.map(|s| s + UNTITLED_GRACE_S)
     }
 }
 
@@ -445,7 +450,7 @@ mod tests {
     fn what_plays_untitled_is_shown_after_the_grace() {
         let mut g = UntitledGrace::default();
         assert!(!g.untitled(10.0, true, false), "el hueco entre dos canciones");
-        assert_eq!(g.deadline(), Some(10.0 + NOTHING_GRACE_S));
+        assert_eq!(g.deadline(), Some(10.0 + UNTITLED_GRACE_S));
         assert!(!g.untitled(11.0, true, false));
         assert!(g.untitled(11.5, true, false), "sigue sonando sin título");
         // Ya enseñado, se queda en pausa: si no, no se podría reanudar.

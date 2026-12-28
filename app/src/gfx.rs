@@ -2548,6 +2548,11 @@ impl<'a> Canvas<'a> {
         unsafe { self.g.main.Clear(Some(&CLEAR)) };
     }
 
+    /// Si se pinta sobre un fondo claro, con la tinta oscura.
+    pub fn light_ground(&self) -> bool {
+        self.g.look.light
+    }
+
     /// Run `f` painting colours exactly as given, outside the theme (Oyen's
     /// own face).
     pub fn unthemed<R>(&mut self, f: impl FnOnce(&mut Canvas<'a>) -> R) -> R {
@@ -3982,7 +3987,7 @@ mod tests {
         let base = notchi_core::glass::tuning_for(style).unwrap();
         let open = body.h > 100.0;
         let mut f = glass
-            .frame(body, 14.0, 10.0, scale, prefs, base, open, 0.0, 0.0, &mut n.g)
+            .frame(body, 14.0, 10.0, scale, prefs, base, &settled(body, open, None), 0.0, 0.0, &mut n.g)
             .expect("cristal");
         assert!(notchi_core::glass::thickness(body.h).bevel > 0.0);
         let mut shot = |marked: bool| {
@@ -4066,6 +4071,289 @@ mod tests {
                         glass_shot(&mut n, (style, &prefs), kind, body, &what, true);
                     }
                 }
+            }
+        }
+    }
+
+    /// Una pantalla de dos franjas: hasta la fila `edge`, `up`; desde ahí, `down`.
+    fn banded(w: usize, h: usize, edge: usize, (up, down): (u8, u8)) -> crate::services::backdrop::Frame {
+        let mut f = behind(2, w, h);
+        for (y, row) in f.px.chunks_mut(w * 4).enumerate() {
+            let grey = if y < edge { up } else { down };
+            row.chunks_mut(4).for_each(|p| p[..3].fill(grey));
+        }
+        f
+    }
+
+    fn settled(body: Rect, open: bool, foot: Option<Rect>) -> crate::glass::Settled {
+        crate::glass::Settled { body, open, foot }
+    }
+
+    /// Los puntos de página se ven sobre una franja que solo coge el pie del
+    /// notch (D613): es menos del 15 % del cuerpo y el tinte de D116 no la
+    /// cuenta. Al abrir, el rebote pasaba de ahí y los puntos se veían hasta
+    /// que el notch se asentaba. Con el sombreador de verdad.
+    #[test]
+    fn the_page_dots_are_seen_over_a_strip_of_their_colour() {
+        use crate::pages::{header, PageKind};
+        use notchi_core::glass::{contrast, tuning_for};
+        use notchi_core::glass_prefs::{GlassMode, GlassPrefs};
+        use notchi_core::settings::Style;
+        let test = "the_page_dots_are_seen_over_a_strip_of_their_colour";
+        let Some((_helper, _gpu, mut n)) = glass_stage(test, 1.0) else {
+            return;
+        };
+        let (w, h) = (614, 159);
+        let body = Rect::new(97.0, 0.0, crate::pages::PAGE_W, crate::pages::PAGE_H);
+        let area = RECT {
+            left: 0,
+            top: 0,
+            right: w,
+            bottom: h,
+        };
+        let mut st = crate::state::AppState::new(Default::default(), Default::default());
+        let mut view = crate::state::View::new(&st);
+        view.page = PageKind::Water;
+        let pages = crate::pages::enabled_pages(&st.settings, None).len();
+        let foot = header::foot(body, pages);
+        // La franja llega, no llega al percentil, o no hay ninguna.
+        for (style, light, edge) in [Style::Liquid, Style::Frost]
+            .into_iter()
+            .flat_map(|s| [false, true].map(|l| (s, l)))
+            .flat_map(|(s, l)| [100, 120, 159].map(|e| (s, l, e)))
+        {
+            let prefs = GlassPrefs {
+                mode: if light { GlassMode::Light } else { GlassMode::Dark },
+                see_through: 1.0,
+                blur: 0.25,
+                lens: 0.0,
+                rim: 0.7,
+                ..GlassPrefs::defaults(style)
+            };
+            let what = format!("puntos-{style:?}-{}-{edge}", if light { "claro" } else { "oscuro" });
+            let mut glass = crate::glass::Glass::with_copy(banded(w as usize, h as usize, edge, if light { (255, 0) } else { (60, 255) }));
+            let base = tuning_for(style).unwrap();
+            let f = glass
+                .frame(
+                    body,
+                    32.0,
+                    22.0,
+                    1.0,
+                    &prefs,
+                    base,
+                    &settled(body, true, Some(foot)),
+                    0.0,
+                    0.0,
+                    &mut n.g,
+                )
+                .expect("cristal");
+            println!(
+                "{what}: tinte {:.2}, claro {:.2}, placa {:.2}",
+                f.params.tint, f.params.tint_light, f.plate
+            );
+            assert!(n.g.prepare_glass(&f.params, area) && n.g.freeze_glass(area));
+            let img = n.g.frozen_glass.take().expect("congelado").img;
+            for hover in [true, false] {
+                view.plate = f.plate;
+                st.ui.header = Default::default();
+                let mut g = Gfx::software(96.0, HWND::default()).expect("Direct2D por software");
+                g.set_surface(w, h).expect("DIB");
+                g.set_look(if light { look::GLASS_LIGHT } else { look::SMOKE });
+                g.pretend_frozen(img.clone(), area, (body, 32.0, 22.0));
+                let mut input = crate::ui::Input {
+                    mouse: hover.then_some(foot.center()).into(),
+                    ..Default::default()
+                };
+                for i in 0..90 {
+                    let mut c = g.begin(area).expect("begin");
+                    assert!(c.frozen_glass(area, None));
+                    let mut hits = Vec::new();
+                    let mut ui = crate::ui::Ui::new(&mut c, &mut input, &mut hits, f64::from(i) / 60.0);
+                    crate::pages::draw_open(&mut ui, &mut st, &mut view, body, PageKind::Water);
+                    drop(c);
+                    g.end().expect("end");
+                }
+                crate::paint_bench::dump(&g, &if hover { format!("{what}-iconos") } else { what.clone() });
+                let px = g.pixels().2;
+                let row = (foot.x as usize..foot.right() as usize).map(|x| {
+                    let at = (133 * w as usize + x) * 4;
+                    [2, 1, 0].map(|i| f32::from(px[at + i]) / 255.0)
+                });
+                let row: Vec<_> = row.collect();
+                // El punto de la página de ahora, contra lo que tiene al lado.
+                let ink = if light { look::LIGHT.ink } else { Color::white(1.0) };
+                let ink = [ink.r, ink.g, ink.b];
+                let most = row.iter().map(|c| contrast(*c, ink)).fold(1.0, f32::max);
+                assert!(row.iter().any(|c| contrast(*c, ink) < 1.1), "{what}: sin punto");
+                assert!(most >= 2.9, "{what}: {most:.2}");
+                assert!(edge != 159 || f.plate == 0.0, "{what}: donde ya se veían, nada nuevo");
+            }
+        }
+    }
+
+    /// Un notch que se abre y se cierra sobre `screen`, fotograma a fotograma
+    /// con el sombreador de verdad; con `other`, llega esa copia de la pantalla
+    /// tantos fotogramas después de empezar a abrir. Da, de cada movimiento, la
+    /// curva del brillo del cristal en cada fila de `rows` mientras está bien
+    /// dentro del cuerpo.
+    fn glass_run(
+        n: &mut TestNotch,
+        prefs: &notchi_core::glass_prefs::GlassPrefs,
+        screen: crate::services::backdrop::Frame,
+        mut other: Option<(usize, crate::services::backdrop::Frame)>,
+        rows: &[usize],
+        film: Option<&str>,
+    ) -> Vec<Vec<f32>> {
+        use crate::island::{shoulder_for, Geom, Island};
+        let base = notchi_core::glass::tuning_for(notchi_core::settings::Style::Liquid).unwrap();
+        let area = RECT {
+            left: 0,
+            top: 0,
+            right: 614,
+            bottom: 159,
+        };
+        let (shut, lifted, page) = (
+            Geom::new(150.0, 30.0, 14.0),
+            Geom::new(162.0, 34.0, 16.0),
+            Geom::new(420.0, 140.0, 32.0),
+        );
+        let mut glass = crate::glass::Glass::with_copy(screen);
+        let mut island = Island::new(shut);
+        let (mut now, mut curves, mut shots) = (1.0, Vec::new(), 0);
+        // Señalarlo lo levanta, a los 120 ms se abre, y luego se cierra.
+        for (geom, frames) in [(shut, 2), (lifted, 7), (page, 60), (shut, 60)] {
+            island.set_target(geom, now, true);
+            let mut lines = vec![Vec::new(); rows.len()];
+            for i in 0..frames {
+                if geom == page && other.as_ref().is_some_and(|o| o.0 == i) {
+                    glass.new_copy(other.take().unwrap().1);
+                }
+                now += 1.0 / 60.0;
+                island.step(1.0 / 60.0, now);
+                let to = settled(island.target_rect_at(307.0), geom == page, None);
+                let (body, r) = (island.body_rect_at(307.0), island.current().r);
+                let f = glass
+                    .frame(body, r, shoulder_for(r), 1.0, prefs, base, &to, now, 1.0 / 60.0, &mut n.g)
+                    .expect("cristal");
+                assert!(n.g.prepare_glass(&f.params, area) && n.g.freeze_glass(area));
+                let img = n.g.frozen_glass.take().expect("congelado").img;
+                if let Some(name) = film.filter(|_| geom == page) {
+                    shots += 1;
+                    crate::paint_bench::dump_px(614, 159, &img.pixels, &format!("{name}-{shots:02}"));
+                }
+                for (row, line) in rows.iter().zip(&mut lines) {
+                    // Lejos del borde: su luz se mueve con él.
+                    if body.h > *row as f32 + 30.0 {
+                        line.push(f32::from(img.pixels[(row * 614 + 307) * 4]) / 255.0);
+                    }
+                }
+                assert!(i + 1 < frames || frames < 60 || !f.fading, "asentado, no pide frames");
+            }
+            curves.extend(lines);
+        }
+        curves
+    }
+
+    /// Los saltos de una curva: los fotogramas en que el brillo cambia más de
+    /// lo que se nota de uno a otro; y si va y vuelve.
+    fn jumps(curve: &[f32]) -> (usize, bool) {
+        let steps: Vec<f32> = curve.windows(2).map(|w| w[1] - w[0]).collect();
+        let there_and_back = steps.iter().any(|s| *s > 0.012) && steps.iter().any(|s| *s < -0.012);
+        (steps.iter().filter(|s| s.abs() > 0.08).count(), there_and_back)
+    }
+
+    /// La transparencia al máximo, con la fluidez y la calidad de serie o las dos
+    /// al máximo.
+    fn see_through(mode: notchi_core::glass_prefs::GlassMode, most: bool) -> notchi_core::glass_prefs::GlassPrefs {
+        use notchi_core::glass_prefs::{BlurQuality, Fluency};
+        let (fluency, blur_quality) = if most {
+            (Fluency::Max, BlurQuality::Best)
+        } else {
+            (Fluency::Normal, BlurQuality::Balanced)
+        };
+        notchi_core::glass_prefs::GlassPrefs {
+            mode,
+            see_through: 1.0,
+            blur: 0.25,
+            lens: 0.0,
+            fluency,
+            blur_quality,
+            ..notchi_core::glass_prefs::GlassPrefs::defaults(notchi_core::settings::Style::Liquid)
+        }
+    }
+
+    /// Al señalar, abrir y cerrar sobre bandas (lo que hay detrás de verdad: las
+    /// barras de una ventana y su página), el cristal va a su brillo final sin
+    /// saltos y sin ir y volver (D614). Se medía en el contorno que crece y
+    /// rebota, y cada banda que cruzaba el percentil era un escalón a la vista.
+    #[test]
+    fn opening_the_glass_never_steps() {
+        use notchi_core::glass_prefs::GlassMode;
+        let Some((_helper, _gpu, mut n)) = glass_stage("opening_the_glass_never_steps", 1.0) else {
+            return;
+        };
+        // Desde qué fila va cada gris.
+        let screens: [&[(usize, u8)]; 8] = [
+            &[(0, 20), (40, 60), (80, 82), (120, 255)],
+            &[(0, 60), (24, 255), (60, 40), (120, 255)],
+            &[(0, 40), (90, 255), (112, 40)],
+            &[(0, 255), (36, 40)],
+            &[(0, 40)],
+            // Los mismos, al revés.
+            &[(0, 235), (40, 195), (80, 173), (120, 0)],
+            &[(0, 195), (24, 0), (60, 215), (120, 0)],
+            &[(0, 215), (90, 0), (112, 215)],
+        ];
+        let mut worst = Vec::new();
+        let levels = [GlassMode::Dark, GlassMode::Light, GlassMode::Auto].map(|m| [(m, false), (m, true)]);
+        for (mode, most) in levels.into_iter().flatten() {
+            for (i, bands) in screens.into_iter().enumerate() {
+                let mut screen = behind(2, 614, 159);
+                for (y, row) in screen.px.chunks_mut(614 * 4).enumerate() {
+                    let grey = bands.iter().rev().find(|b| b.0 <= y).unwrap().1;
+                    row.chunks_mut(4).for_each(|p| p[..3].fill(grey));
+                }
+                let film = (mode == GlassMode::Dark && !most && i == 0 && crate::paint_bench::dumping()).then_some("abrir");
+                let curves = glass_run(&mut n, &see_through(mode, most), screen, None, &[10, 50, 100], film);
+                for (k, c) in curves.iter().enumerate() {
+                    let (steps, back) = jumps(c);
+                    if steps > 0 || back {
+                        worst.push(format!(
+                            "{mode:?}, al máximo {most}, fondo {i}, curva {k}: {steps} saltos, ida y vuelta {back}"
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(worst.is_empty(), "{worst:#?}");
+    }
+
+    /// La copia de la pantalla llega cada 16 a 100 ms según la fluidez (D134):
+    /// una que cambia el tinte a medio abrir tampoco da un salto, llegue en el
+    /// fotograma que llegue.
+    #[test]
+    fn a_copy_that_arrives_while_opening_does_not_step() {
+        use notchi_core::glass_prefs::GlassMode;
+        let Some((_helper, _gpu, mut n)) = glass_stage("a_copy_that_arrives_while_opening_does_not_step", 1.0) else {
+            return;
+        };
+        for late in 0..=7 {
+            // Lo que cambia queda por debajo de lo que se mira.
+            let mut f = banded(614, 159, 115, (60, 255));
+            f.generation = 2;
+            let first = banded(614, 159, 159, (60, 255));
+            for (k, c) in glass_run(
+                &mut n,
+                &see_through(GlassMode::Dark, late % 2 == 1),
+                first,
+                Some((late, f)),
+                &[10, 50, 80],
+                None,
+            )
+            .iter()
+            .enumerate()
+            {
+                assert_eq!(jumps(c), (0, false), "la copia, {late} fotogramas después, curva {k}: {c:?}");
             }
         }
     }

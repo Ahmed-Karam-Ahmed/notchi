@@ -574,8 +574,8 @@ fn told(said: Said, icon: (Icon, Color), ring: (f32, Color, Option<Icon>)) -> Sh
     Shown::Said(Rc::new((said, lead)), 0)
 }
 
-/// Lo que pasa ahora, para "Mientras pasa algo": el Pomodoro en marcha,
-/// música sonando (no un vídeo) o un vídeo con su miniatura (o esperándola,
+/// Lo que pasa ahora, para "Comportamiento predeterminado": el Pomodoro en marcha,
+/// música sonando (no un vídeo) o en pausa tras sonar (D612), o un vídeo con su miniatura (o esperándola,
 /// para no cambiar dos veces de disposición, D158).
 pub fn happening(st: &AppState) -> Happening {
     let m = st.media.as_ref();
@@ -584,6 +584,8 @@ pub fn happening(st: &AppState) -> Happening {
         music: m.is_some_and(|m| m.is_playing() && !m.is_video()),
         video: m.is_some_and(|m| m.is_video() && m.has_cover()),
         cover: m.is_some_and(|m| !m.is_video() && m.has_cover()),
+        held: st.cover_hold.held(),
+        battery_back: st.power.has_battery && st.cover_hold.battery_due(st.now, st.settings.closed.cover_wait(st.on_battery())),
     }
 }
 
@@ -804,8 +806,7 @@ fn ring(ui: &mut Ui, c: Point, frac: f32, color: Color, icon: Option<Icon>, ink:
 /// cada una.
 pub fn closed_now(st: &AppState) -> ([Piece; 3], [Option<Shown<'_>>; 3]) {
     // Con el ahorro con batería, sin el ecualizador si toca (D181).
-    let on_battery = notchi_core::settings::on_battery(st.power.has_battery, st.power.ac_online);
-    let pieces = st.settings.closed_live(on_battery).effective(happening(st));
+    let pieces = st.settings.closed_live(st.on_battery()).effective(happening(st));
     (pieces, pieces.map(|p| shown_now(p, st)))
 }
 

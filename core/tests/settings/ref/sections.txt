@@ -39,14 +39,18 @@ notch
 closed
   title: "Closed notch" group: "Notchi"
   visible: true
-  reset: ["lift_on_hover", "minimal", "mascot", "mascot_after_s", "mascot_character", "closed.formats", "closed.left", "closed.center", "closed.right", "closed.width", "closed.while_pomodoro.piece", "closed.while_pomodoro.slot", "closed.cover", "closed.while_music.piece", "closed.while_music.slot", "closed.while_video.piece", "closed.while_video.slot"]
+  reset: ["lift_on_hover", "minimal", "mascot", "mascot_after_s", "mascot_character", "closed.formats", "closed.left", "closed.center", "closed.right", "closed.width", "closed.while_pomodoro.piece", "closed.while_pomodoro.slot", "closed.cover", "closed.cover_pause", "closed.cover_pause_battery", "closed.while_music.piece", "closed.while_music.slot", "closed.while_video.piece", "closed.while_video.slot"]
   special ClosedPreview ["set.closed.formats"]
-  header "What it shows"
+  header "Normally"
   card ["set.closed.left", "set.closed.left.format", "set.closed.center", "set.closed.center.format", "set.closed.right", "set.closed.right.format", "set.closed.width"]
-  header "While something happens"
+  header "Default behavior"
+  note "By default, while a song plays its cover takes the battery's place. When paused it stays for a while, which you choose below. With a video, its thumbnail shows on the left, also when paused. Then the usual piece comes back. If two want the same place, what you chose for the video or the music wins, then the Pomodoro's, and the cover comes last. You can change it all below." when None
   card ["set.closed.pomodoro", "set.closed.pomodoro.format", "set.closed.pomodoro.slot"]
-  card ["set.closed.cover", "set.closed.music", "set.closed.music.format", "set.closed.music.slot"]
+  note "Also with the countdown and the stopwatch." when None
+  card ["set.closed.cover", "set.closed.cover.pause", "set.closed.cover.pause_battery", "set.closed.music", "set.closed.music.format", "set.closed.music.slot"]
+  note "“With music” is separate from the cover: it adds another piece." when Some(true)
   card ["set.closed.video", "set.closed.video.format", "set.closed.video.slot"]
+  note "Plugging in the charger doesn't change any piece: a notice shows, and a bolt on the battery. By default, system resources are hidden on battery power; change it in Advanced." when None
   header "Shape"
   card ["set.minimal", "set.lift"]
   header "Mascot"
@@ -77,6 +81,7 @@ appearance
   card ["set.skin.corners", "set.skin.shoulders"]
   special MySkins ["set.skin.mine"]
   special Glass ["set.glass"]
+  note "Automatic mode: the glass turns light or dark depending on what's behind it." when Some(false)
 pages
   title: "Pages" group: "Pages"
   visible: true
@@ -98,6 +103,7 @@ music
   card ["set.lyrics"]
   header "Players"
   special PlayerList ["set.music.players"]
+  note "Automatic: if several play, you see the one that looks like music, with title, artist and length. If more than one does, it stays with the same one unless Windows moves to another." when None
   note "Preferred is the one you see whenever it plays. Never keeps an app out of the notch, such as a browser." when None
   note "The only thing Notchi sends over the internet: the song's title, artist, album and length, to LRCLIB." when None
 pomodoro
@@ -205,7 +211,7 @@ notices
   card ["set.al.paused"]
   card ["set.al.quiet", "set.al.from", "set.al.to"]
   card ["set.al.windows", "set.al.focus"]
-  note "While it's quiet, nothing shows or sounds: reminders wait and come out afterwards. HUDs still show, since they answer what you do." when None
+  note "While it's quiet, nothing shows or sounds: reminders wait and come out afterwards. HUDs still show, since they answer what you do, unless the notch is open or hidden in full screen." when None
   header "Sound and length"
   card ["set.al.sound", "set.al.test"]
   card ["set.al.length", "set.al.pct"]

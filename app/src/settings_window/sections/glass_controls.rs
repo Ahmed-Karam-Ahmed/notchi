@@ -4,7 +4,7 @@
 
 use super::kit::Line;
 use super::{Panel, SEGMENTED_W, SLIDER_W};
-use crate::settings_window::controls::{link_button, row, segmented, slider_live, Ctl};
+use crate::settings_window::controls::{link_button, row, segmented, Ctl};
 use crate::ui::{wid, Ui};
 use notchi_core::glass_prefs::{
     shown_percent, BlurQuality, Fluency, GlassMode, GlassPrefs, Range, BLUR, DISPERSION, LENS, RIM, SATURATION, SEE_THROUGH, SHADOW,
@@ -108,9 +108,11 @@ pub(super) fn draw(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings) 
     for (k, r) in KNOBS.iter().zip(&rows[1..]) {
         let value = *(k.field)(&mut prefs);
         let base = *(k.field)(&mut serie.clone());
-        let pct = notchi_core::i18n::percent(shown_percent(value, base, k.range));
-        let slot = row(ui, *r, None, &k.title, Some(&pct), SLIDER_W, ctl.c());
-        let out = slider_live(ui, ctl, wid(k.key), slot, value, (k.range.min, k.range.max, k.range.step));
+        let pct = |v: f32| notchi_core::i18n::percent(shown_percent(v, base, k.range));
+        let now = pct(value);
+        let mut line = Line::new(*r, wid(k.key), &k.title, Some(&now), ctl.c());
+        let range = (k.range.min, k.range.max, k.range.step);
+        let out = line.slider(ui, ctl, value, range, &|v| Some(pct(v)));
         if let Some(v) = out.done {
             *(k.field)(&mut prefs) = v;
         }

@@ -22,6 +22,7 @@
 
 use crate::commands::MediaCmd;
 use crate::events::{AppEvent, EventSink};
+use crate::gfx::Image;
 use crate::state::MediaSession;
 use crate::sys::{recv_within, take_text, ComInit};
 use notchi_core::album_art::{self, ArtReads, Ask, ReadErr};
@@ -535,6 +536,9 @@ struct Worker {
     shown: Option<Shown>,
     /// When its album art is read, and when to say that it has none.
     art: ArtReads,
+    /// Decoded and not shown yet: it may still be the browser's icon or the
+    /// last track's (D615).
+    cover: Option<Image>,
     names: HashMap<String, String>,
 
     dirty: Dirty,
@@ -578,6 +582,7 @@ impl Worker {
             shown: None,
             told: false,
             art: ArtReads::default(),
+            cover: None,
             names: HashMap::new(),
             dirty: Dirty::default(),
             force_timeline: false,
@@ -701,12 +706,13 @@ impl Worker {
         }
         let art = self.art.due(crate::clock::mono());
         if art.none {
-            // The UI holds the last video's layout until it knows.
-            if let Some(s) = &self.shown {
-                self.sink.send(AppEvent::MediaArt {
-                    track_key: s.track_key(),
-                    art: None,
-                });
+            // The UI holds the last track's cover until it knows.
+            self.cover = None;
+            self.send_art(None);
+        }
+        if art.show {
+            if let Some(image) = self.cover.take() {
+                self.send_art(Some(image));
             }
         }
         if art.read {
@@ -727,6 +733,15 @@ impl Worker {
         if self.refresh_at.is_some_and(|t| t <= Instant::now()) {
             self.refresh_at = None;
             self.refresh();
+        }
+    }
+
+    fn send_art(&self, art: Option<Image>) {
+        if let Some(s) = &self.shown {
+            self.sink.send(AppEvent::MediaArt {
+                track_key: s.track_key(),
+                art,
+            });
         }
     }
 
@@ -1309,7 +1324,6 @@ impl Worker {
                     reported_video: meta.reported_video,
                     untitled: meta.untitled,
                     video_pending: false,
-                    cover_pending: false,
                     art_known: false,
                     track_key: key.clone(),
                 })));
@@ -1320,7 +1334,7 @@ impl Worker {
         }
         // An untitled session is shown some time after its properties were read.
         if fresh_props || self.art.unread() {
-            self.update_art(&key, ask);
+            self.update_art(ask);
         }
     }
 
@@ -1345,13 +1359,14 @@ impl Worker {
             self.sink.send(AppEvent::Media(None));
         }
         self.art.stop();
+        self.cover = None;
         self.pending_seek = None;
     }
 
     /// Read the thumbnail and decode it when its bytes are new. [`ArtReads`]
     /// says when: some players publish it after the title, or the previous
     /// track's first, or one that can't be read yet (D460).
-    fn update_art(&mut self, key: &str, ask: Ask) {
+    fn update_art(&mut self, ask: Ask) {
         let now = crate::clock::mono();
         let thumb = match self.thumb.clone() {
             Thumb::None => {
@@ -1399,10 +1414,7 @@ impl Worker {
             Ok(image) => {
                 self.art_line(ask, Some(&read), &format!("shown at {}x{}", image.width, image.height));
                 self.art.decoded(hash, now);
-                self.sink.send(AppEvent::MediaArt {
-                    track_key: key.to_string(),
-                    art: Some(image),
-                });
+                self.cover = Some(image);
             }
             Err(e) => {
                 self.art_line(ask, Some(&read), &e);

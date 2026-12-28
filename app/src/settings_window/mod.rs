@@ -3875,6 +3875,112 @@ mod tests {
     }
 
     #[test]
+    fn the_figure_of_every_slider_moves_with_its_knob() {
+        // La cifra de la fila se pintaba con el valor guardado: no cambiaba
+        // hasta soltar. Arrastrando a un sitio, su fila dice lo mismo que
+        // tras soltar ahí.
+        use notchi_core::settings::Style;
+        use notchi_core::settings_schema::{entries, Control, Entry, Label};
+        let _es = notchi_core::i18n::scoped(notchi_core::i18n::Lang::ES);
+        let size = (640.0, 5000.0);
+        let area = Rect::new(0.0, 0.0, size.0, size.1);
+        // De "Todos los ajustes", solo las filas del tamaño, del cristal y de
+        // la skin que diga el filtro.
+        let page = |(section, filter): (Section, &str), s: &Settings, input: Input| {
+            let mut ctl = Ctl::default();
+            ctl.all_filter = filter.into();
+            let mut new = None;
+            let (drawn, g) = crate::paint_bench::paint_with(size.0 as i32, size.1 as i32, input, |ui| {
+                ctl.begin(colors(false), 0.0, size);
+                new = sections::draw(ui, &mut ctl, area, 0.0, section, s, &bare_env()).0;
+            });
+            (drawn, g.zones.clone(), new)
+        };
+        // Lo escrito en la fila de un control, a su izquierda.
+        let row = |drawn: &[crate::gfx::Drawn], zone: Rect| -> Vec<String> {
+            let near = |r: Rect| (r.center().y - zone.center().y).abs() < 32.0 && r.x < zone.x;
+            drawn.iter().filter(|d| near(d.rect)).map(|d| d.text.clone()).collect()
+        };
+        let sliders: Vec<&Entry> = entries().iter().filter(|e| matches!(e.control, Control::Slider { .. })).collect();
+        let knobs = ["blur", "see_through", "lens", "rim", "dispersion", "saturation", "shadow"];
+        let mut ids: Vec<(WidgetId, String)> = sliders.iter().map(|e| (wid(e.id), e.id.to_string())).collect();
+        ids.extend(knobs.iter().map(|k| format!("set.glass.{k}")).map(|k| (wid(&k), k)));
+        // Los de explicación fija no llevan cifra en su sección.
+        let fixed: Vec<WidgetId> = sliders
+            .iter()
+            .filter(|e| !matches!(e.subtitle, Some(Label::Dynamic(_))))
+            .map(|e| wid(e.id))
+            .collect();
+        let mut seen = std::collections::BTreeSet::new();
+        let mut still = Vec::new();
+        let all = |filter| (Section::Advanced, filter);
+        let of_the_glass: &[(Section, &str)] = &[(Section::Appearance, "")];
+        let places: [(Style, &[(Section, &str)]); 3] = [
+            (
+                Style::Classic,
+                &[
+                    (Section::Display, ""),
+                    (Section::Appearance, ""),
+                    all("scale"),
+                    all("skin."),
+                    all("frost_glass."),
+                    all("liquid_glass."),
+                ],
+            ),
+            (Style::Frost, of_the_glass),
+            (Style::Liquid, of_the_glass),
+        ];
+        for (style, pages) in places {
+            let s = Settings {
+                style,
+                ..Settings::default()
+            };
+            for &section in pages {
+                let (at_rest, zones, _) = page(section, &s, Input::default());
+                for (id, name) in &ids {
+                    let Some(zone) = zones.iter().find(|h| h.id == *id).map(|h| h.rect) else {
+                        continue;
+                    };
+                    seen.insert(name.clone());
+                    for part in [0.2, 0.9] {
+                        let p = Point::new(zone.x + zone.w * part, zone.center().y);
+                        let held = Input {
+                            mouse: Some(p).into(),
+                            press_pos: Some(p),
+                            down: true,
+                            pressed_id: Some(*id),
+                            ..Input::default()
+                        };
+                        let released = Input {
+                            mouse: Some(p).into(),
+                            released: Some((*id, p)),
+                            ..Input::default()
+                        };
+                        let (live, _, early) = page(section, &s, held);
+                        assert!(early.is_none(), "{name}: arrastrar no guarda");
+                        let (dropped, _, new) = page(section, &s, released);
+                        let new = new.unwrap_or_else(|| s.clone());
+                        let after = row(&page(section, &new, Input::default()).0, zone);
+                        let what = format!("{section:?} {style:?} {name} {part}");
+                        if new != s && (section.0 == Section::Advanced || !fixed.contains(id)) {
+                            assert_ne!(after, row(&at_rest, zone), "{what}: la fila no lleva cifra");
+                        }
+                        for (when, drawn) in [("arrastrando", &live), ("al soltar", &dropped)] {
+                            let now = row(drawn, zone);
+                            if now != after {
+                                still.push(format!("{what} {when}: {now:?}, y no {after:?}"));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let missing: Vec<_> = ids.iter().map(|(_, n)| n).filter(|n| !seen.contains(*n)).collect();
+        assert!(missing.is_empty(), "sin probar: {missing:?}");
+        assert!(still.is_empty(), "{} quietas:\n{}", still.len(), still.join("\n"));
+    }
+
+    #[test]
     fn the_arrows_of_a_slider_follow_the_mirror() {
         // La flecha derecha lleva a donde apunta: a menos, en una pista que
         // crece hacia la izquierda.

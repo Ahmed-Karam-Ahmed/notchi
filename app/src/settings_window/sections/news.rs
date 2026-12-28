@@ -286,7 +286,6 @@ fn song(st: &mut AppState) {
         reported_video: false,
         untitled: false,
         video_pending: false,
-        cover_pending: false,
         art_known: true,
         track_key: String::new(),
     });

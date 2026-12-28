@@ -1190,24 +1190,38 @@ fn the_menu_of_the_tray_is_translated() {
 
 /// Una frase por escritura del plan, con letras de las que más suben y más
 /// bajan en ella: tildes sobre mayúsculas, signos apilados, vocales debajo.
-const SCRIPTS: [(&str, &str); 16] = [
-    ("latín", "ÁÑÇ gjpqy"),
-    ("vietnamita", "Ặ Ữ ệ ợ"),
-    ("griego", "Ά Ϋ ψ"),
-    ("cirílico", "Й Ё щ ф"),
-    ("hindi", "सेटिंग्स में पूछें, र्ष पृष्ठ"),
-    ("bengalí", "সেটিংস খুলুন, পৃষ্ঠা র্থ"),
-    ("tamil", "அமைப்புகளைத் திற ஸ்ரீ"),
-    ("telugu", "సెట్టింగ్‌లను తెరువు క్ష"),
-    ("tailandés", "ตั้งค่าที่นี่ ปู้ ฏุ ญู"),
-    ("jemer", "បើកការកំណត់ ស្ត្រី"),
-    ("árabe", "يُرجى فتح الإعدادات ثمّ"),
-    ("persa", "پیچیدگی تنظیمات"),
-    ("hebreo", "הגדרות לְךָ ץ"),
-    ("japonés", "日本語 ガ"),
-    ("chino", "设置 齉"),
-    ("coreano", "한국어 뷁"),
+/// En medio, la letra de Windows 11 con la que se pinta.
+const SCRIPTS: [(&str, &str, &str); 16] = [
+    ("latín", "Segoe UI", "ÁÑÇ gjpqy"),
+    ("vietnamita", "Segoe UI", "Ặ Ữ ệ ợ"),
+    ("griego", "Segoe UI", "Ά Ϋ ψ"),
+    ("cirílico", "Segoe UI", "Й Ё щ ф"),
+    ("hindi", "Nirmala UI", "सेटिंग्स में पूछें, र्ष पृष्ठ"),
+    ("bengalí", "Nirmala UI", "সেটিংস খুলুন, পৃষ্ঠা র্থ"),
+    ("tamil", "Nirmala UI", "அமைப்புகளைத் திற ஸ்ரீ"),
+    ("telugu", "Nirmala UI", "సెట్టింగ్‌లను తెరువు క్ష"),
+    ("tailandés", "Leelawadee UI", "ตั้งค่าที่นี่ ปู้ ฏุ ญู"),
+    ("jemer", "Leelawadee UI", "បើកការកំណត់ ស្ត្រី"),
+    ("árabe", "Segoe UI", "يُرجى فتح الإعدادات ثمّ"),
+    ("persa", "Segoe UI", "پیچیدگی تنظیمات"),
+    ("hebreo", "Segoe UI", "הגדרות לְךָ ץ"),
+    ("japonés", "Yu Gothic UI", "日本語 ガ"),
+    ("chino", "Microsoft YaHei", "设置 齉"),
+    ("coreano", "Malgun Gothic", "한국어 뷁"),
 ];
+
+/// Las de [`SCRIPTS`] que este PC pinta con la letra de Windows 11. Sin ella,
+/// Windows pone otra de otras medidas (Tahoma en vez de Leelawadee UI, con la
+/// que el tailandés baja 2 dp más) o cuadros vacíos, y lo medido no es lo que
+/// ve quien usa Notchi: les falta a algunas instalaciones, como la de la CI.
+fn scripts(g: &Gfx) -> Vec<(&'static str, &'static str)> {
+    let (here, gone): (Vec<_>, Vec<_>) = SCRIPTS.into_iter().partition(|s| g.kit.has_family(s.1));
+    for (script, font, _) in gone {
+        eprintln!("{script}: falta la letra {font} de Windows 11, no se ha comprobado");
+    }
+    assert!(here.iter().any(|s| s.0 == "latín"), "Segoe UI está en todos los Windows");
+    here.into_iter().map(|(script, _, text)| (script, text)).collect()
+}
 
 #[test]
 fn no_script_steps_on_the_line_below() {
@@ -1216,6 +1230,7 @@ fn no_script_steps_on_the_line_below() {
     // al borde del notch. Los textos del usuario pueden venir en cualquiera
     // con Notchi en otro idioma.
     let mut g = Gfx::software(96.0, HWND::default()).expect("Direct2D por software");
+    let scripts = scripts(&g);
     let _l = speaking(Lang::EN);
     let mut st = state(false, Style::Classic);
     let mut view = View::new(&st);
@@ -1243,7 +1258,7 @@ fn no_script_steps_on_the_line_below() {
                 let beside = b.rect.x >= a.rect.right() || a.rect.x >= b.rect.right();
                 !beside && b.rect.center().y > a.rect.center().y + 1.0
             });
-            for (script, text) in SCRIPTS {
+            for &(script, text) in &scripts {
                 let text = if of_water(a) { a.text.as_str() } else { text };
                 let mut out = |d: &Drawn, text: &str| g.ink_outside(text, &d.style.user(), 400.0, d.rect.h);
                 let bottom = a.rect.bottom() + out(a, text).1;
@@ -1256,7 +1271,7 @@ fn no_script_steps_on_the_line_below() {
                     check(b.rect.y - out(b, text).0, &b.text);
                     // Una canción en una escritura y su artista en otra.
                     if a.user && b.user {
-                        for (other, text) in SCRIPTS {
+                        for &(other, text) in &scripts {
                             check(b.rect.y - out(b, text).0, other);
                         }
                     }
@@ -1273,6 +1288,7 @@ fn the_title_and_the_artist_keep_their_distance() {
     // De la tinta de uno a la del otro, en la página y en el aviso de canción
     // nueva: 2 dp o más con los dos en la misma escritura (D248).
     let mut g = Gfx::software(96.0, HWND::default()).expect("Direct2D por software");
+    let scripts = scripts(&g);
     let mut st = state(true, Style::Classic);
     let mut view = View::new(&st);
     let _l = speaking(Lang::ES);
@@ -1294,10 +1310,10 @@ fn the_title_and_the_artist_keep_their_distance() {
             let above = g.ink_outside(b, &artist.style, 400.0, artist.rect.h).0;
             artist.rect.y - above - title.rect.bottom() - below
         };
-        for (a, ta) in SCRIPTS {
+        for &(a, ta) in &scripts {
             let same = gap(ta, ta);
             assert!(same >= 2.0, "{what}, {a}: {same:.2}");
-            for (b, tb) in SCRIPTS {
+            for &(b, tb) in &scripts {
                 let other = gap(ta, tb);
                 assert!(other >= 1.5, "{what}, {a} sobre {b}: {other:.2}");
             }

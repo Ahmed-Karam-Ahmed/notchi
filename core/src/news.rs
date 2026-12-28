@@ -166,7 +166,7 @@ pub static RELEASES: &[Release] = &[
                 },
                 Item {
                     title: Text::new("The song's cover on the closed notch"),
-                    text: Text::new("While a song plays, its cover takes the battery's place. Pause it and the battery is back."),
+                    text: Text::new("While a song plays, its cover takes the battery's place. Pause it and the battery comes back after a while."),
                     scene: Some(Scene::Closed(&[[Piece::Cover, Piece::Time, Piece::Equalizer]])),
                     off: Some("set.closed.cover"),
                     addon: false,

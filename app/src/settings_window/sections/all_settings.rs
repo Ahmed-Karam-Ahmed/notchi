@@ -96,11 +96,11 @@ fn paint(ui: &mut Ui, ctl: &mut Ctl, r: Rect, e: &'static Entry, s: &mut Setting
         // El punto de los cambiados, a la izquierda del título.
         ui.c.fill_circle(Point::new(r.x + 9.0, r.y + 22.0), 3.0, c.selected);
     }
-    let sub = all_row_subtitle(e, s);
     if editable(e) {
-        paint_entry(ui, ctl, r, e, s, env, Some(&sub));
+        paint_entry(ui, ctl, r, e, s, env, |e, s| Some(all_row_subtitle(e, s)));
         return;
     }
+    let sub = all_row_subtitle(e, s);
     let title = e.title.text(s);
     let value = shown_value(e, s);
     match goes_to(e) {

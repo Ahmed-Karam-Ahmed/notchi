@@ -475,8 +475,8 @@ pub fn row(ui: &mut Ui, r: Rect, icon: Option<Icon>, title: &str, subtitle: Opti
         ui.c.icon(ico, Rect::new(x, r.center().y - 9.0, 18.0, 18.0), c.text);
         x += 18.0 + 16.0;
     }
-    let right_w = ctl_w.min(r.w * 0.6);
-    let text_w = (r.right() - right_w - 36.0 - x).max(40.0);
+    let slot = row_slot(r, ctl_w);
+    let text_w = (slot.x - 18.0 - x).max(40.0);
     let title_st = TextStyle::new(14.0).color(c.text);
     match subtitle {
         Some(sub) => {
@@ -505,7 +505,13 @@ pub fn row(ui: &mut Ui, r: Rect, icon: Option<Icon>, title: &str, subtitle: Opti
             ui.c.text(title, Rect::new(x, r.y, text_w, r.h), &st);
         }
     }
-    Rect::new(r.right() - right_w - 18.0, r.y, right_w, r.h)
+    slot
+}
+
+/// El hueco de la fila `r` para un control de `ctl_w` de ancho.
+pub fn row_slot(r: Rect, ctl_w: f32) -> Rect {
+    let w = ctl_w.min(r.w * 0.6);
+    Rect::new(r.right() - w - 18.0, r.y, w, r.h)
 }
 
 /// Lo que ocupa de verdad un control: es lo que reserva su fila, para que la
@@ -612,12 +618,6 @@ pub fn toggle_switch(ui: &mut Ui, ctl: &mut Ctl, id: WidgetId, slot: Rect, on: b
     flipped.then_some(!on)
 }
 
-/// Un deslizador de `min` a `max` en pasos de `step` (`range`). Mientras se arrastra
-/// enseña el valor bajo el ratón; lo devuelve al soltar (o con las flechas).
-pub fn slider(ui: &mut Ui, ctl: &mut Ctl, id: WidgetId, slot: Rect, value: f32, range: (f32, f32, f32)) -> Option<f32> {
-    slider_live(ui, ctl, id, slot, value, range).done
-}
-
 /// Lo que da un deslizador en un fotograma: el valor provisional mientras se
 /// arrastra (para la vista en directo del cristal, D133) y el que se entrega
 /// al soltar o con las flechas, si cambió.
@@ -637,7 +637,9 @@ fn drag_outcome(held: Option<f32>, released: Option<f32>, keyed: Option<f32>, va
     }
 }
 
-/// Como [`slider`], y además el valor mientras se arrastra.
+/// Un deslizador de `min` a `max` en pasos de `step` (`range`). Mientras se
+/// arrastra enseña el valor bajo el ratón. En una fila se pone con
+/// `Line::slider`, que escribe también su cifra.
 pub fn slider_live(ui: &mut Ui, ctl: &mut Ctl, id: WidgetId, slot: Rect, value: f32, range: (f32, f32, f32)) -> SliderOut {
     let (min, max, step) = range;
     let c = ctl.c();
@@ -955,7 +957,7 @@ mod tests {
             }
             let (id, r) = (wid_n("hoja.deslizador", 0), slot(2));
             touch.aim(ui, id, r.center());
-            slider(ui, ctl, id, r, 0.3, (0.0, 1.0, 0.05));
+            slider_live(ui, ctl, id, r, 0.3, (0.0, 1.0, 0.05));
             let (id, r) = (wid_n("hoja.lista", 0), slot(3));
             touch.aim(ui, id, end(r));
             dropdown(ui, ctl, id, r, &["Oscuro", "Claro", "Automático"], 1);

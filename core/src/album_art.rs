@@ -8,8 +8,15 @@
 //! [`RETRY_S`] repasos de la pista, que solo corren mientras suena. Las horas
 //! son segundos monotónicos.
 
-/// Sin carátula pasado este rato, la pista no la tiene (hasta que llegue).
-pub const NO_ART_AFTER_S: f64 = 1.5;
+/// Sin carátula pasado este rato, la pista no la tiene (hasta que llegue). En
+/// las 82 canciones de Brave con carátula propia tardó 0,33 s de media, y
+/// ninguna llegó a los 2.
+pub const NO_ART_AFTER_S: f64 = 2.0;
+/// Lo que se espera sin que cambie antes de enseñarla: un navegador da primero
+/// su icono, y la de verdad 0,1 s después de media (D615).
+pub const SETTLE_S: f64 = 0.5;
+/// Una carátula que se retira y no vuelve en este rato, se quita.
+const WITHDRAWN_S: f64 = 1.5;
 /// Lo que se espera antes de cada repaso de una pista.
 pub const RETRY_S: [f64; 3] = [0.4, 1.2, 3.0];
 /// Las lecturas por avisos de una pista que se hacen en el acto.
@@ -42,6 +49,8 @@ pub struct Due {
     pub read: bool,
     /// Decir que no tiene carátula.
     pub none: bool,
+    /// Enseñar la última descodificada ([`ArtReads::decoded`]).
+    pub show: bool,
 }
 
 /// Las lecturas de la carátula de la pista que suena.
@@ -75,6 +84,12 @@ pub struct ArtReads {
     /// Un aviso que llegó demasiado seguido: se lee entonces, una vez.
     owed_at: Option<f64>,
     none_at: Option<f64>,
+    /// Desde entonces, aunque siga cambiando, se enseña lo que haya.
+    cap: f64,
+    /// Cuándo se enseña la última descodificada, si aún no se ha enseñado.
+    show_at: Option<f64>,
+    /// Ya se enseñó una de esta pista: las siguientes no esperan.
+    given: bool,
 }
 
 impl ArtReads {
@@ -88,6 +103,7 @@ impl ArtReads {
             id,
             before: self.shown.or(self.before),
             none_at: Some(now + NO_ART_AFTER_S),
+            cap: now + NO_ART_AFTER_S,
             ..Default::default()
         };
     }
@@ -192,9 +208,18 @@ impl ArtReads {
         false
     }
 
-    /// Se descodificó: es la que se enseña.
+    /// Se descodificó: se enseña cuando lo diga [`Due::show`]. La primera de la
+    /// pista se deja asentar; la que enseñaba la anterior espera al tope, por
+    /// si llega la suya.
     pub fn decoded(&mut self, hash: u64, now: f64) {
         self.shown = Some(hash);
+        let own = self.shown != self.before;
+        self.show_at = Some(match (self.given, own) {
+            (true, _) => now,
+            (false, true) if now < self.cap => self.cap.min(now + SETTLE_S),
+            (false, true) => now + SETTLE_S,
+            (false, false) => self.cap.max(now),
+        });
         self.broken = None;
         self.doubt = false;
         self.none_at = None;
@@ -210,19 +235,30 @@ impl ArtReads {
 
     /// Cuándo hay algo que hacer, si lo hay.
     pub fn deadline(&self) -> Option<f64> {
-        [self.retry_at, self.owed_at, self.none_at].into_iter().flatten().reduce(f64::min)
+        [self.retry_at, self.owed_at, self.none_at, self.show_at]
+            .into_iter()
+            .flatten()
+            .reduce(f64::min)
     }
 
     /// Lo que toca en `now`; lo que se devuelve ya no vuelve a tocar.
     pub fn due(&mut self, now: f64) -> Due {
         let take = |at: &mut Option<f64>| at.take_if(|t| *t <= now).is_some();
         let (retry, owed, none) = (take(&mut self.retry_at), take(&mut self.owed_at), take(&mut self.none_at));
+        let show = take(&mut self.show_at);
         let none = none && (self.shown.is_none() || self.doubt);
         if none {
             self.shown = None;
             self.doubt = false;
+            self.show_at = None;
         }
-        Due { read: retry || owed, none }
+        let show = show && !none;
+        self.given |= show && self.shown != self.before;
+        Due {
+            read: retry || owed,
+            none,
+            show,
+        }
     }
 
     /// Los repasos gastados, para el log.
@@ -234,7 +270,7 @@ impl ArtReads {
     fn distrust(&mut self, now: f64) {
         if self.shown.is_some() && !self.doubt {
             self.doubt = true;
-            self.none_at = Some(now + NO_ART_AFTER_S);
+            self.none_at = Some(now + WITHDRAWN_S);
         }
     }
 
@@ -338,6 +374,11 @@ mod tests {
         }
     }
 
+    /// Cuándo hay algo que hacer, sin contar enseñar la que ya se leyó.
+    fn next_read(a: &ArtReads) -> Option<f64> {
+        [a.retry_at, a.owed_at, a.none_at].into_iter().flatten().reduce(f64::min)
+    }
+
     /// Vence todo lo pendiente sin que cambie nada: cuándo se releyó.
     fn run(a: &mut ArtReads, mut each: impl FnMut(&mut ArtReads, f64)) -> Vec<f64> {
         let mut at = Vec::new();
@@ -356,7 +397,7 @@ mod tests {
         let mut a = track(None);
         assert!(a.unread());
         good(&mut a, Ask::Refresh, 1, 0.1);
-        assert_eq!(a.deadline(), None);
+        assert_eq!(next_read(&a), None);
         assert!(!a.wants(Ask::Refresh, 0.2), "otro cambio no la vuelve a leer");
     }
 
@@ -381,7 +422,7 @@ mod tests {
         a.failed(0.0);
         assert!(a.due(0.4).read);
         good(&mut a, Ask::Retry, 1, 0.4);
-        assert_eq!(a.deadline(), None);
+        assert_eq!(next_read(&a), None);
     }
 
     #[test]
@@ -443,10 +484,10 @@ mod tests {
             good(&mut a, Ask::Event, 1, f64::from(i) * 0.1);
         }
         assert!(!a.wants(Ask::Event, 0.3), "demasiado seguido");
-        let t = a.deadline().expect("se deja para luego");
+        let t = next_read(&a).expect("se deja para luego");
         assert!(a.due(t).read);
         good(&mut a, Ask::Retry, 2, t);
-        assert_eq!((a.shown, a.deadline()), (Some(2), None));
+        assert_eq!((a.shown, next_read(&a)), (Some(2), None));
     }
 
     #[test]
@@ -491,12 +532,82 @@ mod tests {
         good(&mut a, Ask::Event, 7, 0.0);
         assert!(a.due(0.4).read);
         good(&mut a, Ask::Retry, 8, 0.4);
-        assert_eq!((a.shown, a.deadline()), (Some(8), None));
+        assert_eq!((a.shown, next_read(&a)), (Some(8), None));
         // Dos canciones del mismo disco: se queda, tras unos pocos repasos.
         let mut a = track(Some(7));
         good(&mut a, Ask::Event, 7, 0.0);
         let n = run(&mut a, |a, t| good(a, Ask::Retry, 7, t));
         assert_eq!((n.len(), a.shown), (RETRY_S.len(), Some(7)));
+    }
+
+    /// Cuándo se enseña algo, y qué, si no llega nada más.
+    fn shows(a: &mut ArtReads) -> Vec<(f64, Option<u64>)> {
+        let mut out = Vec::new();
+        while let Some(t) = a.deadline() {
+            let d = a.due(t);
+            assert!(!(d.show && d.none));
+            if d.show || d.none {
+                out.push(((t * 100.0).round() / 100.0, a.shown));
+            }
+            if d.read {
+                a.wants(Ask::Retry, t);
+                a.failed(t);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn the_browser_icon_is_never_shown() {
+        // El icono del navegador, y enseguida la suya.
+        let mut a = track(Some(7));
+        good(&mut a, Ask::Refresh, 99, 0.05);
+        good(&mut a, Ask::Event, 1, 0.15);
+        assert_eq!(shows(&mut a), [(0.65, Some(1))]);
+        // Otra más grande de la misma canción ya no espera.
+        good(&mut a, Ask::Event, 2, 3.0);
+        assert_eq!(shows(&mut a), [(3.0, Some(2))]);
+    }
+
+    #[test]
+    fn the_last_cover_waits_for_its_own_until_the_cap() {
+        let mut a = track(Some(7));
+        good(&mut a, Ask::Event, 7, 0.05);
+        assert!(!a.due(0.6).show);
+        good(&mut a, Ask::Retry, 8, 0.7);
+        assert_eq!(shows(&mut a), [(1.2, Some(8))]);
+        // Dos canciones del mismo disco: es esa, al llegar al tope.
+        let mut a = track(Some(7));
+        good(&mut a, Ask::Event, 7, 0.05);
+        assert_eq!(shows(&mut a), [(2.0, Some(7))]);
+        // Y si la suya llega después, también se asienta.
+        good(&mut a, Ask::Retry, 8, 9.0);
+        assert_eq!(shows(&mut a), [(9.5, Some(8))]);
+    }
+
+    #[test]
+    fn covers_that_keep_changing_are_shown_at_the_cap() {
+        let mut a = track(None);
+        good(&mut a, Ask::Event, 1, 0.9);
+        good(&mut a, Ask::Event, 2, 1.3);
+        good(&mut a, Ask::Event, 3, 1.7);
+        assert_eq!(shows(&mut a), [(2.0, Some(3))]);
+    }
+
+    #[test]
+    fn a_track_that_never_gets_a_cover_says_so_once() {
+        let mut a = track(Some(7));
+        a.wants(Ask::Event, 0.0);
+        a.failed(0.0);
+        assert_eq!(shows(&mut a), [(2.0, None)]);
+    }
+
+    #[test]
+    fn another_track_drops_what_was_about_to_show() {
+        let mut a = track(None);
+        good(&mut a, Ask::Event, 1, 0.1);
+        a.track("app", "otra", 0.3);
+        assert_eq!(shows(&mut a), [(2.3, None)]);
     }
 
     #[test]
@@ -531,7 +642,7 @@ mod tests {
         a.decoded(1, 0.0);
         assert!(a.due(0.4).read);
         good(&mut a, Ask::Retry, 2, 0.4);
-        assert_eq!((a.shown, a.deadline()), (Some(2), None));
+        assert_eq!((a.shown, next_read(&a)), (Some(2), None));
     }
 
     #[test]

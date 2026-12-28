@@ -1,5 +1,5 @@
 {
-  "settings_version": 32,
+  "settings_version": 33,
   "autostart": false,
   "autostart_asked": true,
   "mascot": false,
@@ -76,6 +76,7 @@
   "lyrics_online": false,
   "closed": {
     "left": "counter=7", "center": "date", "right": "cpu", "width": "wide", "cover": false,
+    "cover_pause": "never", "cover_pause_battery": "at_once",
     "while_pomodoro": { "piece": "pomodoro_seconds", "slot": "left" },
     "while_music": { "piece": "song", "slot": "right" },
     "while_video": { "piece": "time", "slot": "center" },

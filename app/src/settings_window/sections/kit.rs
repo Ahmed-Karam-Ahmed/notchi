@@ -4,10 +4,11 @@
 
 use super::rules::LIST_W;
 use super::special::{armed_button, armed_w, buttons, buttons_w, inert_button};
-use super::{field_look, Panel};
+use super::{field_look, Panel, SLIDER_W};
 use crate::icons::Icon;
 use crate::settings_window::controls::{
-    button_w, dropdown, dropdown_w, link_button, row, stepper, stepper_w, switch_w, toggle_switch, Ctl, Notice,
+    button_w, dropdown, dropdown_w, link_button, row, row_slot, slider_live, stepper, stepper_w, switch_w, toggle_switch, Ctl, Notice,
+    SliderOut,
 };
 use crate::ui::{Ui, WidgetId};
 use notchi_core::geom::Rect;
@@ -101,6 +102,25 @@ impl<'a> Line<'a> {
         let w = stepper_w(ui, label, max);
         let slot = self.place(ui, w);
         stepper(ui, ctl, self.id, slot, value, range, label)
+    }
+
+    /// Con un deslizador. Va antes que los textos de la fila: mientras se
+    /// mueve, su explicación es la que `sub` da para el valor de ahora, y la
+    /// cifra cambia con la bola.
+    #[inline(never)]
+    pub fn slider(
+        &mut self,
+        ui: &mut Ui,
+        ctl: &mut Ctl,
+        value: f32,
+        range: (f32, f32, f32),
+        sub: &dyn Fn(f32) -> Option<String>,
+    ) -> SliderOut {
+        let out = slider_live(ui, ctl, self.id, row_slot(self.r, SLIDER_W), value, range);
+        let moved = out.held.or(out.done).filter(|v| *v != value).map(sub);
+        let sub = moved.as_ref().map_or(self.sub, |s| s.as_deref());
+        self.slot = row(ui, self.r, self.icon, self.title, sub, SLIDER_W, self.c);
+        out
     }
 
     /// Con un campo de texto de `w` de ancho.

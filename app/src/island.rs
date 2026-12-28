@@ -188,6 +188,12 @@ impl Island {
         Rect::new(cx - g.w / 2.0, 0.0, g.w, g.h)
     }
 
+    /// El cuerpo cuando deje de moverse, centrado en `cx` (dp).
+    pub fn target_rect_at(&self, cx: f32) -> Rect {
+        let g = self.target;
+        Rect::new(cx - g.w / 2.0, 0.0, g.w, g.h)
+    }
+
     /// El notch más sus orejas y el margen de clics, centrado en `cx` (dp).
     pub fn canvas_rect_at(&self, cx: f32) -> Rect {
         let g = self.current();

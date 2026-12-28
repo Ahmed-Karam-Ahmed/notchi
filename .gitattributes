@@ -1,0 +1,3 @@
+# Archivos de referencia de `core` (D600): byte a byte, sin convertir los finales de linea.
+core/tests/settings/ref/** -text
+core/tests/data/** -text

@@ -117,7 +117,7 @@ pub const STEADY_S: f64 = 2.0;
 pub const NOISE_S: f64 = 3.0;
 /// Un hueco del que se seguía (entre canciones, o su sesión que se va y
 /// vuelve) no cambia nada si es más corto.
-pub const GAP_S: f64 = crate::nowplaying::NOTHING_GRACE_S;
+pub const GAP_S: f64 = 1.5;
 
 /// Lo que se sabe de una sesión para reconocerla en otra lista: su aplicación
 /// y, si se ha leído, su título y su artista.
